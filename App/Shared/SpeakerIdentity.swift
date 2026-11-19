@@ -4,6 +4,9 @@ import Foundation
 import Observation
 import OpenBeanLibrary
 import OpenBeanVoice
+#if os(iOS)
+import UIKit
+#endif
 
 /// 「认出我的声音」：标出转写里哪些句子是佩戴者说的（规则在 OpenBeanVoice 的 SpeakerID / Voiceprint / SpeakerPass）。
 ///
@@ -167,6 +170,13 @@ final class SpeakerIdentity {
     }
 
     private func runBackfill() async {
+        #if os(iOS)
+        // 补算时不让屏幕自动锁：一条几小时的录音在手机上要算五六分钟，锁屏后 App 被挂起，
+        // 真机上每次只能连着算 5 分钟，要反复打开才算得完（2026-11-19）。只在 App 开着时有效，算完恢复原样
+        let idleBefore = UIApplication.shared.isIdleTimerDisabled
+        UIApplication.shared.isIdleTimerDisabled = true
+        defer { UIApplication.shared.isIdleTimerDisabled = idleBefore }
+        #endif
         let t0 = Date()
         var scanned = 0, noAudio = 0, hours = 0.0
         let models = AppPaths.models
