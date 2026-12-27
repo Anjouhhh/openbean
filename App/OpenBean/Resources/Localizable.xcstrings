@@ -252,6 +252,16 @@
         }
       }
     },
+    "%lld new recordings on the recorder": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录音豆上有 %lld 条新录音"
+          }
+        }
+      }
+    },
     "%lld notes saved": {
       "localizations": {
         "zh-Hans": {
@@ -452,6 +462,16 @@
         }
       }
     },
+    "About": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关于"
+          }
+        }
+      }
+    },
     "About %@ over Bluetooth": {
       "localizations": {
         "zh-Hans": {
@@ -552,6 +572,16 @@
         }
       }
     },
+    "Agents": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent"
+          }
+        }
+      }
+    },
     "All transcribed recordings have notes": {
       "localizations": {
         "zh-Hans": {
@@ -612,6 +642,16 @@
         }
       }
     },
+    "Any OpenAI-compatible service works: llama.cpp (llama-server), Ollama or LM Studio on this Mac, or cloud services such as DeepSeek, Qwen, Kimi and OpenAI. The API key is kept in your keychain.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支持任何 OpenAI 兼容服务：本机的 llama.cpp（llama-server）、Ollama、LM Studio，或 DeepSeek、通义千问、Kimi、OpenAI 等云端服务。API Key 保存在钥匙串里。"
+          }
+        }
+      }
+    },
     "Any OpenAI-compatible service works: llama.cpp (llama-server), Ollama or LM Studio on this Mac, or cloud services such as DeepSeek, Qwen, Kimi and OpenAI. The API key is kept in your keychain. Summaries and the Heart mode diary use the same service.": {
       "localizations": {
         "zh-Hans": {
@@ -638,6 +678,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "音频已按心力模式的设置删除，文字保留。"
+          }
+        }
+      }
+    },
+    "Audio file is no longer on this iPhone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音频文件已不在本机。"
           }
         }
       }
@@ -758,6 +808,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "检查连接"
+          }
+        }
+      }
+    },
+    "Check for Updates…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查更新…"
           }
         }
       }
@@ -948,6 +1008,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "转写去掉语气词"
+          }
+        }
+      }
+    },
+    "Clean up with an LLM": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用大模型润色"
           }
         }
       }
@@ -1368,6 +1438,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "定了的事"
+          }
+        }
+      }
+    },
+    "Delete": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除"
           }
         }
       }
@@ -2228,6 +2308,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "记录已关闭，新的语音输入不会保存在这里。"
+          }
+        }
+      }
+    },
+    "History is off. Turn it on in Settings to keep new voice typing here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "记录已关闭。在设置里打开后，新的语音输入会保存在这里。"
           }
         }
       }
@@ -3172,6 +3262,16 @@
         }
       }
     },
+    "OpenBean never pairs, unbinds, resets or updates the recorder. It deletes a recording from the recorder only when you ask and that recording is safely on this Mac, or, after voice typing, the file it created for that dictation (see Settings).": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenBean 不会对录音豆做配对、解绑、恢复出厂或固件升级；只在你要求、且录音已经完整保存在这台 Mac 上时删除录音豆上的录音，或在语音输入结束后删掉它为这次语音输入新建的文件（见设置）。"
+          }
+        }
+      }
+    },
     "OpenBean never pairs, unbinds, resets or updates the recorder. It deletes a recording from the recorder only when you ask and that recording is safely on this Mac, or, after voice typing, the file it created for that dictation (see above).": {
       "localizations": {
         "zh-Hans": {
@@ -3402,6 +3502,16 @@
         }
       }
     },
+    "Press the recorder's button, speak, then press it again. The text goes where your cursor is.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按一下录音豆的按键说话，再按一下结束，文字会打到光标所在的位置。"
+          }
+        }
+      }
+    },
     "Press the shortcut…": {
       "localizations": {
         "zh-Hans": {
@@ -3572,6 +3682,16 @@
         }
       }
     },
+    "Recorder details": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录音豆详情"
+          }
+        }
+      }
+    },
     "Recording": {
       "localizations": {
         "zh-Hans": {
@@ -3622,12 +3742,32 @@
         }
       }
     },
+    "Recordings from the recorder show up here by day after you sync them.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录音豆上录的音同步之后，会按天出现在这里。"
+          }
+        }
+      }
+    },
     "Recordings made on the Heart bean come to this Mac and are transcribed here.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "心力豆上的录音会同步到这台 Mac，并在这里转成文字。"
+          }
+        }
+      }
+    },
+    "Recordings made on the recorder come to this Mac and are transcribed here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录音豆上的录音会同步到这台 Mac，并在这里转成文字。"
           }
         }
       }
@@ -4182,6 +4322,16 @@
         }
       }
     },
+    "Still on the recorder. It's transcribed after you sync it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还在录音豆上，同步后会自动转写。"
+          }
+        }
+      }
+    },
     "Stop": {
       "localizations": {
         "zh-Hans": {
@@ -4572,6 +4722,16 @@
         }
       }
     },
+    "Take the recorder out of its case to connect.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把录音豆从充电盒里拿出来就会连接。"
+          }
+        }
+      }
+    },
     "Take the recorder out of its case to connect. Its recordings show up here after you sync them.": {
       "localizations": {
         "zh-Hans": {
@@ -4762,12 +4922,42 @@
         }
       }
     },
+    "The recorder is already recording. Press its button to stop, then try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录音豆正在录音。先按录音豆上的按键停止，再开始语音输入。"
+          }
+        }
+      }
+    },
+    "The recorder is recording. Stop it first.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录音豆正在录音，请先停下。"
+          }
+        }
+      }
+    },
     "The recorder isn't connected": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "录音豆没连上"
+          }
+        }
+      }
+    },
+    "The recorder stopped answering.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录音豆没有回应。"
           }
         }
       }
@@ -4922,6 +5112,16 @@
         }
       }
     },
+    "Title, summary, key points and action items, written by the LLM service set up in Clean-up. Skipped when the service is not running.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由「润色」里设置的大模型服务生成标题、摘要、要点和待办事项；服务没开时跳过。"
+          }
+        }
+      }
+    },
     "Title, summary, key points and action items, written by the LLM service set up in Voice typing → Clean-up. Skipped when the service is not running.": {
       "localizations": {
         "zh-Hans": {
@@ -4958,6 +5158,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "今天"
+          }
+        }
+      }
+    },
+    "Today groups recordings by day. With 4:00 AM, a conversation at 2 AM still counts as the day before.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「今天」按天整理录音。设成凌晨 4 点时，凌晨两点的谈话算前一天。"
           }
         }
       }
@@ -5688,6 +5898,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "→ %@"
+          }
+        }
+      }
+    },
+    "⚠︎ %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "⚠︎ %@"
           }
         }
       }
