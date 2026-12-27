@@ -54,9 +54,7 @@ text is sent to it; audio never leaves your Mac.**
 Details — notes and templates, the word list, the diary, automation links, the MCP tools — are in the
 [user guide](docs/GUIDE.md).
 
-## On master, not in a release yet
-
-The download is 0.5.0. These are in the source and will be in the next release:
+## What's in 0.6.0
 
 - **The diary is about you.** Turn on *Recognise my voice* (Heart mode settings, off by default) and OpenBean
   learns your voice from two days of recordings, marks the sentences you said, and writes the diary around them:
@@ -66,11 +64,16 @@ The download is 0.5.0. These are in the source and will be in the next release:
   conversation.
 - **Clean transcripts.** Filler sounds and stutters are removed for reading by fixed rules, on device; the original
   text is kept and one click away.
+- **Firmware 03.5x / 03.6x binding-key auth** (`0B/87`, `0B/88`, `0B/8B` with `1A/0E` list fallback) and more
+  reliable Wi‑Fi hotspot transfers.
 
-## iPhone (preview)
+## iPhone (24/7 wearable companion)
 
-The same recordings library and Heart mode run on an iPhone (iOS 26): Bluetooth sync that continues in the
-background, Wi‑Fi transfer for long recordings, on-device transcription, and summaries and the diary from Apple's
+The same recordings library and Heart mode run on an iPhone (iOS 26/27): a Liquid Glass interface with real
+soundcore Work (D3200) Obsidian Black & Pearl White hardware imagery, Live Activity & Dynamic Island status,
+Action Button & Siri Shortcuts, on-demand Live Captions & Field Notes, Find My Bean RSSI radar (`10/A2`),
+left-behind & low-battery alerts, silent-clip folding, background Bluetooth sync, Wi‑Fi transfer for long
+recordings, on-device SenseVoice or optional cloud ASR/Webhook upload, and summaries and the diary from Apple's
 on-device model or an LLM service you choose. Voice typing and the MCP server are Mac only, and the iPhone and Mac
 libraries are separate for now.
 
