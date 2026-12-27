@@ -23,6 +23,19 @@ final class DeviceController {
     private(set) var state: State = .idle
     private(set) var info: DeviceInfo?
     private(set) var battery: Int?
+    private(set) var caseBattery: Int?
+    private(set) var isInCase: Bool?
+    private(set) var caseCharging: Bool?
+    /// 录音豆当前是否在录音（按键 1A/06、18/82 或设备信息 01/01 实时更新）
+    private(set) var isRecording = false
+    /// 本次录音开始时刻（界面计时器用）
+    private(set) var recordingStartedAt: Date?
+    /// 当前正在录的文件号
+    private(set) var activeRecordingFileId: UInt32?
+    /// 固件 03.5x / 03.6x 的绑定密钥认证结果（04.82 为 nil）
+    private(set) var authResult: RecorderBinding.AuthResult?
+    /// 设备拒绝了文件列表（0xFF / 0xFE）：需要绑定或导入密钥
+    var bindingRequired = false
     private(set) var deviceName = "soundcore Work"
     private(set) var activity: Activity = .idle
     /// 最近一次连接失败的原因（state 为 .failed 时有意义），界面据此说人话
@@ -51,6 +64,10 @@ final class DeviceController {
     var onEvent: (DeviceEvent) -> Void = { _ in }
     /// 刚连上（每次连上都会调用）
     var onConnected: () -> Void = {}
+    /// 佩戴外出期间意外断开（防遗忘守卫）
+    var onUnexpectedDisconnectWhileWearing: (() -> Void)?
+    /// 最近一次连接或失联时间（用于 Find My 雷达页显示）
+    private(set) var lastSeenAt: Date?
     private var loop: Task<Void, Never>?
     private var poller: Task<Void, Never>?
     /// 电量日志：上次写进日志的档位和充电状态，只在变化时再写
@@ -107,12 +124,23 @@ final class DeviceController {
             return
         }
         Log.write(holdReconnect ? "连接断开（Wi‑Fi 传输中，先不重连）" : "连接断开，准备重连")
-        if session != nil { Log.write("battery event=disconnect recorder=\(Self.field(battery))") }
+        let hadSession = (session != nil)
+        let wasOutOfCase = (isInCase == false)
+        if hadSession {
+            lastSeenAt = Date()
+            Log.write("battery event=disconnect recorder=\(Self.field(battery))")
+        }
         session = nil
+        isRecording = false
+        recordingStartedAt = nil
+        activeRecordingFileId = nil
         state = .searching
         activity = .idle
         loop?.cancel()
         if holdReconnect { loop = nil; return }
+        if hadSession && wasOutOfCase && !relinking {
+            onUnexpectedDisconnectWhileWearing?()
+        }
         loop = Task {
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             await connectLoop()
@@ -257,7 +285,7 @@ final class DeviceController {
         step("读设备信息")
         info = try await s.deviceInfo()
         step(info.map { "设备信息：固件 \($0.firmware) 电量 \(Self.field($0.micBattery)) 在录音 \(Self.field($0.recording))" } ?? "设备信息：没读到")
-        battery = info?.micBattery
+        applyInfo(info)
         if let i = info {
             loggedLevels = (i.micBattery, i.caseBattery)
             loggedCharging = (i.micCharging, i.caseCharging)
@@ -281,6 +309,13 @@ final class DeviceController {
         #else
         try await s.handshake()
         #endif
+        authResult = s.authResult
+        if let r = s.authResult {
+            Log.write("绑定密钥认证 0B/8B：\(r)")
+            bindingRequired = (r == .rejected || r == .noKeyOnDevice)
+        } else {
+            bindingRequired = false
+        }
         step("握手完成，校时")
         try? await s.syncTime()
         step("就绪")
@@ -373,17 +408,57 @@ final class DeviceController {
     /// 设备上最新的录音文件号：录音开始事件（1A/06）和读到的文件列表都会更新。旁听时放进实时请求（设备不看它，见 PROTOCOL §11）
     var newestFileId: UInt32?
 
+    private func applyInfo(_ i: DeviceInfo?) {
+        guard let i else { return }
+        lastSeenAt = Date()
+        battery = i.micBattery
+        caseBattery = i.caseBattery
+        isInCase = i.micCharging
+        caseCharging = i.caseCharging
+        if let rec = i.recording {
+            if rec && !isRecording {
+                recordingStartedAt = Date()
+            } else if !rec {
+                recordingStartedAt = nil
+                activeRecordingFileId = nil
+            }
+            isRecording = rec
+        }
+    }
+
     private func handle(_ e: DeviceEvent) {
+        lastSeenAt = Date()
         switch e {
         case let .recordingStarted(id):
             newestFileId = max(newestFileId ?? 0, id)
+            isRecording = true
+            activeRecordingFileId = id
+            recordingStartedAt = Date()
+            isInCase = false
+            info?.recording = true
+            info?.micCharging = false
+        case .recordingStopped:
+            isRecording = false
+            recordingStartedAt = nil
+            activeRecordingFileId = nil
+            info?.recording = false
         case let .battery(r, c):
             battery = r
+            if let c { caseBattery = c; info?.caseBattery = c }
+            if let r { info?.micBattery = r }
             noteLevels(recorder: r, chargingCase: c)
         case let .charging(r, c):
+            isInCase = r
+            caseCharging = c
+            info?.micCharging = r
+            info?.caseCharging = c
+            if r {
+                isRecording = false
+                recordingStartedAt = nil
+                activeRecordingFileId = nil
+                info?.recording = false
+            }
             noteCharging(recorder: r, chargingCase: c)
-        default:
-            break
         }
         onEvent(e)
     }
@@ -408,7 +483,8 @@ final class DeviceController {
     func refreshInfo() async {
         guard let s = session, activity == .idle else { return }
         if let i = try? await s.deviceInfo() {
-            info = i; battery = i.micBattery
+            info = i
+            applyInfo(i)
             noteLevels(recorder: i.micBattery, chargingCase: i.caseBattery)
             noteCharging(recorder: i.micCharging, chargingCase: i.caseCharging)
         }
@@ -438,14 +514,44 @@ final class DeviceController {
 
     #if DEMO || DEBUG || os(iOS)
     /// 演示版、预览：直接摆出一种连接状态
-    func demoApply(state: State, info: DeviceInfo?, activity: Activity, problem: ConnectionProblem? = nil) {
+    func demoApply(state: State, info: DeviceInfo?, activity: Activity, problem: ConnectionProblem? = nil,
+                   bindingRequired: Bool = false, recordingAge: TimeInterval? = nil) {
         self.state = state
         self.problem = problem
         self.info = info
-        battery = info?.micBattery
+        self.bindingRequired = bindingRequired
+        applyInfo(info)
+        if let age = recordingAge, info?.recording == true {
+            recordingStartedAt = Date().addingTimeInterval(-age)
+        }
         self.activity = activity
     }
     #endif
+
+    // MARK: 固件 03.5x / 03.6x 绑定与认证
+
+    /// 在当前连接上发起绑定（0B/87 → 等待用户按充电盒按键 → 0B/88），保存密钥并立刻认证
+    func bindRecorder(overwrite: Bool = false) async throws -> BindingCredentials {
+        guard let s = session else { throw LinkError.disconnected }
+        let creds = try await s.bind()
+        try creds.save(overwrite: overwrite)
+        let res = await s.authenticateIfConfigured(credentials: creds)
+        authResult = res
+        bindingRequired = (res != .ok)
+        Log.write("已绑定录音豆并保存密钥，认证结果：\(res.map(\.description) ?? "无")")
+        if res == .ok { onConnected() }
+        return creds
+    }
+
+    /// 用已导入的绑定密钥在当前连接上重新认证
+    func reauthenticate(credentials: BindingCredentials? = BindingCredentials.load()) async -> RecorderBinding.AuthResult? {
+        guard let s = session else { return nil }
+        let res = await s.authenticateIfConfigured(credentials: credentials)
+        authResult = res
+        bindingRequired = (res == .rejected || res == .noKeyOnDevice)
+        if res == .ok { onConnected() }
+        return res
+    }
 
     // MARK: 连接仲裁
 
@@ -477,15 +583,46 @@ final class DeviceController {
     }
 
     func startRecording() async {
-        try? await session?.startRecording()
+        #if DEMO || DEBUG || os(iOS)
+        if Flavor.isFake {
+            isRecording = true
+            recordingStartedAt = Date()
+            isInCase = false
+            info?.recording = true
+            info?.micCharging = false
+            return
+        }
+        #endif
+        do {
+            try await session?.startRecording()
+            isRecording = true
+            recordingStartedAt = Date()
+            isInCase = false
+            info?.recording = true
+        } catch {
+            Log.write("开始录音失败：\(error)")
+        }
     }
 
     /// 设备页「停止录音」：先暂停再结束（真机测过的顺序），录音豆收尾成一个独立文件，下次开始不会续写
     func stopRecording() async {
+        #if DEMO || DEBUG || os(iOS)
+        if Flavor.isFake {
+            isRecording = false
+            recordingStartedAt = nil
+            activeRecordingFileId = nil
+            info?.recording = false
+            return
+        }
+        #endif
         guard let s = session else { return }
         do { try await s.pauseRecording() } catch { Log.write("暂停录音失败：\(error)"); return }
         do {
             let id = try await s.stopRecording()
+            isRecording = false
+            recordingStartedAt = nil
+            activeRecordingFileId = nil
+            info?.recording = false
             Log.write("已结束录音" + (id.map { "（1A/0A file=\($0)）" } ?? "（没等到 1A/0A）"))
         } catch {
             Log.write("结束录音失败：\(error)")

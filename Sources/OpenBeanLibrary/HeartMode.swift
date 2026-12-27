@@ -227,6 +227,8 @@ public enum AudioRetentionPolicy {
         case noTranscript
         /// 录音豆上还有这条、并且等着自动删：设备端删除要用本机音频核对，先留着
         case awaitingRecorderDelete
+        /// 等待上传到云端/个人服务器：上传完成前绝不删本机音频
+        case awaitingUpload
         /// 还没到时间
         case tooRecent(secondsLeft: TimeInterval)
 
@@ -237,6 +239,7 @@ public enum AudioRetentionPolicy {
             case .noAudio: return "本机没有音频"
             case .noTranscript: return "还没有转写（或转写为空）"
             case .awaitingRecorderDelete: return "录音豆上还有，等它从设备删除后再删本机音频"
+            case .awaitingUpload: return "等待上传完成，先保留本机音频"
             case let .tooRecent(s): return "还没到保留期（还有 \(Int(s / 3600)) 小时）"
             }
         }
@@ -248,12 +251,13 @@ public enum AudioRetentionPolicy {
     ///   - awaitingRecorderDelete: 录音豆上还有、并且设置了同步后自动从设备删除
     public static func check(source: RecordingSource, retention: AudioRetention, audioExists: Bool,
                              transcriptLines: Int?, syncedAt: Date, now: Date,
-                             awaitingRecorderDelete: Bool) -> Keep? {
+                             awaitingRecorderDelete: Bool, awaitingUpload: Bool = false) -> Keep? {
         guard source == .heart else { return .notHeartSource }
         guard let maxAge = retention.maxAge else { return .keepForever }
         guard audioExists else { return .noAudio }
         guard let n = transcriptLines, n > 0 else { return .noTranscript }
         if awaitingRecorderDelete { return .awaitingRecorderDelete }
+        if awaitingUpload { return .awaitingUpload }
         let age = now.timeIntervalSince(syncedAt)
         if age < maxAge { return .tooRecent(secondsLeft: maxAge - age) }
         return nil

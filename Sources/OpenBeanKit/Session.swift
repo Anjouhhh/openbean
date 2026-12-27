@@ -94,7 +94,16 @@ public final class D3200Session {
         _ = try await link.request(Cmd.syncTime(), label: "同步时间") { $0.type == 0x01 && $0.id == 0xA6 }
     }
 
-    /// ECDH 握手，成功后才能解密文件。
+    /// 开关 Find My 模式（10/A2）。返回设备是否确认成功。
+    @discardableResult
+    public func setFindMy(_ enabled: Bool) async throws -> Bool {
+        let p = try await link.request(Cmd.setFindMy(enabled), label: "Find My") {
+            $0.type == Rx.findMy.0 && $0.id == Rx.findMy.1
+        }
+        return p.status == 0
+    }
+
+    /// ECDH 握手，成功后才能解密文件。若本机有绑定密钥（固件 03.5x / 03.6x），紧接着发 0B/8B 认证。
     public func handshake() async throws {
         let p = try await link.request(Cmd.encryptHandshake(publicKey: crypto.publicKey), timeout: 12,
                                        label: "ECDH 握手") { $0.type == 0x2E && $0.id == 0x01 }
@@ -102,13 +111,28 @@ public final class D3200Session {
             throw LinkError.missing("握手回包太短（\(p.raw.count) 字节）：\(p.raw.hex)")
         }
         try crypto.complete(devicePublicKey: Array(p.raw[9..<74]), deviceShared: Array(p.raw[74..<106]))
+        await authenticateIfConfigured()
     }
+
+    /// 这次连接上 `0B/8B` 的结果；没有密钥文件（04.82 不需要）或设备没回时是 nil。
+    public internal(set) var authResult: RecorderBinding.AuthResult?
+    /// 固件 03.6x 认证后 `1B/0E` 回空载荷，列表改用 `1A/0E`（每条 8 字节，没有结束时间）。
+    private var listWith1A = false
 
     public func listFiles() async throws -> [RecordingFile] {
         var all: [UInt32: RecordingFile] = [:]
         for page in 0..<50 {
-            let p = try await link.request(Cmd.listFiles(page: page), label: "文件列表第 \(page + 1) 页") {
+            var p = try await link.request(Cmd.listFiles(page: page, withEndTime: !listWith1A), label: "文件列表第 \(page + 1) 页") {
                 Rx.isTransport($0) && $0.id == Rx.fileList
+            }
+            if let err = RecorderBinding.listRefusalError(payload: Array(p.payload)) { throw err }
+            // 03.68 认证后 1B/0E 回空载荷；切到 1A/0E，但 1A/0E 若也拒（FF/FE）一样抛错，不能把空列表当成录音被清空
+            if !listWith1A, p.payload.isEmpty {
+                listWith1A = true
+                p = try await link.request(Cmd.listFiles(page: page, withEndTime: false), label: "文件列表第 \(page + 1) 页") {
+                    Rx.isTransport($0) && $0.id == Rx.fileList
+                }
+                if let err = RecorderBinding.listRefusalError(payload: Array(p.payload)) { throw err }
             }
             let list = FileListPage(payload: Array(p.payload), withEndTime: p.type == 0x1B)
             list.files.forEach { all[$0.id] = $0 }

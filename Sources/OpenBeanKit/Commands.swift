@@ -18,8 +18,10 @@ public enum Cmd {
     /// 真机（固件 04.82）：暂停之后发 00，设备回 18/82，接着发 1A/0A（带文件 id），之后这个文件能删。
     public static func stopRecord() -> [UInt8] { Frame.encode(type: 0x18, id: 0x82, payload: [0x00]) }
 
-    /// 带结束时间的文件列表（1B/0E），每页最多 10 条。
-    public static func listFiles(page: Int) -> [UInt8] { Frame.encode(type: 0x1B, id: 0x0E, payload: u16le(page)) }
+    /// 文件列表，每页最多 10 条：`1B/0E`（每条带结束时间）；`withEndTime: false` 是 `1A/0E`（每条 8 字节），固件 03.6x 认证后用这个。
+    public static func listFiles(page: Int, withEndTime: Bool = true) -> [UInt8] {
+        Frame.encode(type: withEndTime ? 0x1B : 0x1A, id: 0x0E, payload: u16le(page))
+    }
 
     /// 请求传文件：已传字节数 + fileId + 是否实时。
     public static func transferFile(id: UInt32, offset: UInt32 = 0, realtime: Bool) -> [UInt8] {
@@ -49,6 +51,11 @@ public enum Cmd {
         Frame.encode(type: 0x1A, id: 0x0A, payload: [0x01]).map { String(format: "%02x", $0) }.joined()
     }
 
+    /// 启用或关闭 Find My 广播模式（10/A2，01 开启 / 00 关闭）。
+    public static func setFindMy(_ enabled: Bool) -> [UInt8] {
+        Frame.encode(type: 0x10, id: 0xA2, payload: [enabled ? 0x01 : 0x00])
+    }
+
     /// ECDH：发 65 字节未压缩 P-256 公钥。
     public static func encryptHandshake(publicKey: [UInt8]) -> [UInt8] {
         Frame.encode(type: 0x2E, id: 0x01, payload: publicKey)
@@ -60,6 +67,7 @@ public enum Rx {
     public static let battery: (UInt8, UInt8) = (0x01, 0x03)
     public static let charging: (UInt8, UInt8) = (0x01, 0x04)
     public static let syncTime: (UInt8, UInt8) = (0x01, 0xA6)
+    public static let findMy: (UInt8, UInt8) = (0x10, 0xA2)
     public static let record: (UInt8, UInt8) = (0x18, 0x82)
     public static let encrypt: (UInt8, UInt8) = (0x2E, 0x01)
     // 0x1A / 0x1B 传输类

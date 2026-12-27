@@ -52,6 +52,8 @@ public final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegat
     private var nextWaiter = 0
     /// 先登记、后等的帧（见 latch）
     private var latches: [(match: (Packet) -> Bool, latch: Latch)] = []
+    private var rssiWaiter: CheckedContinuation<Int?, Never>?
+    private var lastRSSIValue: Int?
 
     /// 每收到一帧都会在 BLE 队列上回调（用于收文件分片这类连续数据）。
     public var onPacket: ((Packet) -> Void)?
@@ -259,6 +261,10 @@ public final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegat
         let w = waiters
         waiters = []
         w.forEach { $0.cont.resume(throwing: LinkError.disconnected) }
+        if let rw = rssiWaiter {
+            rssiWaiter = nil
+            rw.resume(returning: nil)
+        }
     }
 
     public func peripheral(_ p: CBPeripheral, didDiscoverServices error: Error?) {
@@ -433,6 +439,41 @@ public final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegat
         q.sync {
             guard let p = peripheral else { return }
             for sv in p.services ?? [] { for ch in sv.characteristics ?? [] where ch.uuid == UUIDs.notify { p.setNotifyValue(on, for: ch) } }
+        }
+    }
+
+    /// 最近一次读取到的 RSSI（dBm）。
+    public var lastRSSI: Int? { q.sync { lastRSSIValue } }
+
+    /// 主动向当前已连接的外设读取 RSSI（dBm）；未连接或超时返回 nil。
+    public func readRSSI(timeout: Double = 3) async -> Int? {
+        await withCheckedContinuation { (c: CheckedContinuation<Int?, Never>) in
+            q.async {
+                guard let p = self.peripheral, p.state == .connected else {
+                    c.resume(returning: nil)
+                    return
+                }
+                if let prev = self.rssiWaiter {
+                    self.rssiWaiter = nil
+                    prev.resume(returning: nil)
+                }
+                self.rssiWaiter = c
+                p.readRSSI()
+                self.q.asyncAfter(deadline: .now() + timeout) {
+                    guard let rw = self.rssiWaiter else { return }
+                    self.rssiWaiter = nil
+                    rw.resume(returning: nil)
+                }
+            }
+        }
+    }
+
+    public func peripheral(_ p: CBPeripheral, didReadRSSI RSSI: NSNumber, error: Error?) {
+        let value = error == nil ? RSSI.intValue : nil
+        if let value { lastRSSIValue = value }
+        if let rw = rssiWaiter {
+            rssiWaiter = nil
+            rw.resume(returning: value)
         }
     }
 

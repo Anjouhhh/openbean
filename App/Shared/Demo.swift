@@ -80,15 +80,16 @@ enum DemoData {
         d.removeObject(forKey: "hotkeyCustom")
         d.removeObject(forKey: ModeKeys.legacyDailyDiary)
         guard !empty else { return }
-        // 假数据改过（版本号变了）：预览的数据目录会一直留着，整个假录音库重新生成
+        // 假数据改过（版本号变了）或跨天了：预览的数据目录会一直留着，整个假录音库重新生成
         let marker = AppPaths.library.appendingPathComponent("demo-version")
         let fm = FileManager.default
-        if (try? String(contentsOf: marker, encoding: .utf8)) != String(dataVersion), Flavor.isFake {
+        let stamp = "\(dataVersion)-\(DayFile.key(DayBoundary(startHour: 4).day(of: Date()), calendar: .current))"
+        if (try? String(contentsOf: marker, encoding: .utf8)) != stamp, Flavor.isFake {
             for u in (try? fm.contentsOfDirectory(at: AppPaths.library, includingPropertiesForKeys: nil)) ?? [] { try? fm.removeItem(at: u) }
         }
         guard !fm.fileExists(atPath: AppPaths.library.appendingPathComponent("index.json").path) else { return }
         seed()
-        try? String(dataVersion).write(to: marker, atomically: true, encoding: .utf8)
+        try? stamp.write(to: marker, atomically: true, encoding: .utf8)
     }
 
     /// 假数据的版本：specs、台词、生成的文件改了就加 1
@@ -616,7 +617,8 @@ enum DemoData {
 extension DemoData {
     /// 拼一帧设备信息（字段顺序见 OpenBeanKit 的 DeviceInfo(frame:)）。电量 > 9 按百分比解析
     static func info(battery: Int = 72, charging: Bool = false, caseBattery: Int = 85, caseCharging: Bool = false,
-                     recording: Bool = false) -> DeviceInfo? {
+                     recording: Bool = false, color: UInt8 = 0, autoPowerOff: Bool = true,
+                     autoPowerOffLevel: UInt8 = 1, pickupLED: Bool = true, caseLED: Bool = true) -> DeviceInfo? {
         func ascii(_ s: String, _ n: Int) -> [UInt8] { Array((Array(s.utf8) + Array(repeating: 0, count: n)).prefix(n)) }
         func u32(_ v: UInt32) -> [UInt8] { [UInt8(v & 0xFF), UInt8(v >> 8 & 0xFF), UInt8(v >> 16 & 0xFF), UInt8(v >> 24 & 0xFF)] }
         let total: UInt32 = 32 * 1024 * 1024, free: UInt32 = 28_950_000
@@ -624,7 +626,9 @@ extension DemoData {
         b += [1, UInt8(max(battery, 10)), charging ? 1 : 0]
         b += ascii("1.4.2", 5) + ascii("d32a0000c0ffee42", 16) + u32(total) + u32(free)
         b += [caseCharging ? 1 : 0] + ascii("0.9.7", 5) + [UInt8(max(caseBattery, 10))]
-        b += [0x0C, 0x4F, 0x2A, 0x91, 0x3B, 0x77] + [0, 0, 0, 0, 0] + [recording ? 1 : 0] + ascii("2.1.0", 5)
+        b += [0x0C, 0x4F, 0x2A, 0x91, 0x3B, 0x77]
+        b += [color, autoPowerOff ? 1 : 0, autoPowerOffLevel, pickupLED ? 1 : 0, caseLED ? 1 : 0]
+        b += [recording ? 1 : 0] + ascii("2.1.0", 5)
         b += [0] // 校验字节（不解析）
         return DeviceInfo(frame: b)
     }

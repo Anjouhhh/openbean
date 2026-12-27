@@ -119,6 +119,34 @@ final class Settings {
     var cloudConfirmed: Bool { didSet { d.set(cloudConfirmed, forKey: "cloudConfirmed") } }
     /// 语音识别模型只在 Wi‑Fi 下下载（iOS）
     var modelWifiOnly: Bool { didSet { d.set(modelWifiOnly, forKey: "modelWifiOnly") } }
+    /// 转写引擎：本机离线 SenseVoice 或 云端 OpenAI 兼容音频转写 API
+    var transcriptionEngine: TranscriptionEngine { didSet { d.set(transcriptionEngine.rawValue, forKey: "transcriptionEngine") } }
+    /// 云端音频转写预置服务（CloudASRPreset.id）
+    var cloudASRProvider: String { didSet { d.set(cloudASRProvider, forKey: "cloudASRProvider") } }
+    /// 云端音频转写接口地址（如 https://api.openai.com/v1/audio/transcriptions）
+    var cloudASREndpoint: String { didSet { d.set(cloudASREndpoint, forKey: "cloudASREndpoint") } }
+    /// 云端音频转写模型名（如 whisper-1）
+    var cloudASRModel: String { didSet { d.set(cloudASRModel, forKey: "cloudASRModel") } }
+    /// 云端音频转写 API Key（存钥匙串）
+    var cloudASRAPIKey: String { didSet { Keychain.set(cloudASRAPIKey, for: "cloudASRAPIKey") } }
+    /// 云端音频转写语言提示（空 = 自动识别，如 zh / en）
+    var cloudASRLanguage: String { didSet { d.set(cloudASRLanguage, forKey: "cloudASRLanguage") } }
+    /// 同步后自动上传原始音频 + 元数据到自定义服务器 / Webhook
+    var webhookUploadEnabled: Bool { didSet { d.set(webhookUploadEnabled, forKey: "webhookUploadEnabled") } }
+    /// 自定义上传 / Webhook 地址
+    var webhookEndpoint: String { didSet { d.set(webhookEndpoint, forKey: "webhookEndpoint") } }
+    /// 自定义上传 Bearer Token（存钥匙串）
+    var webhookToken: String { didSet { Keychain.set(webhookToken, for: "webhookToken") } }
+    /// 上传 Webhook 时等转写完成一起附上转写结果（关掉则下载完立刻上传音频）
+    var webhookIncludeTranscript: Bool { didSet { d.set(webhookIncludeTranscript, forKey: "webhookIncludeTranscript") } }
+    /// 音频上传仅在 Wi‑Fi 下进行
+    var uploadWifiOnly: Bool { didSet { d.set(uploadWifiOnly, forKey: "uploadWifiOnly") } }
+    /// 按硬件按键开始/结束录音时发轻量状态通知（iOS）
+    var notifyOnButtonRecord: Bool { didSet { d.set(notifyOnButtonRecord, forKey: "notifyOnButtonRecord") } }
+    /// 佩戴外出时蓝牙意外断开超过 3 分钟提醒（防遗忘）
+    var notifyOnLeftBehind: Bool { didSet { d.set(notifyOnLeftBehind, forKey: "notifyOnLeftBehind") } }
+    /// 录音豆低电量提醒（录音中 ≤20% 或待机 ≤15%）
+    var notifyOnLowBattery: Bool { didSet { d.set(notifyOnLowBattery, forKey: "notifyOnLowBattery") } }
     var paragraphGap: Double { didSet { d.set(paragraphGap, forKey: "paragraphGap") } }
     /// 停顿多久算一句结束；重启 App 后生效
     var sentencePause: Double { didSet { d.set(sentencePause, forKey: "sentencePause") } }
@@ -220,9 +248,18 @@ final class Settings {
         case .seen: break
         }
         d.register(defaults: ModeDefaults.registeredDefaults)
+        #if os(iOS)
+        // iOS 迭代为 24/7 全天候个人记录设备：首次安装默认直接进入全天候自动同步与日记模式（通过 iOS 专属引导页开启）
+        d.register(defaults: [ModeKeys.heartMode: true, ModeKeys.heartIntroSeen: true])
+        #endif
         d.register(defaults: ["typeIntoApp": true, "polishEnabled": false,
                               "polishEndpoint": Self.defaultEndpoint, "polishModel": "local",
                               "llmBackend": "", "cloudProvider": "", "cloudConfirmed": false, "modelWifiOnly": true,
+                              "transcriptionEngine": TranscriptionEngine.onDevice.rawValue,
+                              "cloudASRProvider": "", "cloudASREndpoint": "", "cloudASRModel": "", "cloudASRLanguage": "",
+                              "webhookUploadEnabled": false, "webhookEndpoint": "", "webhookIncludeTranscript": true,
+                              "uploadWifiOnly": false, "notifyOnButtonRecord": true,
+                              "notifyOnLeftBehind": true, "notifyOnLowBattery": true,
                               "paragraphGap": 2.5, "sentencePause": 0.8,
                               "autoTranscribe": true, "cleanTranscripts": true,
                               "onboardingDone": false, "buttonDictates": true, "readySound": true,
@@ -242,6 +279,20 @@ final class Settings {
         cloudProvider = d.string(forKey: "cloudProvider") ?? ""
         cloudConfirmed = d.bool(forKey: "cloudConfirmed")
         modelWifiOnly = d.bool(forKey: "modelWifiOnly")
+        transcriptionEngine = TranscriptionEngine(rawValue: d.string(forKey: "transcriptionEngine") ?? "") ?? .onDevice
+        cloudASRProvider = d.string(forKey: "cloudASRProvider") ?? ""
+        cloudASREndpoint = d.string(forKey: "cloudASREndpoint") ?? ""
+        cloudASRModel = d.string(forKey: "cloudASRModel") ?? ""
+        cloudASRAPIKey = Keychain.get("cloudASRAPIKey") ?? ""
+        cloudASRLanguage = d.string(forKey: "cloudASRLanguage") ?? ""
+        webhookUploadEnabled = d.bool(forKey: "webhookUploadEnabled")
+        webhookEndpoint = d.string(forKey: "webhookEndpoint") ?? ""
+        webhookToken = Keychain.get("webhookToken") ?? ""
+        webhookIncludeTranscript = d.bool(forKey: "webhookIncludeTranscript")
+        uploadWifiOnly = d.bool(forKey: "uploadWifiOnly")
+        notifyOnButtonRecord = d.bool(forKey: "notifyOnButtonRecord")
+        notifyOnLeftBehind = d.bool(forKey: "notifyOnLeftBehind")
+        notifyOnLowBattery = d.bool(forKey: "notifyOnLowBattery")
         paragraphGap = d.double(forKey: "paragraphGap")
         sentencePause = d.double(forKey: "sentencePause")
         #if os(macOS)
@@ -269,6 +320,35 @@ final class Settings {
         diaryFolder = d.string(forKey: "diaryFolder") ?? ""
         notesFolder = d.string(forKey: "notesFolder") ?? ""
         deleteDictationAudio = d.bool(forKey: "deleteDictationAudio")
+    }
+
+    /// Valid URL for cloud ASR transcription when `.cloudAPI` is active.
+    var cloudASRURL: URL? {
+        let t = cloudASREndpoint.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty, let u = URL(string: t), u.scheme != nil, u.host != nil else { return nil }
+        return u
+    }
+
+    /// Valid URL for custom audio webhook upload when enabled.
+    var webhookURL: URL? {
+        let t = webhookEndpoint.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty, let u = URL(string: t), u.scheme != nil, u.host != nil else { return nil }
+        return u
+    }
+
+    /// Switch cloud ASR preset while preserving previously entered key/model per preset.
+    func selectCloudASRProvider(_ id: String) {
+        guard let p = CloudASRPreset.with(id: id) else { return }
+        let old = cloudASRProvider
+        if !old.isEmpty {
+            Keychain.set(cloudASRAPIKey, for: "cloudASRKey." + old)
+            d.set(cloudASRModel, forKey: "cloudASRModel." + old)
+            if CloudASRPreset.with(id: old)?.isCustom == true { d.set(cloudASREndpoint, forKey: "cloudASREndpoint.custom") }
+        }
+        cloudASRProvider = id
+        cloudASREndpoint = p.isCustom ? (d.string(forKey: "cloudASREndpoint.custom") ?? "") : p.endpoint
+        cloudASRModel = d.string(forKey: "cloudASRModel." + id) ?? p.models.first ?? ""
+        cloudASRAPIKey = Keychain.get("cloudASRKey." + id) ?? ""
     }
 }
 

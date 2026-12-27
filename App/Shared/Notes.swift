@@ -162,6 +162,23 @@ final class NoteService {
         return try? JSONDecoder().decode(NoteRecord.self, from: d)
     }
 
+    /// 外部上传服务器回传了摘要时直接存入本机缓存和磁盘
+    func applyExternalSummary(_ id: UInt32, summary s: RecordingSummary, model: String) {
+        guard let library, let r = library.recordings.first(where: { $0.id == id }) else { return }
+        let old = stored(id)
+        var saved = StoredSummary(summary: s, createdAt: Date(), model: model, appliedTitle: old?.appliedTitle)
+        if NoteRules.applyTitle(generated: s.title, current: r.title, lastApplied: old?.appliedTitle) {
+            library.rename(id, to: s.title)
+            saved.appliedTitle = s.title
+        }
+        summaries[id] = saved
+        noSummary.remove(id)
+        revision += 1
+        if let url = summaryURL(id), let d = try? JSONEncoder().encode(saved) { try? d.write(to: url, options: .atomic) }
+        errors[id] = nil
+        Log.write("已写入服务器回传摘要 \(id)")
+    }
+
     /// 删除本机副本时调用（summary.json / note.json 跟着录音文件夹一起删了；知识库里的笔记不动）
     func forget(_ id: UInt32) {
         diary.recordingRemoved(id)

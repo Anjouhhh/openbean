@@ -78,6 +78,7 @@ final class LibraryStore {
     private(set) var transcribing: [UInt32: Double] = [:]
     private var transcripts: [UInt32: [TranscriptSegment]] = [:]
     @ObservationIgnored private var markCache: [UInt32: [Double]] = [:]
+    private var fieldNoteCache: [UInt32: [FieldNote]] = [:]
     /// 录音库的筛选（侧栏「录音」下面的二级项）：全部，和三种「要处理的」
     enum Filter: String, CaseIterable, Identifiable {
         case all, onRecorder, untranscribed, todos
@@ -118,6 +119,8 @@ final class LibraryStore {
     let progress = SyncProgress()
     /// 「认出我的声音」：每句是不是佩戴者说的
     let speakers = SpeakerIdentity()
+    /// 自动上传队列（同步后将音频 + 元数据上传到自定义服务器 / Webhook）
+    let uploads: UploadService
     /// 这次同步按开始时的设置算：转写、写日记、从设备删除、本机音频保留
     private var runOptions: SyncRun.Options {
         let m = settings.mode
@@ -142,6 +145,7 @@ final class LibraryStore {
     func audioURL(_ id: UInt32) -> URL { folder(id).appendingPathComponent("audio.ogg") }
     func transcriptURL(_ id: UInt32) -> URL { folder(id).appendingPathComponent("transcript.json") }
     func marksURL(_ id: UInt32) -> URL { folder(id).appendingPathComponent(RecordingMarks.fileName) }
+    func fieldNotesURL(_ id: UInt32) -> URL { folder(id).appendingPathComponent("field_notes.json") }
 
     /// 重点标记（秒，相对录音开头）：下载时从音频分片的 flags 取出来的（marks.json）；没有就是空
     func marks(_ id: UInt32) -> [Double] {
@@ -151,14 +155,61 @@ final class LibraryStore {
         return m
     }
 
+    /// 随手现场笔记（field_notes.json），按时间偏移升序返回
+    func fieldNotes(_ id: UInt32) -> [FieldNote] {
+        if let cached = fieldNoteCache[id] { return cached }
+        guard let data = try? Data(contentsOf: fieldNotesURL(id)),
+              let decoded = try? JSONDecoder().decode([FieldNote].self, from: data) else {
+            fieldNoteCache[id] = []
+            return []
+        }
+        let sorted = decoded.sorted { $0.offsetSeconds < $1.offsetSeconds }
+        fieldNoteCache[id] = sorted
+        return sorted
+    }
+
+    func addFieldNote(_ id: UInt32, offset: Double, text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        var list = fieldNotes(id)
+        list.append(FieldNote(offsetSeconds: offset, text: trimmed))
+        list.sort { $0.offsetSeconds < $1.offsetSeconds }
+        fieldNoteCache[id] = list
+        if let data = try? JSONEncoder().encode(list) {
+            try? data.write(to: fieldNotesURL(id), options: .atomic)
+        }
+    }
+
+    func deleteFieldNote(_ id: UInt32, noteId: UUID) {
+        let list = fieldNotes(id).filter { $0.id != noteId }
+        fieldNoteCache[id] = list
+        if let data = try? JSONEncoder().encode(list) {
+            try? data.write(to: fieldNotesURL(id), options: .atomic)
+        }
+    }
+
+    /// 判断是否为误触/静音短片段（≤10 秒、无转写文本、无重点标记）
+    func isAccidentalBlank(_ r: Recording) -> Bool {
+        guard r.downloaded, r.transcribed else { return false }
+        let text = transcript(r.id).map(\.text).joined(separator: " ")
+        return SilentClipPolicy.isAccidentalBlank(
+            duration: r.duration,
+            transcriptText: text,
+            markCount: marks(r.id).count
+        )
+    }
+
     init(device: DeviceController, settings: Settings) {
         self.device = device
         self.settings = settings
         notes = NoteService(settings: settings)
+        uploads = UploadService(settings: settings)
         load()
         notes.library = self
         conversations.library = self
         speakers.library = self
+        uploads.library = self
+        uploads.device = device
         notes.onDiaryResult = { [weak self] id, r in self?.progress.diary(id, r) }
         #if os(iOS)
         loadSynced()
@@ -344,8 +395,10 @@ final class LibraryStore {
         try? FileManager.default.removeItem(at: folder(id))
         transcripts[id] = nil
         markCache[id] = nil
+        fieldNoteCache[id] = nil
         conversations.forget(id)
         notes.forget(id)
+        uploads.forget(id)
         if let i = recordings.firstIndex(where: { $0.id == id }) {
             if recordings[i].onDevice {
                 recordings[i].downloaded = false
@@ -366,21 +419,32 @@ final class LibraryStore {
             guard sync == .idle, !quietListing, Date().timeIntervalSince(lastListed) > 60 else { return }
             quietListing = true
             defer { quietListing = false }
-            guard let files = try? await s.listFiles() else { return }
-            lastListed = Date()
-            if let newest = files.first?.id { device.newestFileId = max(device.newestFileId ?? 0, newest) }
-            merge(files)
-            onListRefreshed()
+            do {
+                let files = try await s.listFiles()
+                device.bindingRequired = false
+                lastListed = Date()
+                if let newest = files.first?.id { device.newestFileId = max(device.newestFileId ?? 0, newest) }
+                merge(files)
+                onListRefreshed()
+            } catch is RecorderBindingError {
+                device.bindingRequired = true
+                Log.write("刷新列表被拒（固件需要绑定密钥认证）")
+            } catch {}
             return
         }
         sync = .listing
         do {
             let files = try await s.listFiles()
+            device.bindingRequired = false
             lastListed = Date()
             if let newest = files.first?.id { device.newestFileId = max(device.newestFileId ?? 0, newest) }
             merge(files)
             sync = .idle
             onListRefreshed()
+        } catch let e as RecorderBindingError {
+            device.bindingRequired = true
+            sync = .failed("\(e)")
+            Log.write("读取文件列表被拒：\(e)")
         } catch {
             sync = .failed("\(error)")
         }
@@ -627,6 +691,10 @@ final class LibraryStore {
             }
             Log.write("已下载 \(id)（\(result.receivedBytes / 1024) KB，\(Int(result.seconds)) 秒，\(via)）"
                       + (written.filled > 0 ? "，缺 \(written.filled) 片已补静音" : ""))
+            // 若开启了自定义上传且无需等待转写，下完立刻入队上传
+            if settings.webhookUploadEnabled, (!settings.webhookIncludeTranscript || !settings.autoTranscribe) {
+                uploads.enqueueIfEnabled(id)
+            }
             if settings.autoTranscribe {
                 // iOS 在后台下载时先不转写（蓝牙回调里不做重活），交给后台处理任务（BackgroundSync）；Mac 上这个一直是 false
                 if deferTranscription() { Log.write("\(id) 先不转写：App 在后台，交给后台处理任务") }
@@ -709,13 +777,14 @@ final class LibraryStore {
             wifiSwitchRequested = false
             guard !syncRunning else { Log.write("蓝牙同步 10 秒内没停下，不改用 Wi‑Fi"); return }
         }
-        #if os(iOS)
-        // 我们停下不收以后，录音豆还会把那个文件接着发完。真机上它正在发蓝牙数据时让它开热点，
-        // 它只回一个不带地址的确认、热点不起来；Mac 命令行在没有传输时开热点是好的。所以先断开重连一次让它停下
+        // 我们停下不收以后，录音豆还会把那个文件接着发完。它正在发蓝牙数据时让它开热点（1A/05），
+        // 往往只回不带地址的确认、热点起不来，之后蓝牙也会被残留分片卡住（Issue #1）。先断开重连一次让它停下
         let stray = device.link.straySliceAge(now: Date())
         if wasSyncing || (stray.age ?? .infinity) < StreamQuiet.quietWindow {
             Log.write("改用 Wi‑Fi：断开重连一次，让录音豆停止发蓝牙数据")
+            #if os(iOS)
             lastStreamRelink = Date()
+            #endif
             wifiRunning = true   // 重连后的自动同步先别抢
             device.link.disconnect()
             for _ in 0..<40 where device.isReady { try? await Task.sleep(nanoseconds: 250_000_000) }
@@ -727,7 +796,6 @@ final class LibraryStore {
             // 等读设备列表这类连上后的例行请求走完
             try? await Task.sleep(nanoseconds: 2_000_000_000)
         }
-        #endif
         await syncViaWifi(ids: ids)
     }
 
@@ -910,11 +978,13 @@ final class LibraryStore {
         for r in recordings where r.downloaded && !r.isDictation && r.recordingSource == .heart && !r.audioRemoved {
             let audio = audioURL(r.id)
             let lines: Int? = r.transcribed && fm.fileExists(atPath: transcriptURL(r.id).path) ? transcript(r.id).count : nil
-            // 设备上还有、又会自动删：先等设备端删完（要用本机音频核对）
+            // 设备上还有、又会自动删：先等设备端删完（要用本机音频核对）；还在上传队列里也必须保留音频
             let awaiting = mode.deletesFromRecorderAfterSync && r.onDevice && syncedThisRun[r.id] != nil
+            let awaitingUpload = uploads.protectsAudio(r.id)
             if let keep = AudioRetentionPolicy.check(source: r.recordingSource, retention: mode.audioRetention,
                                                      audioExists: fm.fileExists(atPath: audio.path), transcriptLines: lines,
-                                                     syncedAt: r.syncedAt ?? r.start, now: now, awaitingRecorderDelete: awaiting) {
+                                                     syncedAt: r.syncedAt ?? r.start, now: now,
+                                                     awaitingRecorderDelete: awaiting, awaitingUpload: awaitingUpload) {
                 if case .noAudio = keep { continue }
                 if case .tooRecent = keep { continue }
                 if case .keepForever = keep { continue }
@@ -1022,26 +1092,23 @@ final class LibraryStore {
         let joiner = WifiPlatform.makeJoiner()
         wifiRunning = true
         wifiCancel = false
-        defer { device.endSync() }
+        device.pauseReconnect()
+        defer {
+            wifiRunning = false
+            device.endSync()
+            device.resumeReconnect()
+        }
         let tracked = settings.mode.heartMode
         if tracked { progress.begin(targets.map(\.id), options: runOptions) }
         defer { if tracked { progress.downloadEnded() } }
         let release = WifiPlatform.hold { [weak self] in self?.wifiCancel = true }
+        defer { release() }
         Log.write("Wi‑Fi 同步 \(targets.count) 条")
-        #if os(iOS)
-        device.pauseReconnect()
-        defer { device.resumeReconnect() }
-        #endif
         let heart = settings.mode.callsDeviceHeartBean
         let link = device.link
-        #if os(iOS)
-        // 和原厂 App 一样每次用新的网络名和密码（WiFi-<毫秒时间戳> / <毫秒时间戳>）。真机上固定的网络名
-        // 「WiFi-openbean」iPhone 三次都加入不了，同一台 iPhone 上原厂 App 用这种名字能加入
+        // 每次用新的网络名和密码（WiFi-<毫秒时间戳> / <毫秒时间戳>），避免系统缓存旧热点配置导致二次加入失败（Issue #1）
         let stamp = String(Int(Date().timeIntervalSince1970 * 1000))
         let hotspotSSID = "WiFi-" + stamp, hotspotPassword = stamp
-        #else
-        let hotspotSSID = WifiSyncFlow.defaultSSID, hotspotPassword = WifiSyncFlow.defaultPassword
-        #endif
         var flow = WifiSyncFlow(openHotspot: {
             let open = Cmd.openSoftAP(ssid: hotspotSSID, password: hotspotPassword)
             let hex = { (b: [UInt8]) in b.map { String(format: "%02X", $0) }.joined(separator: " ") }
@@ -1081,11 +1148,8 @@ final class LibraryStore {
         }, fileDone: { [weak self] id, result, spool in
             _ = await self?.finishDownload(result, spool: spool, id: id, via: "Wi‑Fi")
         })
-        release()
         wifiRunning = false
-        #if os(iOS)
         device.resumeReconnect()
-        #endif
         let leftAt = Date()
         if let failure = report.failure {
             Log.write("Wi‑Fi 同步没走完（停在 \(report.stage)）：\(failure)")
@@ -1136,8 +1200,39 @@ final class LibraryStore {
         guard transcribing[id] == nil, FileManager.default.fileExists(atPath: audioURL(id).path) else { return }
         transcribing[id] = 0
         let url = audioURL(id)
-        let models = AppPaths.models
         let glossary = GlossaryCorrector(terms: AppPaths.readGlossary())
+
+        if settings.transcriptionEngine == .cloudAPI, let endpoint = settings.cloudASRURL {
+            let model = settings.cloudASRModel.trimmingCharacters(in: .whitespacesAndNewlines)
+            let lang = settings.cloudASRLanguage.trimmingCharacters(in: .whitespacesAndNewlines)
+            let promptTerms = AppPaths.readGlossary().prefix(40).joined(separator: ", ")
+            let target = AudioUploadClient.Target.openAITranscription(
+                endpoint: endpoint,
+                apiKey: settings.cloudASRAPIKey,
+                model: model.isEmpty ? "whisper-1" : model,
+                language: lang.isEmpty ? nil : lang,
+                prompt: promptTerms.isEmpty ? nil : promptTerms
+            )
+            do {
+                let resp = try await AudioUploadClient.upload(audioURL: url, target: target, wifiOnly: settings.uploadWifiOnly) { [weak self] p in
+                    Task { @MainActor [weak self] in self?.transcribing[id] = max(0.05, p * 0.9) }
+                }
+                transcribing[id] = nil
+                let rawSegs = resp.segments ?? []
+                let segs = rawSegs.map { seg -> TranscriptSegment in
+                    let fixed = TranscriptCorrection.apply(glossary, text: seg.text, raw: seg.raw)
+                    return TranscriptSegment(start: seg.start, end: seg.end, text: fixed.text, raw: fixed.raw)
+                }
+                finishTranscriptionSuccess(id, segments: segs, scan: nil, via: "云端转写")
+            } catch {
+                transcribing[id] = nil
+                Log.write("云端转写失败 \(id)：\(error)")
+                progress.transcribed(id, ok: false)
+            }
+            return
+        }
+
+        let models = AppPaths.models
         // 「认出我的声音」开着：转写时顺手算每句的声纹窗口（用转写已经解码好的采样）
         let speaker = recordings.first(where: { $0.id == id }).map(speakers.wantsWindows) ?? false
         let result: Result<FileTranscriber.Output, Error> = await withCheckedContinuation { c in
@@ -1159,23 +1254,41 @@ final class LibraryStore {
             if let w = output.speaker, let r = recordings.first(where: { $0.id == id }) {
                 scan = speakers.finish(r, windows: w.windows, candidate: w.candidate, segments: &segs, seconds: w.seconds)
             }
-            transcripts[id] = segs
-            if let d = try? JSONEncoder().encode(segs) { try? d.write(to: transcriptURL(id), options: .atomic) }
-            update(id) {
-                $0.transcribed = true
-                if let scan { $0.speakerScan = scan }
-            }
-            // 日志只记条数：转写的原文不进日志（日志会被贴出去排查问题）
-            Log.write("已转写 \(id)：\(segs.count) 句，词表纠正 \(segs.filter { $0.raw != nil }.count) 句")
-            progress.transcribed(id, ok: true)
-            // 先切段再写笔记：笔记按段分节
-            conversations.refresh(id)
-            notes.afterTranscription(id)
-            Task { await afterSyncHousekeeping() }
+            finishTranscriptionSuccess(id, segments: segs, scan: scan, via: "本机转写")
         case let .failure(e):
             Log.write("转写失败 \(id)：\(e)")
             progress.transcribed(id, ok: false)
         }
+    }
+
+    /// 外部上传服务器回传了转写结果时直接写入本机录音库
+    func applyExternalTranscript(_ id: UInt32, segments: [TranscriptSegment]) {
+        let glossary = GlossaryCorrector(terms: AppPaths.readGlossary())
+        let segs = segments.map { seg -> TranscriptSegment in
+            let fixed = TranscriptCorrection.apply(glossary, text: seg.text, raw: seg.raw)
+            return TranscriptSegment(start: seg.start, end: seg.end, text: fixed.text, raw: fixed.raw)
+        }
+        finishTranscriptionSuccess(id, segments: segs, scan: nil, via: "服务器回传", enqueueWebhook: false)
+    }
+
+    private func finishTranscriptionSuccess(_ id: UInt32, segments segs: [TranscriptSegment], scan: SpeakerScan?,
+                                            via: String, enqueueWebhook: Bool = true) {
+        transcripts[id] = segs
+        if let d = try? JSONEncoder().encode(segs) { try? d.write(to: transcriptURL(id), options: .atomic) }
+        update(id) {
+            $0.transcribed = true
+            if let scan { $0.speakerScan = scan }
+        }
+        // 日志只记条数：转写的原文不进日志（日志会被贴出去排查问题）
+        Log.write("已转写 \(id)（\(via)）：\(segs.count) 句，词表纠正 \(segs.filter { $0.raw != nil }.count) 句")
+        progress.transcribed(id, ok: true)
+        // 先切段再写笔记：笔记按段分节
+        conversations.refresh(id)
+        notes.afterTranscription(id)
+        if enqueueWebhook, settings.webhookUploadEnabled, settings.webhookIncludeTranscript {
+            uploads.enqueueIfEnabled(id)
+        }
+        Task { await afterSyncHousekeeping() }
     }
 
     // MARK: 导出

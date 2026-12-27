@@ -2,6 +2,28 @@
 
 import Foundation
 
+public enum DeviceColor: Equatable, Sendable {
+    case black
+    case white
+    case other(UInt8)
+
+    public init(raw: UInt8) {
+        switch raw {
+        case 0: self = .black
+        case 1: self = .white
+        default: self = .other(raw)
+        }
+    }
+
+    public var rawValue: UInt8 {
+        switch self {
+        case .black: return 0
+        case .white: return 1
+        case .other(let v): return v
+        }
+    }
+}
+
 public struct DeviceInfo: CustomStringConvertible {
     public var micBattery: Int?
     public var micCharging = false
@@ -13,6 +35,11 @@ public struct DeviceInfo: CustomStringConvertible {
     public var caseFirmware = ""
     public var caseBattery: Int?
     public var caseMac = ""
+    public var deviceColor: DeviceColor?
+    public var autoPowerOffEnabled: Bool?
+    public var autoPowerOffLevel: UInt8?
+    public var pickupIndicatorOn: Bool?
+    public var caseIndicatorOn: Bool?
     public var recording: Bool?
     public var wifiFirmware = ""
 
@@ -46,7 +73,11 @@ public struct DeviceInfo: CustomStringConvertible {
         let mac = take(6)
         if mac.count == 6, Set(mac).count > 1 { caseMac = mac.map { String(format: "%02X", $0) }.joined(separator: ":") }
         guard o + 6 <= end else { return }
-        o += 5 // 颜色、自动关机开关/档位、两个指示灯
+        deviceColor = u8().map(DeviceColor.init(raw:))
+        autoPowerOffEnabled = u8().map { $0 == 1 }
+        autoPowerOffLevel = u8()
+        pickupIndicatorOn = u8().map { $0 == 1 }
+        caseIndicatorOn = u8().map { $0 == 1 }
         recording = u8() == 1
         if o + 5 <= end { wifiFirmware = ascii(take(5)) }
     }
