@@ -6,6 +6,45 @@
     <description>OpenBean updates</description>
     <language>en</language>
     <item>
+      <title>OpenBean 0.6.0</title>
+      <link>https://github.com/imraywang/openbean/releases/tag/v0.6.0</link>
+      <pubDate>Sun, 27 Dec 2026 19:12:54 GMT</pubDate>
+      <sparkle:version>7</sparkle:version>
+      <sparkle:shortVersionString>0.6.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description sparkle:format="markdown" xml:lang="en"><![CDATA[
+### New
+
+- **Recognise my voice.** Turn on *Recognise my voice* in Heart mode settings (off by default) to compute an on-device CAM++ voiceprint from two days of recordings. OpenBean marks which sentences you said, labels who made each key point, and splits to-dos into yours and other people's. Your voiceprint never leaves your device.
+- **Diary highlights & lasting decisions.** The daily diary surfaces key facts, numbers, and decisions worth remembering, each linked back to its conversation.
+- **Clean transcripts.** Filler sounds, stutters, and repeats are cleaned up by fixed rules on device for reading, copying, and exporting. The original transcript is always kept and one click away.
+- **Firmware 03.5x / 03.6x binding-key authentication.** Recorders on firmware 03.5x/03.6x now authenticate via `0B/87`, `0B/88`, and `0B/8B` with automatic `1A/0E` file-list fallback.
+- **Complete iPhone 24/7 wearable companion (iOS 26/27).** A redesigned Liquid Glass three-tab interface (*Today*, *Memories*, *Search*) with real soundcore Work (D3200) Obsidian Black & Pearl White hardware imagery, zero-context onboarding, Live Activity & Dynamic Island status, Action Button & Siri Shortcuts, on-demand Live Captions & Field Notes (`1A/07`), Find My Bean RSSI radar with `10/A2` locate mode, left-behind & low-battery alerts, silent-clip folding, and optional Cloud ASR or custom Webhook audio upload.
+
+### Improved
+
+- **Wi‑Fi sync reliability.** OpenBean now clears stray Bluetooth slices before opening the recorder's SoftAP hotspot, pauses Bluetooth auto-reconnect during Wi‑Fi transfers, and uses unique timestamped hotspot credentials.
+- Fixed long summaries occasionally failing when replies exceeded the context window.
+- Reduced log leakage by keeping transcript text out of diagnostic logs and scoping re-summarising to a single recording.
+]]></description>
+      <description sparkle:format="markdown" xml:lang="zh-Hans"><![CDATA[
+### 新功能
+
+- **认出我的声音。** 在心力模式设置里打开「认出我的声音」（默认关），OpenBean 会在本机用 CAM++ 从两天的录音里建立佩戴者声纹，标出你说的句子、要点归属，并把待办分成你的和别人的。声纹全程只存在本机，不会外发。
+- **日记要点与重要决定。** 每日日记会提炼值得记住的事实、数字和长期决定，并可点回原对话。
+- **干净的录音稿。** 按固定规则在本机去掉语气词、口吃和重复，方便阅读、复制和导出；原始转写始终保留，可一键切回。
+- **固件 03.5x / 03.6x 绑定密钥认证。** 支持 `0B/87`、`0B/88`、`0B/8B` 绑定与认证流程，并在认证后自动回退到 `1A/0E` 拉取文件列表。
+- **完整的 iPhone 全天候随身版（iOS 26/27）。** 全新 Liquid Glass 三标签界面（今天 / 记忆 / 搜索），内嵌 soundcore Work（D3200）曜石黑与珍珠白实拍硬件图，提供零门槛引导、灵动岛与实时活动、操作按钮与 Siri 快捷指令、按需实时字幕与现场笔记（`1A/07`）、RSSI 查找雷达与 `10/A2` 查找模式、遗忘与低电量提醒、空白短片段折叠，以及可选的云端转写 API 和自定义 Webhook 音频上传。
+
+### 改进
+
+- **Wi‑Fi 同步稳定性修复。** 开启热点前先清理残留的蓝牙音频分片，传输期间暂停蓝牙自动重连，并使用带时间戳的独立热点凭据。
+- 修复长录音摘要偶发失败的问题。
+- 诊断日志不再记录转写正文；重新生成摘要仅影响当前录音。
+]]></description>
+      <enclosure url="https://github.com/imraywang/openbean/releases/download/v0.6.0/OpenBean-0.6.0.dmg" length="15678068" type="application/octet-stream" sparkle:edSignature="hoZLRq84uqicOiw1/T4S6MaVIqA83LfQOk6OeNEsNGMFVTQb61g4GKGPqysd4ZC3dFs2vV35/gdg0MbB2m/YCA=="/>
+    </item>
+    <item>
       <title>OpenBean 0.5.0</title>
       <link>https://github.com/imraywang/openbean/releases/tag/v0.5.0</link>
       <pubDate>Sat, 14 Nov 2026 09:18:53 GMT</pubDate>
