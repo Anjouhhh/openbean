@@ -4,23 +4,27 @@ import OpenBeanLibrary
 import OpenBeanVoice
 import SwiftUI
 
-/// 本机录音库：按天分组的列表（搜索全文、按来源和状态筛选、下拉刷新、多选删除）→ 详情（RecordingDetail）。
-/// 工具栏的「更多」里有存储和个人词表。语音输入片段不在这里（iOS 版没有语音输入）
+/// Memories archive: warm editorial day-grouped cards with horizontal filter pills,
+/// live upload & transcription badges, iOS 27 zoom transitions, and multi-select cleanup.
 struct RecordingsTab: View {
     let library: LibraryStore
     @State private var query = ""
     @State private var source = SourceFilter.all
     @State private var status = StatusFilter.all
     @State private var path = NavigationPath()
-    @State private var editMode = EditMode.inactive
+    @State private var selecting = false
     @State private var selection = Set<UInt32>()
     @State private var confirmDelete = false
+    @State private var confirmDeleteSilent = false
+    @State private var showSilentClips = false
     @State private var routed = false
+    @State private var filterHaptic = 0
+    @Bindable private var router = MobileRouter.shared
+    @Namespace private var zoomNamespace
 
     private var heart: Bool { library.settings.mode.callsDeviceHeartBean }
     private var searching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
 
-    /// 筛选后的录音和搜索命中（没在搜索时命中是空的）
     private var results: [(recording: Recording, hit: SearchHit?)] {
         library.recordings.compactMap { r in
             guard library.includes(r, in: .all), source.includes(r), library.includes(r, status: status) else { return nil }
@@ -30,41 +34,60 @@ struct RecordingsTab: View {
         }
     }
 
+    private var totalHoursText: String {
+        let secs = results.reduce(0.0) { $0 + $1.recording.duration }
+        let units: Set<Duration.UnitsFormatStyle.Unit> = secs >= 3600 ? [.hours, .minutes] : [.minutes]
+        let dur = Duration.seconds(max(secs, 0)).formatted(.units(allowed: units, width: .abbreviated))
+        return String(localized: "\(results.count) recordings · \(dur)")
+    }
+
     var body: some View {
-        let results = results
-        let hits = Dictionary(uniqueKeysWithValues: results.compactMap { e in e.hit.map { (e.recording.id, $0) } })
+        let allResults = results
+        let shouldFoldSilent = status == .all && !searching
+        let silentItems = shouldFoldSilent ? allResults.filter { library.isAccidentalBlank($0.recording) } : []
+        let shownResults = shouldFoldSilent && !showSilentClips
+            ? allResults.filter { !library.isAccidentalBlank($0.recording) }
+            : allResults
+        let hits = Dictionary(uniqueKeysWithValues: shownResults.compactMap { e in e.hit.map { (e.recording.id, $0) } })
         NavigationStack(path: $path) {
-            List(selection: $selection) {
-                ForEach(library.daySections(results.map(\.recording)), id: \.day) { section in
-                    Section {
-                        ForEach(section.items) { r in
-                            NavigationLink(value: LibraryRoute.recording(r.id)) {
-                                RecordingRow(library: library, recording: r, hit: hits[r.id], query: query, heart: heart)
-                            }
-                            .swipeActions(edge: .trailing) {
-                                Button("Delete", systemImage: "trash", role: .destructive) {
-                                    selection = [r.id]
-                                    confirmDelete = true
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    editorialHeader
+                    filterStrip
+                    if shownResults.isEmpty && silentItems.isEmpty {
+                        emptyCard
+                    } else {
+                        let sections = library.daySections(shownResults.map(\.recording))
+                        ForEach(sections, id: \.day) { section in
+                            VStack(alignment: .leading, spacing: 10) {
+                                SectionKicker(title: LocalizedStringKey(library.dayTitle(section.day)), trailing: "\(section.items.count)")
+                                VStack(spacing: 11) {
+                                    ForEach(section.items) { r in
+                                        recordingCard(r, hit: hits[r.id])
+                                    }
                                 }
                             }
                         }
-                    } header: {
-                        Text(library.dayTitle(section.day))
+
+                        if shouldFoldSilent && !silentItems.isEmpty {
+                            silentClipsFooter(silentItems.map(\.recording))
+                        }
                     }
                 }
+                .padding(.horizontal, 18)
+                .padding(.top, 6)
+                .padding(.bottom, 36)
             }
-            .listStyle(.insetGrouped)
-            .environment(\.editMode, $editMode)
-            .overlay { if results.isEmpty { emptyState } }
-            .searchable(text: $query, prompt: Text("Titles, summaries and transcripts"))
+            .background(BeanTheme.canvas.ignoresSafeArea())
+            .scrollEdgeEffectStyle(.soft, for: .all)
             .refreshable { await refresh() }
-            .navigationTitle("Recordings")
-            .navigationSubtitle(subtitle(count: results.count))
-            .toolbar { toolbar(results.map(\.recording.id)) }
-            .toolbar(editMode.isEditing ? .hidden : .automatic, for: .tabBar)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { toolbar(shownResults.map(\.recording.id)) }
             .navigationDestination(for: LibraryRoute.self) { route in
                 switch route {
-                case let .recording(id): RecordingDetail(library: library, id: id, query: query)
+                case let .recording(id):
+                    RecordingDetail(library: library, id: id, query: query)
+                        .navigationTransition(.zoom(sourceID: id, in: zoomNamespace))
                 case .storage: StorageView(library: library)
                 case .words: WordListView()
                 }
@@ -74,61 +97,165 @@ struct RecordingsTab: View {
             } message: {
                 Text(DeleteText.message(library.recordings.filter { selection.contains($0.id) }, heart: heart))
             }
-            .onChange(of: confirmDelete) { _, shown in
-                // 从左滑来的删除取消了：别把那条留在多选里
-                if !shown, !editMode.isEditing { selection = [] }
+            .confirmationDialog(
+                String(localized: "Delete \(silentItems.count) silent clips from this iPhone?"),
+                isPresented: $confirmDeleteSilent,
+                titleVisibility: .visible
+            ) {
+                Button(String(localized: "Delete silent clips"), role: .destructive) {
+                    let ids = Set(silentItems.map(\.recording.id))
+                    Playback.shared.forget(ids)
+                    for id in ids { library.deleteLocal(id) }
+                    showSilentClips = false
+                }
+            } message: {
+                Text("Short empty recordings with no transcript or marks will be removed from this iPhone.")
             }
-            .onChange(of: path) { _, _ in
-                // 从详情回来时退出多选
-                if editMode.isEditing, !path.isEmpty { editMode = .inactive }
-                // 不在多选时，点进一条录音会被 List 记成选中；回来后不该还亮着
-                if !editMode.isEditing, !confirmDelete { selection = [] }
+            .sensoryFeedback(.selection, trigger: filterHaptic)
+            .onChange(of: confirmDelete) { _, shown in
+                if !shown, !selecting { selection = [] }
             }
             .task {
                 library.notes.preload(library.recordings.map(\.id))
                 demoRoute()
+                if let id = router.openRecordingId {
+                    router.openRecordingId = nil
+                    path.append(LibraryRoute.recording(id))
+                }
+            }
+            .onChange(of: router.openRecordingId) { _, id in
+                guard let id else { return }
+                router.openRecordingId = nil
+                path.append(LibraryRoute.recording(id))
             }
         }
     }
 
+    // MARK: - Editorial Header & Filter Pills
+
+    private var editorialHeader: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Memories")
+                .font(BeanTheme.editorialTitle)
+                .foregroundStyle(BeanTheme.ink)
+            Text(verbatim: totalHoursText)
+                .font(.subheadline)
+                .foregroundStyle(BeanTheme.inkSecondary)
+        }
+        .padding(.horizontal, 2)
+    }
+
+    private var filterStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(StatusFilter.allCases) { f in
+                    let active = (status == f)
+                    Button {
+                        filterHaptic += 1
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { status = f }
+                    } label: {
+                        HStack(spacing: 5) {
+                            if f != .all {
+                                Image(systemName: f.icon).imageScale(.small)
+                            }
+                            Text(f.label(heart: heart))
+                        }
+                        .font(.caption.weight(active ? .semibold : .medium))
+                        .foregroundStyle(active ? BeanTheme.canvas : BeanTheme.ink)
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 8)
+                        .background(active ? BeanTheme.ink : BeanTheme.surface, in: Capsule())
+                        .overlay {
+                            if !active {
+                                Capsule().strokeBorder(BeanTheme.hairline, lineWidth: 0.75)
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 2)
+        }
+        .scrollClipDisabled()
+    }
+
+    // MARK: - Recording Card
+
+    @ViewBuilder
+    private func recordingCard(_ r: Recording, hit: SearchHit?) -> some View {
+        let isSelected = selection.contains(r.id)
+        if selecting {
+            Button {
+                if isSelected { selection.remove(r.id) } else { selection.insert(r.id) }
+            } label: {
+                EditorialCard(tint: isSelected ? BeanTheme.signal : nil, padding: 15) {
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                            .font(.title3)
+                            .foregroundStyle(isSelected ? BeanTheme.signal : BeanTheme.hairline)
+                            .padding(.top, 2)
+                        RecordingRow(library: library, recording: r, hit: hit, query: query, heart: heart)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+        } else {
+            NavigationLink(value: LibraryRoute.recording(r.id)) {
+                EditorialCard(padding: 16) {
+                    HStack(alignment: .top, spacing: 10) {
+                        RecordingRow(library: library, recording: r, hit: hit, query: query, heart: heart)
+                        Spacer(minLength: 4)
+                        Image(systemName: "chevron.right")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(BeanTheme.inkTertiary)
+                            .padding(.top, 5)
+                    }
+                }
+                .matchedTransitionSource(id: r.id, in: zoomNamespace)
+            }
+            .buttonStyle(.plain)
+            .contextMenu {
+                if library.settings.webhookURL != nil, r.downloaded, !r.audioRemoved {
+                    Button("Upload to server", systemImage: "arrow.up.circle") {
+                        library.uploads.retry(r.id)
+                    }
+                }
+                Button("Delete from this iPhone", systemImage: "trash", role: .destructive) {
+                    selection = [r.id]
+                    confirmDelete = true
+                }
+            }
+        }
+    }
+
+    // MARK: - Toolbar
+
     @ToolbarContentBuilder
     private func toolbar(_ ids: [UInt32]) -> some ToolbarContent {
-        if editMode.isEditing {
+        if selecting {
             ToolbarItem(placement: .topBarLeading) {
                 Button(selection.count == ids.count && !ids.isEmpty ? "Deselect all" : "Select all") {
                     selection = selection.count == ids.count ? [] : Set(ids)
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button("Done", role: .confirm) { withAnimation { editMode = .inactive; selection = [] } }
+                Button("Delete (\(selection.count))", role: .destructive) { confirmDelete = true }
+                    .foregroundStyle(BeanTheme.signal)
+                    .disabled(selection.isEmpty)
             }
-            ToolbarItem(placement: .bottomBar) {
-                Button(role: .destructive) { confirmDelete = true } label: {
-                    Label(selection.isEmpty ? String(localized: "Delete") : String(localized: "Delete \(selection.count)"), systemImage: "trash")
-                        .labelStyle(.titleAndIcon)
-                }
-                .tint(.red)
-                .disabled(selection.isEmpty)
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Done") { withAnimation { selecting = false; selection = [] } }
             }
         } else {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Picker("Source", selection: $source) {
-                        ForEach(SourceFilter.allCases) { Text($0.label).tag($0) }
-                    }
-                    .pickerStyle(.inline)
-                    Picker("Status", selection: $status) {
-                        ForEach(StatusFilter.allCases) { Label($0.label(heart: heart), systemImage: $0.icon).tag($0) }
-                    }
-                    .pickerStyle(.inline)
-                } label: {
-                    Label("Filter", systemImage: "line.3.horizontal.decrease")
-                        .symbolVariant(source != .all || status != .all ? .fill : .none)
+            ToolbarItem(placement: .topBarLeading) {
+                Button { router.showBeanSheet = true } label: {
+                    Image(systemName: "circle.circle")
                 }
+                .accessibilityLabel("Open recorder details")
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    Button("Select", systemImage: "checkmark.circle") { withAnimation { editMode = .active } }
+                    Button("Select", systemImage: "checkmark.circle") { withAnimation { selecting = true } }
                         .disabled(ids.isEmpty)
                     Divider()
                     NavigationLink(value: LibraryRoute.storage) { Label("Storage", systemImage: "internaldrive") }
@@ -140,44 +267,65 @@ struct RecordingsTab: View {
         }
     }
 
-    private func subtitle(count: Int) -> Text {
-        var parts: [String] = []
-        if source != .all { parts.append(source == .heart ? String(localized: "Heart mode") : String(localized: "Normal")) }
-        if status != .all { parts.append(Self.statusName(status, heart: heart)) }
-        parts.append(String(localized: "\(count) recordings"))
-        return Text(parts.joined(separator: " · "))
-    }
+    private func silentClipsFooter(_ items: [Recording]) -> some View {
+        HStack(spacing: 10) {
+            Button {
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                    showSilentClips.toggle()
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: showSilentClips ? "chevron.up" : "waveform.slash")
+                        .imageScale(.small)
+                    Text(showSilentClips
+                         ? String(localized: "Hide \(items.count) silent clips")
+                         : String(localized: "\(items.count) silent clips hidden"))
+                }
+                .font(.caption.weight(.medium))
+                .foregroundStyle(BeanTheme.inkSecondary)
+                .padding(.horizontal, 13)
+                .padding(.vertical, 8)
+                .background(BeanTheme.well, in: Capsule())
+            }
+            .buttonStyle(.plain)
 
-    private static func statusName(_ s: StatusFilter, heart: Bool) -> String {
-        switch s {
-        case .all: return ""
-        case .onRecorder: return heart ? String(localized: "On Heart bean") : String(localized: "On recorder")
-        case .untranscribed: return String(localized: "Waiting for transcript")
-        case .summarized: return String(localized: "Summarised")
-        case .marked: return String(localized: "Has marks")
-        case .todos: return String(localized: "Has to-dos")
+            Spacer()
+
+            Button(role: .destructive) {
+                confirmDeleteSilent = true
+            } label: {
+                Text("Delete all")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(BeanTheme.signal)
+            }
+            .buttonStyle(.plain)
         }
+        .padding(.top, 4)
+        .padding(.horizontal, 2)
     }
 
-    @ViewBuilder
-    private var emptyState: some View {
-        if searching {
-            ContentUnavailableView.search(text: query)
-        } else if source != .all || status != .all {
-            ContentUnavailableView {
-                Label("Nothing matches these filters", systemImage: "line.3.horizontal.decrease.circle")
-            } description: {
-                Text("Try another source or status.")
-            } actions: {
-                Button("Show all recordings") { source = .all; status = .all }
+    private var emptyCard: some View {
+        EditorialCard(padding: 24) {
+            VStack(spacing: 10) {
+                Image(systemName: status == .all ? "waveform" : status.icon)
+                    .font(.title)
+                    .foregroundStyle(BeanTheme.inkTertiary)
+                Text(status == .all ? "No recordings yet" : "Nothing matches this filter")
+                    .font(BeanTheme.editorialHeading)
+                    .foregroundStyle(BeanTheme.ink)
+                Text(status == .all
+                     ? "Recordings synced from your bean will appear here automatically."
+                     : "Try switching back to All recordings.")
+                    .font(.subheadline)
+                    .foregroundStyle(BeanTheme.inkSecondary)
+                    .multilineTextAlignment(.center)
+                if status != .all {
+                    Button("Show all recordings") { status = .all }
+                        .buttonStyle(.glass)
+                        .padding(.top, 4)
+                }
             }
-        } else {
-            ContentUnavailableView {
-                Label("No recordings yet", systemImage: "waveform")
-            } description: {
-                Text(DeviceWord.pick(heart, "Recordings synced from your Heart bean show up here. Pull down to check for new ones.",
-                                     "Recordings synced from your recorder show up here. Pull down to check for new ones."))
-            }
+            .frame(maxWidth: .infinity)
         }
     }
 
@@ -195,16 +343,14 @@ struct RecordingsTab: View {
         Playback.shared.forget(ids)
         for id in ids { library.deleteLocal(id) }
         selection = []
-        withAnimation { editMode = .inactive }
+        withAnimation { selecting = false }
     }
 
-    /// 下拉刷新：连着设备就重新读一遍设备上的文件列表（有新录音时自动同步会接着下载），摘要缓存也重新看一遍
     private func refresh() async {
         library.notes.preload(library.recordings.map(\.id))
         if !Flavor.isFake { await library.refreshDeviceList() }
     }
 
-    /// 演示数据截图用：启动参数 -library select|delete|storage|words|search:<词>|filter:<状态>|title:<标题开头>|open:<第几条>[:<搜索词>]
     private func demoRoute() {
         guard Flavor.isFake, !routed else { return }
         routed = true
@@ -213,7 +359,7 @@ struct RecordingsTab: View {
         let all = library.recordings.filter { library.includes($0, in: .all) }
         switch route {
         case "select", "delete":
-            editMode = .active
+            selecting = true
             selection = Set(all.filter(\.downloaded).prefix(3).map(\.id))
             if route == "delete" { confirmDelete = true }
         case "storage": path.append(LibraryRoute.storage)
@@ -239,7 +385,6 @@ enum LibraryRoute: Hashable {
     case words
 }
 
-/// 删除确认里的说明：设备上还有的、音频已经按保留期删掉的分开说
 enum DeleteText {
     static func message(_ rs: [Recording], heart: Bool) -> String {
         var lines: [String] = []
@@ -273,65 +418,80 @@ struct RecordingRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var playing: Bool { Playback.shared.id == recording.id && Playback.shared.playing }
+    private var searching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if playing {
-                    Image(systemName: "speaker.wave.2.fill").foregroundStyle(.tint).symbolEffect(.variableColor.iterative)
-                        .accessibilityLabel("Playing")
+                    LiveWaveformBars(color: BeanTheme.signal, active: true, height: 12)
                 }
                 Text(searching ? Highlight.text(library.listTitle(recording), query) : AttributedString(library.listTitle(recording)))
                     .font(.headline)
+                    .foregroundStyle(BeanTheme.ink)
                     .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
             }
+
             meta
+
             if let hit, let text = hit.text {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    if let t = hit.start { Text(LibraryStore.clock(t)).font(.caption.monospacedDigit()).foregroundStyle(.tertiary) }
+                    if let t = hit.start {
+                        Text(LibraryStore.clock(t))
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(BeanTheme.inkTertiary)
+                    }
                     Text(Highlight.text(Highlight.excerpt(text, around: query), query))
-                        .font(.subheadline).foregroundStyle(.secondary).lineLimit(3)
+                        .font(.subheadline)
+                        .foregroundStyle(BeanTheme.inkSecondary)
+                        .lineLimit(3)
                 }
                 if hit.count > 1 {
-                    Text("\(hit.count) matches").font(.caption).foregroundStyle(.tertiary)
+                    Text("\(hit.count) matches")
+                        .font(.caption2)
+                        .foregroundStyle(BeanTheme.inkTertiary)
                 }
             } else if !searching, let s = library.notes.cachedSummary(recording.id)?.summary {
-                Text(s).font(.subheadline).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? 5 : 2)
+                Text(s)
+                    .font(.subheadline)
+                    .foregroundStyle(BeanTheme.inkSecondary)
+                    .lineSpacing(2)
+                    .lineLimit(typeSize.isAccessibilitySize ? 5 : 2)
             } else if !searching, let s = library.snippet(recording.id) {
-                Text(s).font(.subheadline).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? 5 : 2)
+                Text(s)
+                    .font(.subheadline)
+                    .foregroundStyle(BeanTheme.inkSecondary)
+                    .lineLimit(typeSize.isAccessibilitySize ? 5 : 2)
             }
         }
-        .padding(.vertical, 2)
     }
 
-    private var searching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
-
-    /// 时间 · 时长（没有标题时标题就是时间，这里只写时长），下面一排小标签：来源、状态、标记、待办。排不下就换行
     private var meta: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 4) {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 5) {
                 if recording.title?.isEmpty == false || library.notes.cachedSummary(recording.id) != nil {
                     Text(recording.start.formatted(date: .omitted, time: .shortened))
                     Text(verbatim: "·")
                 }
                 Text(LibraryStore.clock(recording.duration)).monospacedDigit()
             }
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .font(.caption)
+            .foregroundStyle(BeanTheme.inkSecondary)
+
             FlowLayout(spacing: 6) {
-                SourceBadge(source: recording.recordingSource)
                 StatusBadge(library: library, recording: recording, heart: heart)
+                UploadBadge(uploads: library.uploads, id: recording.id)
                 let marks = recording.downloaded ? library.marks(recording.id).count : 0
                 if marks > 0 {
-                    Chip(text: Text("\(marks)"), icon: "flag.fill", color: .orange)
+                    Chip(text: Text("\(marks)"), icon: "flag.fill", color: BeanTheme.ochre)
                         .accessibilityLabel(Text("\(marks) marks"))
                 }
                 if recording.audioRemoved {
-                    Chip(text: Text("Transcript only"), icon: "waveform.slash", color: .secondary)
+                    Chip(text: Text("Transcript only"), icon: "waveform.slash", color: BeanTheme.inkSecondary)
                 }
                 let todos = library.notes.openTodos(recording.id).count
                 if todos > 0 {
-                    Chip(text: Text("\(todos)"), icon: "checklist", color: .blue)
+                    Chip(text: Text("\(todos)"), icon: "checklist", color: BeanTheme.signal)
                         .accessibilityLabel(Text("\(todos) open to-dos"))
                 }
             }
@@ -339,27 +499,25 @@ struct RecordingRow: View {
     }
 }
 
-/// 一个小标签：图标加字，浅色底
 struct Chip: View {
     let text: Text
     let icon: String
-    var color: Color = .secondary
+    var color: Color = BeanTheme.inkSecondary
     var body: some View {
-        HStack(spacing: 3) {
+        HStack(spacing: 3.5) {
             Image(systemName: icon).imageScale(.small)
             text
         }
-        .font(.caption.weight(.medium))
+        .font(.caption2.weight(.semibold))
         .foregroundStyle(color)
-        .padding(.horizontal, 7)
-        .padding(.vertical, 3)
-        .background(color.opacity(0.13), in: .capsule)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3.5)
+        .background(color.opacity(0.12), in: .capsule)
         .fixedSize()
         .accessibilityElement(children: .combine)
     }
 }
 
-/// 从左往右排，排不下换行（标签一排）
 struct FlowLayout: Layout {
     var spacing: CGFloat = 6
 
@@ -401,9 +559,7 @@ struct FlowLayout: Layout {
 struct SourceBadge: View {
     let source: RecordingSource
     var body: some View {
-        if source == .heart {
-            Chip(text: Text("Heart mode"), icon: "heart.fill", color: .pink)
-        }
+        EmptyView()
     }
 }
 
@@ -415,15 +571,36 @@ struct StatusBadge: View {
     var body: some View {
         switch library.status(recording) {
         case .onRecorder:
-            Chip(text: Text(DeviceWord.pick(heart, "On Heart bean", "On recorder")), icon: "arrow.down.circle", color: .secondary)
+            Chip(text: Text(DeviceWord.pick(heart, "On Heart bean", "On recorder")), icon: "arrow.down.circle", color: BeanTheme.slate)
         case let .transcribing(p):
-            Chip(text: Text("Transcribing \(Int(p * 100))%"), icon: "waveform.badge.ellipsis", color: .blue)
+            Chip(text: Text("Transcribing \(Int(p * 100))%"), icon: "waveform.badge.ellipsis", color: BeanTheme.signal)
         case .waiting:
-            Chip(text: Text("Waiting for transcript"), icon: "text.bubble", color: .orange)
+            Chip(text: Text("Waiting for transcript"), icon: "text.bubble", color: BeanTheme.ochre)
         case .transcribed:
             EmptyView()
         case .summarized:
-            Chip(text: Text("Summarised"), icon: "sparkles", color: .purple)
+            Chip(text: Text("Summarised"), icon: "sparkles", color: BeanTheme.inkSecondary)
+        }
+    }
+}
+
+struct UploadBadge: View {
+    let uploads: UploadService
+    let id: UInt32
+
+    var body: some View {
+        if let st = uploads.status(for: id) {
+            switch st {
+            case .pending:
+                Chip(text: Text("Queued upload"), icon: "arrow.up.circle", color: BeanTheme.teal)
+            case .uploading:
+                let pct = Int((uploads.progress[id] ?? 0) * 100)
+                Chip(text: Text("Uploading \(pct)%"), icon: "arrow.up.circle.fill", color: BeanTheme.teal)
+            case .uploaded:
+                Chip(text: Text("Uploaded"), icon: "checkmark.icloud.fill", color: BeanTheme.teal)
+            case .failed:
+                Chip(text: Text("Upload failed"), icon: "exclamationmark.icloud.fill", color: BeanTheme.ochre)
+            }
         }
     }
 }

@@ -35,6 +35,7 @@ struct RecordingDetail: View {
         // 每句显示的文字（干净版或原文，跟着设置）；下标和 segs 一一对应
         let shown = r.transcribed ? library.readingLines(r.id) : []
         let marks = r.downloaded ? library.marks(r.id) : []
+        let fieldNotes = library.fieldNotes(r.id)
         let active = playback.id == r.id
         let current = active && (playback.playing || playback.time > 0) ? Self.segment(at: playback.time, in: segs) : nil
         let sections = TranscriptLayout(segs, conversations: r.transcribed ? library.conversations.conversations(r.id) : [])
@@ -42,10 +43,14 @@ struct RecordingDetail: View {
             List {
                 header(r)
                 SummaryCard(library: library, recording: r)
+                if !fieldNotes.isEmpty { fieldNotesSection(r, notes: fieldNotes) }
                 if !marks.isEmpty { marksSection(r, marks: marks, segs: segs, shown: shown) }
                 transcriptSection(r, segs: segs, shown: shown, sections: sections, marks: marks, current: current)
             }
             .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(BeanTheme.canvas.ignoresSafeArea())
+            .scrollEdgeEffectStyle(.soft, for: .all)
             .environment(\.openURL, OpenURLAction { url in handle(url, segs: segs) })
             .onChange(of: current.flatMap { sections.paragraph(containing: $0) }) { _, p in
                 guard follow, playback.playing, let p else { return }
@@ -96,17 +101,25 @@ struct RecordingDetail: View {
     private func header(_ r: Recording) -> some View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
-                Text(library.listTitle(r)).font(.title2.bold())
+                Text(library.listTitle(r)).font(BeanTheme.editorialHeading).foregroundStyle(BeanTheme.ink)
                     .accessibilityAddTraits(.isHeader)
                 Text("\(r.start.formatted(date: .complete, time: .shortened)) · \(LibraryStore.clock(r.duration))")
                     .font(.subheadline).foregroundStyle(.secondary)
                 FlowLayout(spacing: 6) {
                     SourceBadge(source: r.recordingSource)
                     StatusBadge(library: library, recording: r, heart: heart)
+                    UploadBadge(uploads: library.uploads, id: r.id)
                     if r.audioRemoved { Chip(text: Text("Transcript only"), icon: "waveform.slash") }
                 }
             }
             .padding(.vertical, 4)
+            if case let .failed(err, _, _) = library.uploads.status(for: r.id) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("Upload failed: \(err)", systemImage: "exclamationmark.icloud.fill")
+                        .font(.callout).foregroundStyle(.orange)
+                    Button("Retry upload") { library.uploads.retry(r.id) }
+                }
+            }
             if r.audioRemoved, let at = r.audioDeletedAt {
                 Label {
                     Text("Audio removed on \(at.formatted(date: .abbreviated, time: .omitted)) under Heart mode's audio retention. The transcript and summary are kept.")
@@ -124,6 +137,36 @@ struct RecordingDetail: View {
                 Text("About \(SyncStatusText.minutes(library.downloadSeconds(r))) over Bluetooth.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+        }
+    }
+
+    // MARK: 现场笔记
+
+    private func fieldNotesSection(_ r: Recording, notes: [FieldNote]) -> some View {
+        Section {
+            ForEach(notes) { note in
+                Button {
+                    if Playback.hasAudio(r) {
+                        playback.open(r, library: library)
+                        playback.play(from: max(note.offsetSeconds - 2, 0))
+                    }
+                } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Image(systemName: "note.text").foregroundStyle(BeanTheme.slate)
+                        Text(LibraryStore.clock(note.offsetSeconds))
+                            .font(.subheadline.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                        Text(note.text)
+                            .foregroundStyle(.primary)
+                            .lineLimit(3)
+                    }
+                }
+                .disabled(!Playback.hasAudio(r))
+            }
+        } header: {
+            Text("Field notes")
+        } footer: {
+            Text("Notes jotted down during live captions. Tap one to play from just before it.")
         }
     }
 
@@ -263,6 +306,12 @@ struct RecordingDetail: View {
                 if r.downloaded, !r.audioRemoved, r.transcribed {
                     Button("Transcribe again", systemImage: "text.bubble") { transcribe(r) }
                         .disabled(library.transcribing[r.id] != nil)
+                }
+                if r.downloaded, !r.audioRemoved, library.settings.webhookURL != nil {
+                    let uploaded = library.uploads.status(for: r.id)?.isDone == true
+                    Button(uploaded ? "Upload again" : "Upload to server", systemImage: "arrow.up.circle") {
+                        library.uploads.retry(r.id)
+                    }
                 }
                 Section("Share") {
                     let name = library.exportName(r)

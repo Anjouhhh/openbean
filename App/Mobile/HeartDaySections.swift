@@ -4,75 +4,124 @@ import OpenBeanKit
 import OpenBeanLibrary
 import SwiftUI
 
-// MARK: - 今天的同步：四步（同步 → 转写 → 切段 → 写日记），默认收起成一行，点开看每步
-//
-// 状态都在共用的 SyncRun 里（Mac 的四步条也读它），手机上的四步怎么从它推出来见 OpenBeanLibrary 的 MobileSyncSteps。
-// 这次启动后还没同步过：显示录音豆现在的情况（连着 / 没连上 / 盒子里有几条新录音）。
+// MARK: - Editorial Pipeline Banner (Sync → Transcribe → Segment → Diary → Upload)
 
 struct HeartSyncSection: View {
     let model: MobileModel
-    /// 录音豆上还没同步的录音
     let onDevice: Int
 
     private var progress: SyncProgress { model.library.progress }
     private var library: LibraryStore { model.library }
-    private var device: DeviceController { model.device }
 
     var body: some View {
+        let uploads = library.uploads
         if let run = progress.run, !progress.dismissed {
-            Section {
-                Button {
-                    withAnimation(.easeOut(duration: 0.2)) { progress.expanded.toggle() }
-                } label: {
-                    collapsed(run)
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint(Text(progress.expanded ? "Hide details" : "Details"))
-                if progress.expanded {
-                    ForEach(MobileSyncSteps.rows(run), id: \.step) { row in
-                        StepRow(row: row, detail: detail(row, run))
+            EditorialCard(padding: 16) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Button {
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { progress.expanded.toggle() }
+                    } label: {
+                        collapsed(run)
                     }
-                    if run.progress(.diary).note == .llmUnreachable {
-                        Label("The LLM service isn't reachable, so the diary was skipped. It's written once the service is back.",
-                              systemImage: "exclamationmark.triangle")
-                            .font(.callout).foregroundStyle(.orange)
+                    .buttonStyle(.plain)
+
+                    if progress.expanded {
+                        Divider()
+                        VStack(spacing: 12) {
+                            ForEach(MobileSyncSteps.rows(run), id: \.step) { row in
+                                StepRow(row: row, detail: detail(row, run))
+                            }
+                            if uploads.isConfigured || uploads.hasPendingOrRetryable {
+                                uploadStatusRow
+                            }
+                            if run.progress(.diary).note == .llmUnreachable {
+                                Label("The LLM service isn't reachable, so the diary was skipped. It's written once the service is back.",
+                                      systemImage: "exclamationmark.triangle")
+                                    .font(.caption)
+                                    .foregroundStyle(BeanTheme.ochre)
+                            }
+                        }
                     }
                 }
-            } header: {
-                Text("Sync")
             }
-        } else {
-            Section {
-                deviceLine
-            } header: {
-                Text("Sync")
+        } else if uploads.hasPendingOrRetryable {
+            EditorialCard(padding: 16) {
+                uploadStatusRow
             }
         }
     }
 
-    /// 收起时的一行：进行中写到了哪一步，完了写摘要
+    @ViewBuilder
+    private var uploadStatusRow: some View {
+        let uploads = library.uploads
+        HStack(alignment: .top, spacing: 12) {
+            Group {
+                if uploads.isRunning {
+                    ProgressView().controlSize(.small)
+                } else if uploads.failedCount > 0 {
+                    Image(systemName: "exclamationmark.circle.fill").foregroundStyle(BeanTheme.ochre)
+                } else if uploads.pendingCount > 0 {
+                    Image(systemName: "arrow.up.circle").foregroundStyle(BeanTheme.teal)
+                } else {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(BeanTheme.sage)
+                }
+            }
+            .frame(width: 22, height: 22)
+
+            VStack(alignment: .leading, spacing: 3) {
+                HStack {
+                    Text("Upload to server").font(.subheadline.weight(.medium)).foregroundStyle(BeanTheme.ink)
+                    Spacer()
+                    if let p = uploads.progress.values.first {
+                        Text("\(Int(p * 100))%").font(.caption.monospacedDigit()).foregroundStyle(BeanTheme.inkSecondary)
+                    } else if uploads.failedCount > 0 {
+                        Text("\(uploads.failedCount) failed").font(.caption).foregroundStyle(BeanTheme.ochre)
+                    } else if uploads.pendingCount > 0 {
+                        Text("\(uploads.pendingCount) queued").font(.caption).foregroundStyle(BeanTheme.inkSecondary)
+                    } else {
+                        Text("Up to date").font(.caption).foregroundStyle(BeanTheme.inkSecondary)
+                    }
+                }
+                if let block = uploads.networkBlockReason, uploads.pendingCount > 0 {
+                    Text(block == .offline ? "Waiting for internet connection." : "Waiting for Wi‑Fi.")
+                        .font(.caption2).foregroundStyle(BeanTheme.inkSecondary)
+                }
+                if uploads.failedCount > 0 {
+                    Button("Retry failed uploads") { uploads.retryAllFailed() }
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(BeanTheme.signal)
+                }
+            }
+        }
+    }
+
     private func collapsed(_ run: SyncRun) -> some View {
         let failed = run.steps.contains { $0.state == .failed }
         return HStack(spacing: 10) {
             if run.isFinished {
                 Image(systemName: failed ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
-                    .foregroundStyle(failed ? Color.orange : Color.green)
-                Text(verbatim: SyncRunText.collapsed(run)).font(.callout).lineLimit(2)
+                    .foregroundStyle(failed ? BeanTheme.ochre : BeanTheme.sage)
+                Text(verbatim: SyncRunText.collapsed(run))
+                    .font(.subheadline)
+                    .foregroundStyle(BeanTheme.ink)
+                    .lineLimit(2)
             } else {
                 ProgressView().controlSize(.small)
                 if let cur = MobileSyncSteps.current(run) {
-                    Text(verbatim: Self.title(cur.step) + " · " + Self.status(cur)).font(.callout)
+                    Text(verbatim: Self.title(cur.step) + " · " + Self.status(cur))
+                        .font(.subheadline)
+                        .foregroundStyle(BeanTheme.ink)
                 }
             }
             Spacer(minLength: 4)
             Image(systemName: "chevron.down")
-                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(BeanTheme.inkTertiary)
                 .rotationEffect(.degrees(progress.expanded ? 180 : 0))
         }
         .contentShape(Rectangle())
     }
 
-    /// 每步下面的细节：同步写正在下哪一条、从心力豆删了几条；转写写正在转的进度
     private func detail(_ row: MobileSyncRow, _ run: SyncRun) -> String? {
         switch row.step {
         case .sync:
@@ -86,7 +135,6 @@ struct HeartSyncSection: View {
             return SyncRunText.cleanUpSummary(run)
         case .transcribe:
             if let p = library.transcribing.values.first { return String(localized: "Transcribing \(Int(p * 100))%") }
-            // 后台下完的录音等后台处理任务（或 App 回到前台）再转写
             if row.progress.state == .running, !library.syncRunning {
                 return String(localized: "Runs in the background when iOS allows it, or when you open OpenBean.")
             }
@@ -98,7 +146,6 @@ struct HeartSyncSection: View {
         }
     }
 
-    /// 一步的状态说明；切段完成时说「切好了几条」，其余和 Mac 的四步条同一套说法
     static func status(_ row: MobileSyncRow) -> String {
         if row.step == .segment, row.progress.state == .done { return String(localized: "\(row.progress.done) split") }
         return SyncRunText.status(row.progress)
@@ -112,58 +159,8 @@ struct HeartSyncSection: View {
         case .diary: return String(localized: "Write diary")
         }
     }
-
-    // MARK: 没同步过时：录音豆现在的情况
-
-    @ViewBuilder private var deviceLine: some View {
-        let heart = model.settings.mode.callsDeviceHeartBean
-        let started = Flavor.defaults.bool(forKey: MobileModel.connectKey) || Flavor.isDemo
-        if !started {
-            Label {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(DeviceWord.pick(heart, "Connect your Heart bean", "Connect your recorder")).fontWeight(.medium)
-                    Text("Take it out of its case. OpenBean finds it over Bluetooth and stays connected in the background.")
-                        .font(.callout).foregroundStyle(.secondary)
-                    Button("Connect") { model.connect() }
-                }
-            } icon: { Image(systemName: "antenna.radiowaves.left.and.right").foregroundStyle(Color.accentColor) }
-        } else if !device.isReady {
-            let p = device.problem
-            Label {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(p?.title ?? (heart ? String(localized: "The Heart bean isn't connected") : String(localized: "The recorder isn't connected")))
-                        .fontWeight(.medium)
-                    Text(p?.advice ?? String(localized: "It connects by itself when it's out of its case and near this iPhone."))
-                        .font(.callout).foregroundStyle(.secondary)
-                    if onDevice > 0 {
-                        Text(heart ? String(localized: "\(onDevice) new recordings are on the Heart bean.")
-                             : String(localized: "\(onDevice) new recordings are on the recorder."))
-                            .font(.callout).foregroundStyle(.secondary)
-                    }
-                }
-            } icon: { Image(systemName: p?.symbol ?? "antenna.radiowaves.left.and.right.slash").foregroundStyle(.orange) }
-        } else if onDevice > 0 {
-            Label {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(heart ? String(localized: "\(onDevice) new recordings on the Heart bean") : String(localized: "\(onDevice) new recordings on the recorder"))
-                        .fontWeight(.medium)
-                    Text(heart ? "They sync when the Heart bean goes back in its case." : "They sync when the recorder goes back in its case.")
-                        .font(.callout).foregroundStyle(.secondary)
-                }
-            } icon: { Image(systemName: "arrow.down.circle").foregroundStyle(Color.accentColor) }
-        } else {
-            Label {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: device.deviceName + (device.battery.map { " · \($0)%" } ?? "")).fontWeight(.medium)
-                    Text(heart ? "Connected. Syncs when the Heart bean goes back in its case." : "Connected. Syncs when the recorder goes back in its case.")
-                        .font(.callout).foregroundStyle(.secondary)
-                }
-            } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
-        }
-    }
 }
 
-/// 展开后的一步：图标、名字、状态、细节
 private struct StepRow: View {
     let row: MobileSyncRow
     let detail: String?
@@ -173,13 +170,18 @@ private struct StepRow: View {
             icon.frame(width: 22, height: 22)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(verbatim: HeartSyncSection.title(row.step)).font(.body.weight(.medium))
+                    Text(verbatim: HeartSyncSection.title(row.step))
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(BeanTheme.ink)
                     Spacer()
                     Text(verbatim: HeartSyncSection.status(row))
-                        .font(.callout).foregroundStyle(tint).monospacedDigit().multilineTextAlignment(.trailing)
+                        .font(.caption)
+                        .foregroundStyle(tint)
+                        .monospacedDigit()
+                        .multilineTextAlignment(.trailing)
                 }
                 if let detail {
-                    Text(verbatim: detail).font(.caption).foregroundStyle(.secondary)
+                    Text(verbatim: detail).font(.caption2).foregroundStyle(BeanTheme.inkSecondary)
                 }
             }
         }
@@ -188,27 +190,27 @@ private struct StepRow: View {
 
     private var tint: Color {
         switch row.progress.state {
-        case .failed: return .red
-        case .skipped where row.progress.note == .llmUnreachable: return .orange
-        default: return .secondary
+        case .failed: return BeanTheme.signal
+        case .skipped where row.progress.note == .llmUnreachable: return BeanTheme.ochre
+        default: return BeanTheme.inkSecondary
         }
     }
 
     @ViewBuilder private var icon: some View {
         switch row.progress.state {
-        case .waiting: Image(systemName: "circle.dashed").foregroundStyle(.tertiary)
+        case .waiting: Image(systemName: "circle.dashed").foregroundStyle(BeanTheme.inkTertiary)
         case .running:
-            if row.progress.note == .deviceBusy { Image(systemName: "pause.circle").foregroundStyle(.secondary) }
+            if row.progress.note == .deviceBusy { Image(systemName: "pause.circle").foregroundStyle(BeanTheme.inkSecondary) }
             else { ProgressView().controlSize(.small) }
-        case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+        case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(BeanTheme.sage)
         case .skipped:
-            Image(systemName: "minus.circle").foregroundStyle(row.progress.note == .llmUnreachable ? Color.orange : Color.secondary)
-        case .failed: Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.red)
+            Image(systemName: "minus.circle").foregroundStyle(row.progress.note == .llmUnreachable ? BeanTheme.ochre : BeanTheme.inkTertiary)
+        case .failed: Image(systemName: "exclamationmark.circle.fill").foregroundStyle(BeanTheme.signal)
         }
     }
 }
 
-// MARK: - 日记：概述、要点、定了的事、待办、提到的人
+// MARK: - Editorial Diary Sections (Serif Prose, Interactive To-dos, Clickable Highlights & Decisions, People)
 
 struct DiarySections: View {
     let model: MobileModel
@@ -216,82 +218,140 @@ struct DiarySections: View {
     let file: DayFile?
     let conversations: [DayItem]
     @Binding var todos: DayTodoState
+    @State private var todoHaptic = 0
 
     private var diaryService: DiaryService { model.library.notes.diary }
 
     var body: some View {
-        if let file, let d = file.diary {
-            let byRef = Dictionary(file.conversations.map { ($0.ref, $0) }, uniquingKeysWith: { a, _ in a })
-            if let o = d.overview, !o.isEmpty {
-                Section("Diary") {
-                    Text(o).font(.body).lineSpacing(3).textSelection(.enabled)
+        VStack(alignment: .leading, spacing: 20) {
+            if let file, let d = file.diary {
+                let byRef = Dictionary(file.conversations.map { ($0.ref, $0) }, uniquingKeysWith: { a, _ in a })
+
+                // Editorial Daily Diary (New York Serif + warm left accent rule)
+                if let o = d.overview, !o.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        SectionKicker(title: "Daily journal")
+                        EditorialCard(padding: 20) {
+                            HStack(alignment: .top, spacing: 14) {
+                                Capsule()
+                                    .fill(BeanTheme.signal.opacity(0.65))
+                                    .frame(width: 3)
+                                    .padding(.vertical, 3)
+                                Text(o)
+                                    .font(BeanTheme.editorialBody)
+                                    .foregroundStyle(BeanTheme.ink)
+                                    .lineSpacing(6)
+                                    .textSelection(.enabled)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
                 }
-            }
-            if !d.highlights.isEmpty {
-                Section("Highlights") {
-                    ForEach(Array(d.highlights.enumerated()), id: \.offset) { _, item in
-                        Label {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(item.text)
-                                // 「认出我的声音」核过是谁说的：轻轻标一下
-                                if model.library.speakers.showsMarks, let mine = item.mine {
-                                    Text(mine ? "said by you" : "said by others").font(.caption).foregroundStyle(.secondary)
+
+                // Actionable To-dos right below the narrative (what matters next!)
+                todoSections(d.todos)
+
+                // Highlights (clickable jump into source conversation)
+                if !d.highlights.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        SectionKicker(title: "Highlights", trailing: "\(d.highlights.count)")
+                        EditorialCard(padding: 0) {
+                            VStack(spacing: 0) {
+                                ForEach(Array(d.highlights.enumerated()), id: \.offset) { idx, item in
+                                    if idx > 0 { Divider().padding(.leading, 40) }
+                                    diaryLinkRow(item: item, dotColor: BeanTheme.ochre, byRef: byRef, showSpeaker: true)
                                 }
-                                times(item.refs, byRef)
                             }
-                        } icon: { Image(systemName: "lightbulb").foregroundStyle(.secondary) }
+                        }
                     }
                 }
-            }
-            if !d.decisions.isEmpty {
-                Section("Decided") {
-                    ForEach(Array(d.decisions.enumerated()), id: \.offset) { _, item in
-                        Label {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(item.text)
-                                times(item.refs, byRef)
+
+                // Decisions (clickable jump into source conversation)
+                if !d.decisions.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        SectionKicker(title: "Decided", trailing: "\(d.decisions.count)")
+                        EditorialCard(padding: 0) {
+                            VStack(spacing: 0) {
+                                ForEach(Array(d.decisions.enumerated()), id: \.offset) { idx, item in
+                                    if idx > 0 { Divider().padding(.leading, 40) }
+                                    diaryLinkRow(item: item, dotColor: BeanTheme.sage, byRef: byRef, showSpeaker: false)
+                                }
                             }
-                        } icon: { Image(systemName: "checkmark.seal").foregroundStyle(.secondary) }
+                        }
                     }
                 }
-            }
-            todoSections(d.todos)
-            if !d.people.isEmpty {
-                Section("People mentioned") {
-                    // 名字照转写写，不合并不同写法；后面是出现在哪几段
-                    Text(verbatim: d.people.map { p in
-                        let t = p.refs.compactMap { byRef[$0].map(Self.time) }.joined(separator: ", ")
-                        return t.isEmpty ? p.name : "\(p.name) (\(t))"
-                    }.joined(separator: " · "))
-                    .foregroundStyle(.secondary).textSelection(.enabled)
-                }
-            }
-        } else if model.settings.mode.writesDiary {
-            Section("Diary") {
-                if diaryService.working.contains(diaryService.key(day)) {
-                    HStack(spacing: 8) {
-                        ProgressView().controlSize(.small)
-                        Text("Writing the diary for this day…").foregroundStyle(.secondary)
+
+                // People mentioned as warm editorial pills
+                if !d.people.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        SectionKicker(title: "People mentioned")
+                        EditorialCard(padding: 16) {
+                            FlowLayout(spacing: 8) {
+                                ForEach(Array(d.people.enumerated()), id: \.offset) { _, p in
+                                    let t = p.refs.compactMap { byRef[$0].map(Self.time) }.first
+                                    HStack(spacing: 5) {
+                                        Text(verbatim: p.name)
+                                            .font(.subheadline.weight(.medium))
+                                            .foregroundStyle(BeanTheme.ink)
+                                        if let t {
+                                            Text(verbatim: t)
+                                                .font(.caption2.monospacedDigit())
+                                                .foregroundStyle(BeanTheme.inkTertiary)
+                                        }
+                                    }
+                                    .padding(.horizontal, 11)
+                                    .padding(.vertical, 6)
+                                    .background(BeanTheme.well, in: Capsule())
+                                }
+                            }
+                        }
                     }
-                } else if file?.status == .brief {
-                    Text("Too little was said on this day for a diary; the conversations are listed below.")
-                        .foregroundStyle(.secondary)
-                } else if let p = diaryService.problem(day) {
-                    // 没写成：说清楚原因和接下来会怎样，能手动重试
-                    Label(Self.problemText(p), systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange)
-                    Button(p.kind == .unreachable ? "Write the diary for this day" : "Try again now") { diaryService.requestDay(day) }
-                } else if !conversations.isEmpty {
-                    Text("No diary for this day yet.").foregroundStyle(.secondary)
-                    Button("Write the diary for this day") { diaryService.requestDay(day) }
                 }
+            } else if model.settings.mode.writesDiary {
+                VStack(alignment: .leading, spacing: 8) {
+                    SectionKicker(title: "Daily journal")
+                    EditorialCard(padding: 18) {
+                        if diaryService.working.contains(diaryService.key(day)) {
+                            HStack(spacing: 10) {
+                                ProgressView().controlSize(.small)
+                                Text("Writing the diary for this day…")
+                                    .font(.subheadline)
+                                    .foregroundStyle(BeanTheme.inkSecondary)
+                            }
+                        } else if file?.status == .brief {
+                            Text("Too little was said on this day for a full journal; your captured moments are listed below.")
+                                .font(.subheadline)
+                                .foregroundStyle(BeanTheme.inkSecondary)
+                        } else if let p = diaryService.problem(day) {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Label(Self.problemText(p), systemImage: "exclamationmark.triangle")
+                                    .font(.subheadline)
+                                    .foregroundStyle(BeanTheme.ochre)
+                                Button(p.kind == .unreachable ? "Write the diary for this day" : "Try again now") {
+                                    diaryService.requestDay(day)
+                                }
+                                .buttonStyle(.glass)
+                                .controlSize(.small)
+                            }
+                        } else if !conversations.isEmpty {
+                            HStack {
+                                Text("No diary written yet for this day.")
+                                    .font(.subheadline)
+                                    .foregroundStyle(BeanTheme.inkSecondary)
+                                Spacer()
+                                Button("Write diary") { diaryService.requestDay(day) }
+                                    .buttonStyle(.glass)
+                                    .controlSize(.small)
+                            }
+                        }
+                    }
+                }
+                todoSections(Self.segmentTodos(conversations))
             }
-            // 没有日记时，待办来自各段的段摘要（同一条录音切出的几段可能列了同一条，只留一次）
-            todoSections(Self.segmentTodos(conversations))
         }
+        .sensoryFeedback(.selection, trigger: todoHaptic)
     }
 
-    /// 日记没写成的原因（心力模式页）
     static func problemText(_ p: DiaryService.DayProblem) -> String {
         let why = p.reason == "truncated" ? String(localized: "the model's reply was cut off")
             : p.reason == "refused" ? String(localized: "the model declined to summarise this text")
@@ -306,7 +366,6 @@ struct DiarySections: View {
         }
     }
 
-    /// 「认出我的声音」标出了佩戴者自己的待办时分两节：我的在前，别人的在后（没有就不显示这一节）
     @ViewBuilder private func todoSections(_ items: [DiaryItem]) -> some View {
         let mine = model.library.speakers.showsMarks ? items.filter { $0.mine == true } : []
         if mine.isEmpty {
@@ -317,40 +376,103 @@ struct DiarySections: View {
         }
     }
 
-    /// all：这天全部的待办（勾选状态按这天全部的待办记）
     @ViewBuilder private func todoSection(_ items: [DiaryItem], title: LocalizedStringKey, all: [DiaryItem]) -> some View {
         if !items.isEmpty {
             let current = all.map(\.text)
             let done = items.map(\.text).filter(todos.isDone).count
-            Section {
-                ForEach(Array(items.enumerated()), id: \.offset) { _, t in
-                    let on = todos.isDone(t.text)
-                    Button {
-                        todos = todos.setting(t.text, done: !on, current: current)
-                        TodoFile.write(todos, diaryService.key(day))
-                    } label: {
-                        HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(on ? Color.accentColor : .secondary)
-                                .font(.title3)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(t.text).strikethrough(on).foregroundStyle(on ? .secondary : .primary)
-                                if let owner = t.owner, !owner.isEmpty {
-                                    Text(verbatim: owner).font(.caption).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 8) {
+                SectionKicker(title: title, trailing: "\(done) / \(items.count)")
+                EditorialCard(padding: 0) {
+                    VStack(spacing: 0) {
+                        ForEach(Array(items.enumerated()), id: \.offset) { idx, t in
+                            if idx > 0 { Divider().padding(.leading, 46) }
+                            let on = todos.isDone(t.text)
+                            Button {
+                                todoHaptic += 1
+                                withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
+                                    todos = todos.setting(t.text, done: !on, current: current)
                                 }
+                                TodoFile.write(todos, diaryService.key(day))
+                            } label: {
+                                HStack(alignment: .top, spacing: 12) {
+                                    Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                                        .font(.title3)
+                                        .foregroundStyle(on ? BeanTheme.signal : BeanTheme.hairline)
+                                        .contentTransition(.symbolEffect(.replace))
+                                        .padding(.top, 1)
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(t.text)
+                                            .font(.subheadline)
+                                            .strikethrough(on)
+                                            .foregroundStyle(on ? BeanTheme.inkTertiary : BeanTheme.ink)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                        if let owner = t.owner, !owner.isEmpty {
+                                            Text(verbatim: owner)
+                                                .font(.caption2.weight(.medium))
+                                                .foregroundStyle(BeanTheme.inkSecondary)
+                                        }
+                                    }
+                                    Spacer(minLength: 0)
+                                }
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 13)
+                                .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(on ? [.isSelected] : [])
                         }
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(on ? [.isSelected] : [])
-                }
-            } header: {
-                HStack {
-                    Text(title)
-                    Spacer()
-                    Text("\(done) of \(items.count) done").textCase(nil).monospacedDigit()
                 }
             }
+        }
+    }
+
+    @ViewBuilder private func diaryLinkRow(item: DiaryItem, dotColor: Color,
+                                           byRef: [ConversationRef: DayConversation], showSpeaker: Bool) -> some View {
+        let rowBody = HStack(alignment: .top, spacing: 12) {
+            Circle()
+                .fill(dotColor)
+                .frame(width: 7, height: 7)
+                .padding(.top, 7)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.text)
+                    .font(.subheadline)
+                    .foregroundStyle(BeanTheme.ink)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    if showSpeaker, model.library.speakers.showsMarks, let mine = item.mine {
+                        Text(mine ? "said by you" : "said by others")
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(BeanTheme.inkSecondary)
+                    }
+                    let t = item.refs.compactMap { byRef[$0].map(Self.time) }
+                    if !t.isEmpty {
+                        Text(verbatim: t.joined(separator: " · "))
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(BeanTheme.inkTertiary)
+                    }
+                }
+            }
+            Spacer(minLength: 4)
+            if let ref = item.refs.first, conversations.contains(where: { $0.key.recording == ref.recording && $0.key.index == ref.index }) {
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(BeanTheme.inkTertiary)
+                    .padding(.top, 5)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 13)
+        .contentShape(Rectangle())
+
+        if let ref = item.refs.first, conversations.contains(where: { $0.key.recording == ref.recording && $0.key.index == ref.index }) {
+            NavigationLink(value: ConversationKey(recording: ref.recording, index: ref.index)) {
+                rowBody
+            }
+            .buttonStyle(.plain)
+        } else {
+            rowBody
         }
     }
 
@@ -368,19 +490,10 @@ struct DiarySections: View {
     private static func time(_ c: DayConversation) -> String {
         (c.wallApprox ? "~" : "") + c.wallStart.formatted(date: .omitted, time: .shortened)
     }
-
-    /// 出处：是哪几段说的（时刻）
-    @ViewBuilder private func times(_ refs: [ConversationRef], _ byRef: [ConversationRef: DayConversation]) -> some View {
-        let t = refs.compactMap { byRef[$0].map(Self.time) }
-        if !t.isEmpty {
-            Text(verbatim: t.joined(separator: ", ")).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-        }
-    }
 }
 
-// MARK: - 待办勾选存在哪
+// MARK: - Day Todo State Persistence
 
-/// 一天的待办勾选状态：Library/days/<日期>/todos.json（和 day.json 放在一起）
 enum TodoFile {
     static func url(_ key: String) -> URL {
         DayFile.folder(library: AppPaths.library, date: key).appendingPathComponent(DayTodoState.fileName)

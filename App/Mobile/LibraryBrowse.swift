@@ -30,13 +30,14 @@ enum SourceFilter: String, CaseIterable, Identifiable {
 
 /// 按状态筛选
 enum StatusFilter: String, CaseIterable, Identifiable {
-    case all, onRecorder, untranscribed, summarized, marked, todos
+    case all, onRecorder, untranscribed, uploadPending, summarized, marked, todos
     var id: String { rawValue }
     func label(heart: Bool) -> LocalizedStringKey {
         switch self {
         case .all: return "Any status"
         case .onRecorder: return DeviceWord.pick(heart, "On Heart bean", "On recorder")
         case .untranscribed: return "Waiting for transcript"
+        case .uploadPending: return "Upload pending or failed"
         case .summarized: return "Summarised"
         case .marked: return "Has marks"
         case .todos: return "Has to-dos"
@@ -47,6 +48,7 @@ enum StatusFilter: String, CaseIterable, Identifiable {
         case .all: return "line.3.horizontal.decrease"
         case .onRecorder: return "arrow.down.circle"
         case .untranscribed: return "text.bubble"
+        case .uploadPending: return "arrow.up.circle"
         case .summarized: return "sparkles"
         case .marked: return "flag"
         case .todos: return "checklist"
@@ -102,6 +104,9 @@ extension LibraryStore {
         case .all: return true
         case .onRecorder: return !r.downloaded
         case .untranscribed: return r.downloaded && !r.transcribed
+        case .uploadPending:
+            guard let st = uploads.status(for: r.id) else { return false }
+            return !st.isDone
         case .summarized: return r.transcribed && notes.cachedSummary(r.id) != nil
         case .marked: return r.downloaded && !marks(r.id).isEmpty
         case .todos: return !notes.openTodos(r.id).isEmpty

@@ -31,11 +31,15 @@ final class MobileModel {
         Log.write("iOS 版启动 \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] ?? "?") (\(Bundle.main.infoDictionary?["CFBundleVersion"] ?? "?"))\(Flavor.isDemo ? " 演示数据" : "")")
         if Flavor.isDemo {
             models.demoSet(.ready)
-            device.demoApply(state: .ready, info: DemoData.info(), activity: .idle)
+            applyDemoScenario()
             demoWifi()
             return
         }
         models.check()
+        library.uploads.startMonitoringNetwork()
+        if !settings.onboardingDone {
+            MobileRouter.shared.showOnboarding = true
+        }
         if UserDefaults.standard.bool(forKey: "selftestSummarize") {
             Task { await ModelSelfTest.run() }
             return
@@ -62,15 +66,27 @@ final class MobileModel {
         // 已转写的录音补算对话段；开着心力模式时今天和昨天的日记补一遍（没变就不调用大模型）
         library.conversations.backfill()
         library.notes.diary.catchUp()
-        // 后台同步：后台下完的录音交给后台处理任务转写、写日记，结果发通知（BackgroundSync.swift）
+        // 后台同步：后台下完的录音交给后台处理任务转写、上传、写日记，结果发通知（BackgroundSync.swift）
         background.attach(self)
-        // 语音模型还没下好时，下完的录音先不转写（不然每条都报「缺少模型文件」）；模型到位后把积下的一起转写
+        LiveActivityManager.shared.attach(self)
+        // 语音模型还没下好时（仅本机 SenseVoice 模式），下完的录音先不转写；云端 API 模式直接可转写
         let inBackground = library.deferTranscription
-        library.deferTranscription = { [models] in models.state != .ready || inBackground() }
+        library.deferTranscription = { [weak self] in
+            guard let self else { return false }
+            let engineReady = self.settings.transcriptionEngine == .cloudAPI
+                ? self.settings.cloudASRURL != nil
+                : self.models.state == .ready
+            return !engineReady || inBackground()
+        }
         models.onReady = { [weak self] in Task { await self?.transcribeBacklog() } }
-        if Flavor.defaults.bool(forKey: Self.connectKey) { downloadSpeechModelIfNeeded() }
-        // 模型已经在了、上次留下没转写的（下载时模型还没到位，或 App 中途被结束）：启动时补上
-        if models.state == .ready { Task { [weak self] in await self?.transcribeBacklog() } }
+        if Flavor.defaults.bool(forKey: Self.connectKey), settings.transcriptionEngine == .onDevice {
+            downloadSpeechModelIfNeeded()
+        }
+        // 模型已经在了（或配置了云端转写）、上次留下没转写的：启动时补上
+        let canTranscribeNow = settings.transcriptionEngine == .cloudAPI ? settings.cloudASRURL != nil : models.state == .ready
+        if canTranscribeNow { Task { [weak self] in await self?.transcribeBacklog() } }
+        // 有挂起的上传队列：启动时自动续传
+        if library.uploads.hasPendingOrRetryable { library.uploads.scheduleDrain() }
         // 心力模式录音的本机音频保留期：启动时和之后每小时看一遍（同步、转写完也会看）
         Task { [weak self] in
             while !Task.isCancelled {
@@ -108,6 +124,71 @@ final class MobileModel {
         }
     }
 
+    /// 演示场景：启动参数 -demoState wearing|recording|inCase|syncing|uploading|authRequired|onboarding
+    private func applyDemoScenario() {
+        let scenario = UserDefaults.standard.string(forKey: "demoState") ?? "wearing"
+        switch scenario {
+        case "recording":
+            device.demoApply(state: .ready, info: DemoData.info(battery: 78, charging: false, caseBattery: 92, recording: true),
+                             activity: .idle, recordingAge: 868)
+        case "inCase":
+            device.demoApply(state: .ready, info: DemoData.info(battery: 84, charging: true, caseBattery: 90, caseCharging: false, recording: false),
+                             activity: .idle)
+        case "syncing":
+            device.demoApply(state: .ready, info: DemoData.info(battery: 65, charging: true, caseBattery: 88, recording: false),
+                             activity: .syncing)
+            library.demoSet(sync: .downloading(id: 0, done: 1, total: 3, fraction: 0.56, kbps: 38.4), secondsLeft: 18 * 60)
+        case "uploading":
+            device.demoApply(state: .ready, info: DemoData.info(battery: 88, charging: true, caseBattery: 91, recording: false),
+                             activity: .idle)
+            settings.webhookUploadEnabled = true
+            settings.webhookEndpoint = "https://memory.example.com/openbean/ingest"
+            let ids = library.recordings.filter(\.downloaded).prefix(3).map(\.id)
+            if ids.count >= 3 {
+                library.uploads.demoSeed([
+                    UploadQueueItem(recordingId: ids[0], status: .uploading),
+                    UploadQueueItem(recordingId: ids[1], status: .uploaded(at: Date().addingTimeInterval(-1200), remoteId: "srv_842")),
+                    UploadQueueItem(recordingId: ids[2], status: .failed(error: "Server timed out", attempts: 2, nextRetryAt: Date().addingTimeInterval(60))),
+                ], activeProgress: [ids[0]: 0.64])
+            }
+        case "authRequired":
+            device.demoApply(state: .ready, info: DemoData.info(battery: 74, charging: false, caseBattery: 82, recording: false),
+                             activity: .idle, bindingRequired: true)
+        case "onboarding":
+            device.demoApply(state: .idle, info: nil, activity: .idle)
+            MobileRouter.shared.showOnboarding = true
+        case "beanSheet":
+            device.demoApply(state: .ready, info: DemoData.info(battery: 78, charging: false, caseBattery: 92, recording: false),
+                             activity: .idle)
+            MobileRouter.shared.showBeanSheet = true
+        case "whiteHealth":
+            device.demoApply(state: .ready, info: DemoData.info(battery: 64, charging: false, caseBattery: 88, recording: false,
+                                                                color: 1, autoPowerOff: true, autoPowerOffLevel: 1,
+                                                                pickupLED: false, caseLED: true),
+                             activity: .idle)
+            MobileRouter.shared.showBeanSheet = true
+        case "liveListen":
+            device.demoApply(state: .ready, info: DemoData.info(battery: 78, charging: false, caseBattery: 92, recording: true),
+                             activity: .idle, recordingAge: 245)
+            MobileRouter.shared.showLiveListen = true
+        case "findBean":
+            device.demoApply(state: .ready, info: DemoData.info(battery: 72, charging: false, caseBattery: 85, recording: false, color: 1),
+                             activity: .idle)
+            MobileRouter.shared.showFindBean = true
+        default:
+            device.demoApply(state: .ready, info: DemoData.info(battery: 72, charging: false, caseBattery: 85, recording: false),
+                             activity: .idle)
+        }
+        // Keep demo launch arguments -tab recorder / -tab settings / -settingsScreen working smoothly
+        if let rawTab = UserDefaults.standard.string(forKey: "tab") {
+            if rawTab == "recorder" { MobileRouter.shared.showBeanSheet = true }
+            if rawTab == "settings" { MobileRouter.shared.showSettingsSheet = true }
+        }
+        if UserDefaults.standard.string(forKey: "settingsScreen") != nil {
+            MobileRouter.shared.showSettingsSheet = true
+        }
+    }
+
     /// 截图用：启动参数 -demoSync bluetooth（蓝牙同步要很久，出现「改用 Wi‑Fi」提示）| wifi（Wi‑Fi 下载中）| firstSync（第一次同步的询问，带 Wi‑Fi 选项）
     private func demoWifi() {
         switch UserDefaults.standard.string(forKey: "demoSync") {
@@ -125,9 +206,14 @@ final class MobileModel {
     /// 录音豆页的「连接」：开始连接循环（之后每次启动自动连）
     func connect() {
         Flavor.defaults.set(true, forKey: Self.connectKey)
-        guard !Flavor.isDemo else { return }
+        guard !Flavor.isDemo else {
+            device.demoApply(state: .ready, info: DemoData.info(battery: 76, charging: false, caseBattery: 88, recording: false), activity: .idle)
+            return
+        }
         device.start()
-        downloadSpeechModelIfNeeded()
+        if settings.transcriptionEngine == .onDevice {
+            downloadSpeechModelIfNeeded()
+        }
     }
 
     // MARK: 语音模型和积下的转写
@@ -177,6 +263,9 @@ final class MobileModel {
             return
         }
         autoSync.listRefreshed()
+        if device.isInCase == true {
+            background.maybeOfferWifiSync()
+        }
     }
 
     /// 用户对「第一次同步」的回答。同步：以后照常自动同步；先不：关掉自动同步（设置里能再打开，录音豆页能手动同步）。
@@ -226,25 +315,44 @@ struct RootView: View {
     let model: MobileModel
     @Bindable private var router = MobileRouter.shared
 
-    /// 截图用：启动参数 -tab heart|recordings|recorder|settings
+    /// 截图用：启动参数 -tab heart|recordings|search
     static var initialTab: MobileTab {
         UserDefaults.standard.string(forKey: "tab").flatMap(MobileTab.init(rawValue:)) ?? .heart
     }
 
     var body: some View {
         TabView(selection: $router.tab) {
-            Tab("Heart mode", systemImage: "heart.text.square", value: MobileTab.heart) {
+            Tab("Today", systemImage: "sun.horizon.fill", value: MobileTab.heart) {
                 HeartTab(model: model)
             }
-            Tab("Recordings", systemImage: "waveform", value: MobileTab.recordings) {
+            Tab("Memories", systemImage: "waveform", value: MobileTab.recordings) {
                 RecordingsTab(library: model.library)
             }
-            Tab(DeviceWord.title(heart: model.settings.mode.heartMode), systemImage: "circle.circle", value: MobileTab.recorder) {
-                DeviceTab(model: model)
+            Tab(value: MobileTab.search, role: .search) {
+                SearchTab(model: model)
             }
-            Tab("Settings", systemImage: "gearshape", value: MobileTab.settings) {
-                MobileSettingsTab(model: model)
-            }
+        }
+        .tabBarMinimizeBehavior(.onScrollDown)
+        .modifier(LiveBottomAccessoryModifier(model: model))
+        .tint(BeanTheme.signal)
+        .sheet(isPresented: $router.showBeanSheet) {
+            BeanSheetView(model: model, isPresentedAsSheet: true)
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $router.showSettingsSheet) {
+            MobileSettingsTab(model: model, isPresentedAsSheet: true)
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $router.showLiveListen) {
+            LiveListenView(model: model)
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $router.showFindBean) {
+            FindBeanView(model: model)
+                .presentationDragIndicator(.visible)
+        }
+        .fullScreenCover(isPresented: $router.showOnboarding) {
+            OnboardingView(model: model)
         }
         .alert("Sync the recordings on your recorder?", isPresented: Binding(get: { router.firstSync != nil }, set: { _ in }),
                presenting: router.firstSync) { offer in
@@ -266,5 +374,19 @@ struct RootView: View {
 }
 
 enum MobileTab: String, Hashable {
-    case heart, recordings, recorder, settings
+    case heart, recordings, search
+}
+
+private struct LiveBottomAccessoryModifier: ViewModifier {
+    let model: MobileModel
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.1, *) {
+            content.tabViewBottomAccessory(isEnabled: BottomAccessoryBar.shouldShow(model: model)) {
+                BottomAccessoryBar(model: model)
+            }
+        } else {
+            content
+        }
+    }
 }

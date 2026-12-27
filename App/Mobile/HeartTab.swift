@@ -5,14 +5,7 @@ import OpenBeanLibrary
 import OpenBeanVoice
 import SwiftUI
 
-// MARK: - 心力模式页（App 打开默认落在这里）
-//
-// 关着：「心力模式已关闭」和「设置心力模式…」（走引导，看完最后一步才打开）。
-// 开着：某一天的内容（HeartDayView）：今天的同步四步、日记概述、定了的事、待办、提到的人、对话段；左右翻天，能回到今天。
-// 右上角齿轮是心力模式设置。数据都是共用的（DiaryService、ConversationStore、SyncProgress），和 Mac 版同一套。
-//
-// 演示数据截图用的启动参数（只在 -demo 下生效）：-heartOff YES、-heartIntro <页 0–3>、-heartDaysBack <往前几天，如 1>、
-// -heartSync expanded|running、-heartOpen segment|settings
+// MARK: - Today Tab (Editorial Daily Canvas & Living Timeline)
 
 struct HeartTab: View {
     let model: MobileModel
@@ -20,27 +13,22 @@ struct HeartTab: View {
     @State private var showIntro = false
     @State private var introStep = 0
     @State private var demoApplied = false
+    @Namespace private var zoomNamespace
 
     private var settings: Settings { model.settings }
 
     var body: some View {
         NavigationStack(path: $path) {
-            Group {
-                if settings.heartMode {
-                    HeartDayView(model: model, path: $path)
-                } else {
-                    HeartOffView { introStep = 0; showIntro = true }
-                        .navigationTitle("Heart mode")
+            HeartDayView(model: model, path: $path, zoomNamespace: zoomNamespace)
+                .navigationDestination(for: ConversationKey.self) { key in
+                    ConversationDetailView(library: model.library, key: key)
+                        .navigationTransition(.zoom(sourceID: key, in: zoomNamespace))
                 }
-            }
-            .navigationDestination(for: ConversationKey.self) { key in
-                ConversationDetailView(library: model.library, key: key)
-            }
-            .navigationDestination(for: HeartRoute.self) { r in
-                switch r {
-                case .settings: HeartSettingsView(model: model)
+                .navigationDestination(for: HeartRoute.self) { r in
+                    switch r {
+                    case .settings: HeartSettingsView(model: model)
+                    }
                 }
-            }
         }
         .sheet(isPresented: $showIntro) {
             HeartIntroSheet(model: model, step: introStep)
@@ -52,7 +40,6 @@ struct HeartTab: View {
         .onAppear { applyDemoArguments() }
     }
 
-    /// 演示数据截图：按启动参数摆好页面（只做一次）
     private func applyDemoArguments() {
         guard Flavor.isDemo, !demoApplied else { return }
         demoApplied = true
@@ -78,13 +65,11 @@ struct HeartTab: View {
 
 enum HeartRoute: Hashable { case settings }
 
-/// 一段对话：哪条录音的第几段
 struct ConversationKey: Hashable {
     var recording: UInt32
     var index: Int
 }
 
-/// 某一天里的一段对话
 struct DayItem: Identifiable {
     var key: ConversationKey
     var recording: Recording
@@ -92,36 +77,22 @@ struct DayItem: Identifiable {
     var id: ConversationKey { key }
 }
 
-// MARK: - 关着
-
-struct HeartOffView: View {
-    let setUp: () -> Void
-
-    var body: some View {
-        ContentUnavailableView {
-            Label("Heart mode is off", systemImage: "heart")
-        } description: {
-            Text("Wear your Heart bean all day. When it goes back in its case, OpenBean syncs it — even with your iPhone in your pocket — and sorts the day into conversations, a diary and to-dos.")
-        } actions: {
-            Button("Set up Heart mode…", action: setUp)
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-        }
-    }
-}
-
-// MARK: - 某一天
+// MARK: - Editorial Day View
 
 struct HeartDayView: View {
     let model: MobileModel
     @Binding var path: NavigationPath
-    /// nil = 今天（跨过一天的分界时自动跟着变）
+    let zoomNamespace: Namespace.ID
+
     @State private var picked: Date?
     @State private var todos = DayTodoState()
+    @State private var showDatePicker = false
+    @State private var dayHaptic = 0
     @Bindable private var router = MobileRouter.shared
 
     private var library: LibraryStore { model.library }
     private var settings: Settings { model.settings }
+    private var device: DeviceController { model.device }
     private var boundary: DayBoundary { library.dayBoundary }
     private var today: Date { boundary.day(of: Date()) }
     private var day: Date { picked.map { min($0, today) } ?? today }
@@ -134,86 +105,425 @@ struct HeartDayView: View {
         let waiting = untranscribed
         let onDevice = isToday ? library.recordings.filter { $0.onDevice && !$0.downloaded && !$0.isDictation } : []
         let empty = convs.isEmpty && file?.diary == nil && waiting.isEmpty
-        List {
-            Section {
-                EmptyView()
-            } header: {
-                Text(verbatim: day.formatted(.dateTime.year().month().day().weekday(.wide)) + " · "
-                     + String(localized: "starts at \(startLabel)"))
-                    .textCase(nil)
-            }
-            if isToday {
-                HeartSyncSection(model: model, onDevice: onDevice.count)
-            }
-            if !waiting.isEmpty {
-                Section {
-                    Label {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("\(waiting.count) recordings from this day aren't transcribed yet")
-                            if library.transcribing.isEmpty {
-                                Button("Transcribe now") { transcribe(waiting) }
-                            } else {
-                                Text("Transcribing…").foregroundStyle(.secondary).font(.callout)
-                            }
-                        }
-                    } icon: { Image(systemName: "text.bubble").foregroundStyle(.orange) }
+
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                editorialHeader(convs: convs)
+
+                weekStrip
+
+                if isToday {
+                    WearableStatusCard(model: model)
+                }
+
+                if isToday, library.progress.run != nil || library.uploads.hasPendingOrRetryable {
+                    HeartSyncSection(model: model, onDevice: onDevice.count)
+                }
+
+                if !waiting.isEmpty {
+                    waitingTranscriptionCard(waiting)
+                }
+
+                if empty {
+                    zeroContextEmptyCard
+                } else {
+                    DiarySections(model: model, day: day, file: file, conversations: convs, todos: $todos)
+                    let marks = Self.dayMarks(library, day: day)
+                    if !marks.isEmpty {
+                        markedMomentsSection(marks)
+                    }
+                    if !convs.isEmpty {
+                        timelineSection(convs)
+                    }
                 }
             }
-            if empty {
-                emptySection
-            } else {
-                DiarySections(model: model, day: day, file: file, conversations: convs, todos: $todos)
-                conversationSection(convs)
-            }
+            .padding(.horizontal, 18)
+            .padding(.top, 6)
+            .padding(.bottom, 36)
         }
-        .navigationTitle(title)
+        .background(BeanTheme.canvas.ignoresSafeArea())
+        .scrollEdgeEffectStyle(.soft, for: .all)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
         .simultaneousGesture(swipe)
         .refreshable { await model.device.refreshInfo() }
+        .sensoryFeedback(.selection, trigger: dayHaptic)
         .task(id: library.notes.diary.key(day)) { todos = TodoFile.read(library.notes.diary.key(day)) }
         .onChange(of: router.todayRequests) { _, _ in picked = nil; path = NavigationPath() }
+        .sheet(isPresented: $showDatePicker) {
+            NavigationStack {
+                DatePicker("Jump to day", selection: Binding(get: { day }, set: { d in
+                    let chosen = boundary.day(of: d)
+                    picked = chosen >= today ? nil : chosen
+                    showDatePicker = false
+                }), in: ...today, displayedComponents: .date)
+                .datePickerStyle(.graphical)
+                .tint(BeanTheme.signal)
+                .padding()
+                .navigationTitle("Jump to day")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Today") { picked = nil; showDatePicker = false }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { showDatePicker = false }
+                    }
+                }
+            }
+            .presentationDetents([.medium])
+        }
         .onAppear {
             let back = UserDefaults.standard.integer(forKey: "heartDaysBack")
             if Flavor.isDemo, picked == nil, back > 0 { picked = boundary.day(today, offsetBy: -back) }
         }
     }
 
-    // MARK: 标题和翻天
+    // MARK: - Editorial Header
+
+    private func editorialHeader(convs: [DayItem]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title)
+                    .font(BeanTheme.editorialTitle)
+                    .foregroundStyle(BeanTheme.ink)
+                Spacer()
+                if !isToday {
+                    Button("Back to Today") {
+                        dayHaptic += 1
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { picked = nil }
+                    }
+                    .font(.caption.weight(.semibold))
+                    .buttonStyle(.glass)
+                    .controlSize(.small)
+                }
+            }
+
+            HStack(spacing: 6) {
+                Text(verbatim: day.formatted(.dateTime.month().day().weekday(.wide)))
+                if !convs.isEmpty {
+                    Text(verbatim: "·")
+                    Text(verbatim: summaryLine(convs.map(\.conversation)))
+                }
+            }
+            .font(.subheadline)
+            .foregroundStyle(BeanTheme.inkSecondary)
+        }
+        .padding(.horizontal, 2)
+    }
+
+    // MARK: - 7-Day Memory Dot Strip
+
+    private var weekStrip: some View {
+        let daysWithData = Set(library.recordings.filter { !$0.isDictation }.map { boundary.day(of: $0.start) })
+        let recentDays: [Date] = (-6...0).map { boundary.day(today, offsetBy: $0) }
+        return HStack(spacing: 6) {
+            ForEach(recentDays, id: \.self) { d in
+                let selected = (d == day)
+                let hasMemory = daysWithData.contains(d)
+                Button {
+                    dayHaptic += 1
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
+                        picked = (d >= today) ? nil : d
+                    }
+                } label: {
+                    VStack(spacing: 5) {
+                        Text(verbatim: d.formatted(.dateTime.weekday(.narrow)))
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(selected ? BeanTheme.canvas.opacity(0.75) : BeanTheme.inkTertiary)
+                        Text(verbatim: d.formatted(.dateTime.day()))
+                            .font(.subheadline.monospacedDigit().weight(selected ? .bold : .medium))
+                            .foregroundStyle(selected ? BeanTheme.canvas : BeanTheme.ink)
+                        Circle()
+                            .fill(hasMemory ? (selected ? BeanTheme.signal : BeanTheme.signal) : Color.clear)
+                            .frame(width: 4.5, height: 4.5)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .background {
+                        if selected {
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(BeanTheme.ink)
+                        } else {
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(BeanTheme.surface.opacity(0.65))
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    // MARK: - Toolbar (Living Bean Pill + Calendar + Settings)
+
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button {
+                router.showBeanSheet = true
+            } label: {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(toolbarDotColor)
+                        .frame(width: 7, height: 7)
+                    Text(toolbarBeanLabel)
+                        .font(.caption.monospacedDigit().weight(.semibold))
+                        .foregroundStyle(BeanTheme.ink)
+                }
+                .padding(.horizontal, 4)
+            }
+            .accessibilityLabel("Open recorder details")
+        }
+
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            Button { showDatePicker = true } label: {
+                Image(systemName: "calendar")
+            }
+            .accessibilityLabel("Jump to day")
+
+            Button { router.showSettingsSheet = true } label: {
+                Image(systemName: "slider.horizontal.3")
+            }
+            .accessibilityLabel("Settings")
+        }
+    }
+
+    private var toolbarDotColor: Color {
+        if device.bindingRequired { return BeanTheme.ochre }
+        if !device.isReady { return BeanTheme.inkTertiary }
+        if device.isRecording { return BeanTheme.signal }
+        if device.isInCase == true { return BeanTheme.slate }
+        return BeanTheme.sage
+    }
+
+    private var toolbarBeanLabel: String {
+        if device.bindingRequired { return String(localized: "Key needed") }
+        if !device.isReady { return String(localized: "Bean") }
+        if device.isRecording { return String(localized: "REC") }
+        if let b = device.battery ?? device.info?.micBattery { return "\(b)%" }
+        return String(localized: "Connected")
+    }
+
+    // MARK: - Waiting Transcription Banner
+
+    private func waitingTranscriptionCard(_ waiting: [Recording]) -> some View {
+        EditorialCard(tint: BeanTheme.ochre, padding: 16) {
+            HStack(spacing: 12) {
+                Image(systemName: "waveform.badge.ellipsis")
+                    .font(.title3)
+                    .foregroundStyle(BeanTheme.ochre)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(waiting.count) recordings waiting to transcribe")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(BeanTheme.ink)
+                    Text("Tap to turn speech into searchable notes and today's journal.")
+                        .font(.caption)
+                        .foregroundStyle(BeanTheme.inkSecondary)
+                }
+                Spacer(minLength: 4)
+                if library.transcribing.isEmpty {
+                    Button("Transcribe") { transcribe(waiting) }
+                        .buttonStyle(.glass)
+                        .controlSize(.small)
+                } else {
+                    ProgressView().controlSize(.small)
+                }
+            }
+        }
+    }
+
+    // MARK: - Double-Tap Marked Moments Carousel
+
+    private struct DayMarkItem: Identifiable {
+        let id: String
+        let recording: Recording
+        let offsetSeconds: Double
+        let wallTime: Date
+        let quote: String?
+    }
+
+    private static func dayMarks(_ library: LibraryStore, day: Date) -> [DayMarkItem] {
+        let b = library.dayBoundary
+        var items: [DayMarkItem] = []
+        for r in library.recordings where r.downloaded && !r.isDictation && b.day(of: r.start) == day {
+            let marks = library.marks(r.id)
+            guard !marks.isEmpty else { continue }
+            let segs = library.transcript(r.id)
+            let spans = segs.map { ($0.start, $0.end) }
+            let shown = library.readingLines(r.id)
+            for (idx, m) in marks.enumerated() {
+                let quote: String? = MarkPlacement.line(for: m, spans: spans).flatMap { i in
+                    if i < shown.count, !shown[i].isEmpty { return shown[i] }
+                    return i < segs.count ? segs[i].text : nil
+                }
+                items.append(DayMarkItem(
+                    id: "\(r.id)-\(idx)",
+                    recording: r,
+                    offsetSeconds: m,
+                    wallTime: r.start.addingTimeInterval(m),
+                    quote: quote
+                ))
+            }
+        }
+        return items.sorted { $0.wallTime < $1.wallTime }
+    }
+
+    private func markedMomentsSection(_ marks: [DayMarkItem]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionKicker(title: "Marked moments", trailing: "\(marks.count)")
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(marks) { item in
+                        Button {
+                            if Playback.hasAudio(item.recording) {
+                                Playback.shared.open(item.recording, library: library)
+                                Playback.shared.play(from: max(item.offsetSeconds - 3, 0))
+                            } else {
+                                router.openRecordingId = item.recording.id
+                                router.tab = .recordings
+                            }
+                        } label: {
+                            EditorialCard(tint: BeanTheme.ochre, padding: 14) {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "flag.fill")
+                                            .font(.caption2)
+                                            .foregroundStyle(BeanTheme.ochre)
+                                        Text(verbatim: item.wallTime.formatted(date: .omitted, time: .shortened))
+                                            .font(.caption.monospacedDigit().weight(.semibold))
+                                            .foregroundStyle(BeanTheme.ink)
+                                        Spacer()
+                                        Image(systemName: "play.fill")
+                                            .font(.caption2)
+                                            .foregroundStyle(BeanTheme.inkTertiary)
+                                    }
+                                    Text(item.quote ?? String(localized: "Double-tap mark"))
+                                        .font(.caption)
+                                        .foregroundStyle(BeanTheme.inkSecondary)
+                                        .lineLimit(2)
+                                        .multilineTextAlignment(.leading)
+                                }
+                                .frame(width: 210, alignment: .leading)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 2)
+            }
+            .scrollClipDisabled()
+        }
+    }
+
+    // MARK: - Chronological Conversations Timeline
+
+    private func timelineSection(_ items: [DayItem]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionKicker(title: "Timeline", trailing: summaryLine(items.map(\.conversation)))
+
+            VStack(spacing: 12) {
+                ForEach(Array(items.enumerated()), id: \.element.id) { idx, item in
+                    HStack(alignment: .top, spacing: 12) {
+                        // Left timeline rail
+                        VStack(spacing: 4) {
+                            Text(verbatim: item.conversation.wallStart.formatted(date: .omitted, time: .shortened))
+                                .font(.caption2.monospacedDigit().weight(.medium))
+                                .foregroundStyle(BeanTheme.inkSecondary)
+                                .frame(width: 48, alignment: .trailing)
+                            Circle()
+                                .fill(BeanTheme.signal.opacity(0.85))
+                                .frame(width: 6, height: 6)
+                            if idx < items.count - 1 {
+                                Rectangle()
+                                    .fill(BeanTheme.hairline)
+                                    .frame(width: 1)
+                                    .frame(maxHeight: .infinity)
+                            }
+                        }
+                        .padding(.top, 14)
+
+                        NavigationLink(value: item.key) {
+                            EditorialCard(padding: 16) {
+                                ConversationRow(library: library, recording: item.recording, conversation: item.conversation)
+                            }
+                            .matchedTransitionSource(id: item.key, in: zoomNamespace)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - Zero-Context Warm Empty State
+
+    private var zeroContextEmptyCard: some View {
+        EditorialCard(padding: 22) {
+            VStack(alignment: .leading, spacing: 16) {
+                Text(isToday ? "Your day hasn't started yet" : "A quiet day")
+                    .font(BeanTheme.editorialHeading)
+                    .foregroundStyle(BeanTheme.ink)
+
+                if isToday {
+                    Text("You don't need to open this app to record. Just wear your bean:")
+                        .font(.subheadline)
+                        .foregroundStyle(BeanTheme.inkSecondary)
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        miniHint(step: "1", text: "Press the button on the bean to capture a thought or conversation.")
+                        miniHint(step: "2", text: "Double-tap the top anytime to mark an important moment.")
+                        miniHint(step: "3", text: "Drop it back in its case — your story and to-dos appear right here.")
+                    }
+                } else {
+                    Text("No recordings were captured on this day.")
+                        .font(.subheadline)
+                        .foregroundStyle(BeanTheme.inkSecondary)
+                }
+
+                if let prev = previousDayWithRecordings {
+                    Button {
+                        dayHaptic += 1
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { picked = prev }
+                    } label: {
+                        Label("Jump to \(prev.formatted(.dateTime.month().day().weekday(.wide)))", systemImage: "arrow.uturn.backward")
+                            .font(.subheadline.weight(.medium))
+                    }
+                    .buttonStyle(.glass)
+                    .padding(.top, 2)
+                }
+            }
+        }
+    }
+
+    private func miniHint(step: String, text: LocalizedStringKey) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Text(step)
+                .font(.caption2.monospacedDigit().weight(.bold))
+                .foregroundStyle(BeanTheme.signal)
+                .frame(width: 20, height: 20)
+                .background(BeanTheme.signal.opacity(0.12), in: Circle())
+            Text(text)
+                .font(.subheadline)
+                .foregroundStyle(BeanTheme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    // MARK: - Helpers
 
     private var title: String {
         if isToday { return String(localized: "Today") }
         if day == boundary.day(today, offsetBy: -1) { return String(localized: "Yesterday") }
-        return day.formatted(.dateTime.month().day().weekday())
-    }
-
-    private var startLabel: String {
-        Calendar.current.date(bySettingHour: boundary.startHour, minute: 0, second: 0, of: Date())!
-            .formatted(date: .omitted, time: .shortened)
-    }
-
-    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItemGroup(placement: .topBarLeading) {
-            Button { go(-1) } label: { Image(systemName: "chevron.left") }
-                .accessibilityLabel("Previous day")
-            Button { go(1) } label: { Image(systemName: "chevron.right") }
-                .accessibilityLabel("Next day")
-                .disabled(isToday)
-        }
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            if !isToday {
-                Button("Today") { withAnimation { picked = nil } }
-            }
-            NavigationLink(value: HeartRoute.settings) { Image(systemName: "gearshape") }
-                .accessibilityLabel("Heart mode settings")
-        }
+        return day.formatted(.dateTime.month().day())
     }
 
     private func go(_ offset: Int) {
         let d = boundary.day(day, offsetBy: offset)
-        withAnimation(.easeOut(duration: 0.2)) { picked = d >= today ? nil : d }
+        dayHaptic += 1
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) { picked = d >= today ? nil : d }
     }
 
-    /// 左右划翻天（横向为主的划动才算，不和上下滚动抢）
     private var swipe: some Gesture {
         DragGesture(minimumDistance: 30).onEnded { v in
             let dx = v.translation.width, dy = v.translation.height
@@ -222,9 +532,6 @@ struct HeartDayView: View {
         }
     }
 
-    // MARK: 内容
-
-    /// 这一天的对话段（按开始时间）：切成多段的录音按段归天（跨过分界的长录音两天都有）
     static func conversations(_ library: LibraryStore, day: Date) -> [DayItem] {
         _ = library.conversations.revision
         let b = library.dayBoundary
@@ -239,7 +546,6 @@ struct HeartDayView: View {
         return out.sorted { $0.conversation.wallStart < $1.conversation.wallStart }
     }
 
-    /// 这天下载了、还没转写的录音
     private var untranscribed: [Recording] {
         library.recordings.filter { $0.downloaded && !$0.transcribed && !$0.isDictation && boundary.day(of: $0.start) == day }
     }
@@ -248,48 +554,10 @@ struct HeartDayView: View {
         Task { for r in rs.sorted(by: { $0.start < $1.start }) { await library.transcribe(r.id) } }
     }
 
-    private func conversationSection(_ items: [DayItem]) -> some View {
-        Section {
-            ForEach(items) { item in
-                NavigationLink(value: item.key) {
-                    ConversationRow(library: library, recording: item.recording, conversation: item.conversation)
-                }
-            }
-        } header: {
-            HStack {
-                Text("Conversations")
-                Spacer()
-                Text(verbatim: summaryLine(items.map(\.conversation))).textCase(nil).monospacedDigit()
-            }
-        }
-    }
-
-    /// 「5 段 · 1 小时 3 分钟」
     private func summaryLine(_ cs: [Conversation]) -> String {
         let secs = cs.reduce(0) { $0 + $1.duration }
         let units: Set<Duration.UnitsFormatStyle.Unit> = secs >= 3600 ? [.hours, .minutes] : [.minutes]
-        return String(localized: "\(cs.count) conversations · \(Duration.seconds(max(secs, 60)).formatted(.units(allowed: units, width: .abbreviated)))")
-    }
-
-    @ViewBuilder private var emptySection: some View {
-        Section {
-            ContentUnavailableView {
-                Label(isToday ? "No recordings yet today" : "No recordings on this day", systemImage: "calendar")
-            } description: {
-                Text(heart ? "Recordings from the Heart bean show up here by day after they're synced."
-                     : "Recordings from the recorder show up here by day after they're synced.")
-            } actions: {
-                if let prev = previousDayWithRecordings {
-                    Button {
-                        withAnimation { picked = prev }
-                    } label: {
-                        Text("Previous day with recordings: \(prev.formatted(.dateTime.month().day().weekday(.wide)))")
-                    }
-                    .buttonStyle(.bordered)
-                }
-            }
-        }
-        .listRowBackground(Color.clear)
+        return String(localized: "\(cs.count) moments · \(Duration.seconds(max(secs, 60)).formatted(.units(allowed: units, width: .abbreviated)))")
     }
 
     private var previousDayWithRecordings: Date? {
@@ -297,7 +565,7 @@ struct HeartDayView: View {
     }
 }
 
-// MARK: - 对话段一行
+// MARK: - Conversation Timeline Card Content
 
 struct ConversationRow: View {
     let library: LibraryStore
@@ -306,40 +574,56 @@ struct ConversationRow: View {
 
     var body: some View {
         let s = conversation.summary
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Text(verbatim: (conversation.wallApprox ? "~" : "") + conversation.wallStart.formatted(date: .omitted, time: .shortened)
-                     + "–" + conversation.wallEnd.formatted(date: .omitted, time: .shortened))
-                Text(verbatim: "·")
                 Text(verbatim: LibraryStore.clock(conversation.duration))
+                    .font(.caption.monospacedDigit().weight(.medium))
+                    .foregroundStyle(BeanTheme.inkSecondary)
                 if let n = s?.todos.count, n > 0 {
-                    Label { Text("\(n) to-dos") } icon: { Image(systemName: "checklist") }
-                        .labelStyle(.titleAndIcon)
+                    HStack(spacing: 3) {
+                        Image(systemName: "checklist").imageScale(.small)
+                        Text("\(n)")
+                    }
+                    .font(.caption2.monospacedDigit().weight(.semibold))
+                    .foregroundStyle(BeanTheme.signal)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(BeanTheme.signal.opacity(0.11), in: Capsule())
                 }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(BeanTheme.inkTertiary)
             }
-            .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+
             Text(verbatim: Self.title(conversation, library: library, recording: recording))
-                .font(.headline).lineLimit(2)
+                .font(.headline)
+                .foregroundStyle(BeanTheme.ink)
+                .lineLimit(2)
+
             if let lead = s?.summary, !lead.isEmpty {
-                Text(lead).font(.subheadline).foregroundStyle(.secondary).lineLimit(3)
+                Text(lead)
+                    .font(.subheadline)
+                    .foregroundStyle(BeanTheme.inkSecondary)
+                    .lineSpacing(2)
+                    .lineLimit(3)
             } else if conversation.kind == "fragment" {
-                Text("A few words").font(.subheadline).foregroundStyle(.secondary)
+                Text("A quick note")
+                    .font(.subheadline)
+                    .foregroundStyle(BeanTheme.inkTertiary)
             }
         }
-        .padding(.vertical, 3)
     }
 
-    /// 段的标题；还没有段摘要时用这段的第一句
     static func title(_ c: Conversation, library: LibraryStore, recording r: Recording) -> String {
         if let t = c.summary?.title, !t.isEmpty { return t }
-        // 读的时候显示的那份（干净版里整句是语气词的跳过）
         let shown = library.readingLines(r.id)
         if let i = c.spokenLines.first(where: { $0 < shown.count && !shown[$0].isEmpty }) { return shown[i] }
         return String(localized: "Conversation")
     }
 }
 
-// MARK: - 演示数据的同步四步
+// MARK: - Demo Sync Run
 
 enum DemoHeartRun {
     @MainActor static func apply(_ name: String, to p: SyncProgress) {

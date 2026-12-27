@@ -107,6 +107,9 @@ struct ConversationDetailView: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(BeanTheme.canvas.ignoresSafeArea())
+            .scrollEdgeEffectStyle(.soft, for: .all)
             .safeAreaInset(edge: .bottom) { playerBar(r, c, audio: audio) }
             .onChange(of: currentLine(range, lines)) { _, i in
                 guard let i, player.playing else { return }
@@ -195,8 +198,10 @@ struct ConversationDetailView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 16).padding(.vertical, 8)
-        .background(.bar)
+        .padding(.horizontal, 16).padding(.vertical, 10)
+        .glassEffect(.regular, in: .capsule)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 6)
     }
 }
 

@@ -8,6 +8,8 @@ import UIKit
 /// 别的页面（心力模式、录音库）要加入口时，加在标了「入口」的位置，各占一行
 struct MobileSettingsTab: View {
     let model: MobileModel
+    var isPresentedAsSheet = false
+    @Environment(\.dismiss) private var dismiss
     @State private var path: [SettingsRoute] = SettingsRoute.initial
     @State private var availability = OnDeviceLLM.availability
     @Environment(\.scenePhase) private var phase
@@ -16,8 +18,21 @@ struct MobileSettingsTab: View {
         @Bindable var settings = model.settings
         NavigationStack(path: $path) {
             Form {
-                Section { NavigationLink { HeartSettingsView(model: model) } label: { Label("Heart mode", systemImage: "heart.text.square") } }
-                // 整理用的模型
+                // 1. 音频处理与自动上传（本机 SenseVoice / 云端转写 API / 自定义服务器上传）
+                Section {
+                    NavigationLink(value: SettingsRoute.upload) {
+                        LabeledContent("Processing & upload", value: processingSummary)
+                    }
+                    NavigationLink(value: SettingsRoute.speech) {
+                        LabeledContent("SenseVoice model", value: speechSummary)
+                    }
+                } header: {
+                    Text("Audio processing & upload")
+                } footer: {
+                    Text(processingFooter)
+                }
+
+                // 2. 整理用的模型（日记与摘要）
                 Section {
                     NavigationLink(value: SettingsRoute.model) {
                         LabeledContent("Model", value: modelSummary)
@@ -33,45 +48,46 @@ struct MobileSettingsTab: View {
                     Text(settings.llmDisclosure.sentence)
                 }
 
-                // 语音识别模型
+                // 3. 24/7 全天候记录与自动同步
                 Section {
-                    NavigationLink(value: SettingsRoute.speech) {
-                        LabeledContent("SenseVoice", value: speechSummary)
+                    NavigationLink { HeartSettingsView(model: model) } label: {
+                        Label("24/7 capture & Heart mode", systemImage: "heart.text.square")
                     }
-                } header: {
-                    Text("Speech recognition")
-                } footer: {
-                    Text("Runs on this iPhone, offline.")
-                }
-
-                // 读转写：干净版（去语气词、口吃和重复）还是原文；转写上方也能切
-                Section {
-                    Toggle("Clean up filler words in transcripts", isOn: $settings.cleanTranscripts)
-                } header: {
-                    Text("Transcripts")
-                } footer: {
-                    Text("Hides filler words, stutters and repeats when you read, copy or share a transcript. The original text is kept; switch between Clean and Original above a transcript.")
-                }
-
-                // 自动摘要与日记
-                Section {
+                    Toggle("Notify when bean button starts/stops recording", isOn: $settings.notifyOnButtonRecord)
+                    Toggle("Left-behind alert (3 min disconnect)", isOn: $settings.notifyOnLeftBehind)
+                    Toggle("Low battery alert", isOn: $settings.notifyOnLowBattery)
                     Toggle("Transcribe after syncing", isOn: $settings.autoTranscribe)
-                    // 没有可用的模型时显示为关、不能打开（存着的开关不动，选好模型后照旧生效）
                     Toggle("Summarise after transcribing", isOn: Binding(
                         get: { settings.summarizeRecordings && settings.llmBackend != nil },
                         set: { settings.summarizeRecordings = $0 }))
                         .disabled(settings.llmBackend == nil)
                     Toggle("Sync automatically", isOn: $settings.autoSync)
-                    // 入口：心力模式（每天的日记）在这里加一行
                 } header: {
-                    Text("Summaries and diary")
+                    Text("All-day capture & sync")
                 } footer: {
                     if settings.llmBackend == nil {
                         Text("Summaries and the diary need a model. Choose one under Model for summaries.")
+                    } else {
+                        Text("Tip: Assign “Toggle Bean Recording” to your iPhone Action Button or call it with Siri & Shortcuts.")
                     }
                 }
 
-                // 一天从几点开始
+                // 4. 转写与词表
+                Section {
+                    Toggle("Clean up filler words in transcripts", isOn: $settings.cleanTranscripts)
+                    NavigationLink { WordListView() } label: {
+                        Label("Personal word list", systemImage: "character.book.closed")
+                    }
+                    NavigationLink { StorageView(library: model.library) } label: {
+                        Label("Storage", systemImage: "internaldrive")
+                    }
+                } header: {
+                    Text("Transcripts & storage")
+                } footer: {
+                    Text("Hides filler words, stutters and repeats when you read, copy or share a transcript. The original text is kept; switch between Clean and Original above a transcript.")
+                }
+
+                // 5. 一天从几点开始
                 Section {
                     Stepper(value: $settings.dayStartHour, in: 0...8) {
                         LabeledContent("A day starts at", value: hourText(settings.dayStartHour))
@@ -80,29 +96,67 @@ struct MobileSettingsTab: View {
                     Text("Recordings before this hour count toward the previous day, in Today and in the diary.")
                 }
 
-                // 入口：录音库等其他设置在这里加一组
-
-                // 关于与日志
+                // 6. 硬件与诊断
                 Section {
+                    NavigationLink(value: SettingsRoute.binding) {
+                        Label("Firmware binding key", systemImage: "key")
+                    }
+                    Button {
+                        MobileRouter.shared.showOnboarding = true
+                    } label: {
+                        Label("24/7 setup guide", systemImage: "sparkles.rectangle.stack")
+                    }
                     NavigationLink("Log", value: SettingsRoute.log)
                     LabeledContent("Version", value: "\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))")
                 } header: {
-                    Text("About")
+                    Text("Hardware & diagnostics")
                 } footer: {
-                    Text("OpenBean is open source. Audio stays on this iPhone; speech recognition runs on the iPhone.")
+                    Text("OpenBean is open source. Audio stays on this iPhone unless you configure cloud transcription or server upload.")
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(BeanTheme.canvas.ignoresSafeArea())
+            .scrollEdgeEffectStyle(.soft, for: .all)
             .navigationTitle("Settings")
+            .toolbar {
+                if isPresentedAsSheet {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
+                    }
+                }
+            }
             .navigationDestination(for: SettingsRoute.self) { r in
                 switch r {
                 case .model: ModelChoiceView(model: model, confirmOnAppear: SettingsRoute.confirmProvider)
                 case .speech: SpeechModelView(model: model)
+                case .upload: UploadSettingsView(model: model)
+                case .binding: RecorderBindingView(model: model)
                 case .log: LogView()
                 }
             }
             .onAppear { availability = OnDeviceLLM.availability }
             .onChange(of: phase) { _, p in if p == .active { availability = OnDeviceLLM.availability } }
         }
+    }
+
+    private var processingSummary: String {
+        let s = model.settings
+        let engine = s.transcriptionEngine == .cloudAPI ? String(localized: "Cloud API") : String(localized: "On-device")
+        if s.webhookUploadEnabled, s.webhookURL != nil {
+            return engine + " + " + String(localized: "Upload")
+        }
+        return engine
+    }
+
+    private var processingFooter: String {
+        let s = model.settings
+        if s.transcriptionEngine == .cloudAPI {
+            return String(localized: "Synced audio is uploaded to your configured cloud transcription API.")
+        }
+        if s.webhookUploadEnabled, s.webhookURL != nil {
+            return String(localized: "Speech recognition runs on this iPhone, and synced audio is automatically uploaded to your server.")
+        }
+        return String(localized: "Speech recognition runs offline on this iPhone using SenseVoice.")
     }
 
     private var modelSummary: String {
@@ -133,13 +187,15 @@ struct MobileSettingsTab: View {
 
 /// 设置里的子页面
 enum SettingsRoute: Hashable {
-    case model, speech, log
+    case model, speech, upload, binding, log
 
-    /// 截图用：启动参数 -settingsScreen model|speech|confirm（confirm：打开模型页并弹出外发确认，服务用 -confirmProvider，默认 DeepSeek）
+    /// 截图用：启动参数 -settingsScreen model|speech|upload|binding|confirm（confirm：打开模型页并弹出外发确认，服务用 -confirmProvider，默认 DeepSeek）
     static var initial: [SettingsRoute] {
         switch UserDefaults.standard.string(forKey: "settingsScreen") {
         case "model", "confirm": return [.model]
         case "speech": return [.speech]
+        case "upload": return [.upload]
+        case "binding": return [.binding]
         default: return []
         }
     }

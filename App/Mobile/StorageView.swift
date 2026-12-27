@@ -55,6 +55,8 @@ struct StorageView: View {
                 Text("Only Heart mode recordings that are transcribed lose their audio; transcripts, summaries and marks stay. Normal recordings always keep their audio. Change the rule in Heart mode settings. OpenBean also applies it on its own every hour.")
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(BeanTheme.canvas.ignoresSafeArea())
         .navigationTitle("Storage")
         .navigationBarTitleDisplayMode(.inline)
         .task { await measure() }

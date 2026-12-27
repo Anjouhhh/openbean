@@ -35,6 +35,9 @@ final class BackgroundSync {
     private var processing: Task<Void, Never>?
     private var stopRequested = false
     private var lastSyncRunning = false
+    private var leftBehindTask: Task<Void, Never>?
+    private var lastLowBatteryAlertAt = Date.distantPast
+    private var lastWifiOfferAt = Date.distantPast
 
     // MARK: 接上
 
@@ -50,6 +53,14 @@ final class BackgroundSync {
         model.device.onEvent = { [weak self] e in
             self?.deviceEvent(e)
             forward(e)
+        }
+        let prevConnected = model.device.onConnected
+        model.device.onConnected = { [weak self] in
+            self?.cancelLeftBehindTimer()
+            prevConnected()
+        }
+        model.device.onUnexpectedDisconnectWhileWearing = { [weak self] in
+            self?.startLeftBehindGuard()
         }
         observeSync()
         // 语言：真机上通知和系统错误文字是英文时看这一行（App 解析出来的语言、系统的语言顺序）
@@ -103,16 +114,98 @@ final class BackgroundSync {
         }
     }
 
-    /// 录音豆放回盒子：在后台时先要一段时间，盖住自动同步开始前的几秒（防抖、读设备信息和列表）
+    /// 录音豆放回盒子：在后台时先要一段时间，盖住自动同步开始前的几秒（防抖、读设备信息和列表）；
+    /// 按键开始/结束录音时按设置发轻量状态提醒（手机在口袋里也能确认录上了）
     private func deviceEvent(_ e: DeviceEvent) {
-        guard case let .charging(recorder, _) = e, recorder, UIApplication.shared.applicationState == .background else { return }
-        Log.write("后台收到充电事件（录音豆放回盒子），申请后台时间等自动同步开始")
-        hold()
-        Task { [weak self] in
-            try? await Task.sleep(for: .seconds(25))
-            guard let self, self.pipeline.phase != .syncing else { return }
-            self.release()
+        let inBackground = UIApplication.shared.applicationState == .background
+        switch e {
+        case .recordingStarted:
+            if inBackground, model?.settings.notifyOnButtonRecord == true {
+                HeartNotices.post(id: "bean-rec-state",
+                                  title: String(localized: "Recording started"),
+                                  body: String(localized: "OpenBean is recording. Double-tap the bean to drop a mark, or press the button again to stop."),
+                                  route: .today)
+            }
+        case .recordingStopped:
+            if inBackground, model?.settings.notifyOnButtonRecord == true {
+                HeartNotices.post(id: "bean-rec-state",
+                                  title: String(localized: "Recording stopped"),
+                                  body: String(localized: "Put the bean back in its case to sync and process automatically."),
+                                  route: .today)
+            }
+        case let .charging(recorder, _) where recorder && inBackground:
+            cancelLeftBehindTimer()
+            Log.write("后台收到充电事件（录音豆放回盒子），申请后台时间等自动同步开始")
+            hold()
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(25))
+                guard let self, self.pipeline.phase != .syncing else { return }
+                self.release()
+            }
+        case let .battery(recorder, _):
+            maybePostLowBatteryAlert(level: recorder)
+        default:
+            break
         }
+    }
+
+    private func maybePostLowBatteryAlert(level: Int?) {
+        guard let m = model, m.settings.notifyOnLowBattery else { return }
+        guard Date().timeIntervalSince(lastLowBatteryAlertAt) > 4 * 3600 else { return }
+        let charging = m.device.isInCase == true
+        let recording = m.device.isRecording
+        guard BatteryHealthPolicy.needsLowBatteryAlert(batteryPercent: level, isCharging: charging, isRecording: recording),
+              let pct = level else { return }
+        lastLowBatteryAlertAt = Date()
+        let hours = BatteryHealthPolicy.estimatedRecordingHours(batteryPercent: pct) ?? 0
+        HeartNotices.post(
+            id: "bean-low-battery",
+            title: String(localized: "Bean battery low (\(pct)%)"),
+            body: recording
+                ? String(localized: "About \(String(format: "%.1f", hours)) h of recording left. Drop it in the case after this moment.")
+                : String(localized: "Charge your bean soon so it's ready for all-day capture."),
+            route: .recorder
+        )
+    }
+
+    /// 放回充电仓后若待同步音频较大，建议切到 Wi‑Fi 快传（2 小时节流）
+    func maybeOfferWifiSync() {
+        guard let m = model, m.device.isInCase == true else { return }
+        guard Date().timeIntervalSince(lastWifiOfferAt) > 2 * 3600 else { return }
+        guard let wifi = m.library.pendingWifiSeconds,
+              let bt = m.library.pendingSyncSeconds,
+              WifiAdvice.suggest(bluetoothSeconds: bt, wifiSeconds: wifi) else { return }
+        lastWifiOfferAt = Date()
+        let count = m.library.pendingDownloads().count
+        HeartNotices.post(
+            id: "bean-wifi-offer",
+            title: String(localized: "Faster sync over Wi‑Fi"),
+            body: String(localized: "\(count) recordings are ready. Wi‑Fi finishes in ~\(DeviceTab.minutes(wifi)) instead of ~\(DeviceTab.minutes(bt))."),
+            route: .wifiOffer
+        )
+    }
+
+    private func startLeftBehindGuard() {
+        guard let m = model, m.settings.notifyOnLeftBehind else { return }
+        leftBehindTask?.cancel()
+        Log.write("防遗忘守卫：佩戴中意外断开，180 秒内未重连将提醒")
+        leftBehindTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(180))
+            guard !Task.isCancelled, let self, let m = self.model else { return }
+            guard !m.device.isReady, m.device.isInCase != true else { return }
+            HeartNotices.post(
+                id: "bean-left-behind",
+                title: String(localized: "Your bean is out of range"),
+                body: String(localized: "Lost Bluetooth connection 3 minutes ago. Tap to check Find My Bean."),
+                route: .findBean
+            )
+        }
+    }
+
+    private func cancelLeftBehindTimer() {
+        guard leftBehindTask != nil else { return }
+        leftBehindTask?.cancel()
+        leftBehindTask = nil
     }
 
     /// 同步开始 / 结束（LibraryStore.syncRunning 变化）
@@ -156,11 +249,19 @@ final class BackgroundSync {
         guard let m = model else { return .none }
         let ids = Set(pendingIDs())
         let secs = m.library.recordings.filter { ids.contains($0.id) }.reduce(0) { $0 + $1.duration }
-        return HeartWork(untranscribed: ids.count, seconds: secs)
+        let uploads = m.library.uploads.hasPendingOrRetryable ? max(1, m.library.uploads.pendingCount) : 0
+        return HeartWork(untranscribed: ids.count + uploads, seconds: secs)
+    }
+
+    private func transcriptionReady(_ m: MobileModel) -> Bool {
+        switch m.settings.transcriptionEngine {
+        case .onDevice: return m.models.state == .ready
+        case .cloudAPI: return m.settings.cloudASRURL != nil
+        }
     }
 
     private func send(_ e: HeartPipeline.Event) {
-        if let m = model { pipeline.speechModelReady = m.models.state == .ready }
+        if let m = model { pipeline.speechModelReady = transcriptionReady(m) || m.library.uploads.hasPendingOrRetryable }
         let before = pipeline.phase
         let actions = pipeline.handle(e)
         if before != pipeline.phase || !actions.isEmpty {
@@ -211,10 +312,13 @@ final class BackgroundSync {
     private func schedule(_ r: ProcessingRequest) {
         let req = BGProcessingTaskRequest(identifier: Self.processingID)
         req.requiresExternalPower = r.requiresExternalPower
-        req.requiresNetworkConnectivity = r.requiresNetwork
+        let needsNet = r.requiresNetwork
+            || model?.settings.transcriptionEngine == .cloudAPI
+            || (model?.library.uploads.hasPendingOrRetryable == true)
+        req.requiresNetworkConnectivity = needsNet
         do {
             try BGTaskScheduler.shared.submit(req)
-            Log.write("已排后台处理任务（待转写 \(work().untranscribed) 条，要求接电=\(r.requiresExternalPower)，要求联网=\(r.requiresNetwork)）")
+            Log.write("已排后台处理任务（待处理 \(work().untranscribed) 项，要求接电=\(r.requiresExternalPower)，要求联网=\(needsNet)）")
         } catch {
             // 模拟器上一直是 unavailable；真机上没开后台 App 刷新时也会失败：回到前台时照样补做
             Log.write("排后台处理任务失败：\(error)；回到前台时再做")
@@ -264,16 +368,17 @@ final class BackgroundSync {
         completeTask(success: false)
     }
 
-    /// 一条一条转写（每条转写完会切段、排进写段摘要和日记的队列），最后等日记写完。
+    /// 一条一条转写（每条转写完会切段、排进写段摘要和日记的队列），接着清空自动上传队列，最后等日记写完。
     /// 转写本身中途停不下来：叫停时做完手上这一条
     private func process(_ m: MobileModel) async {
         let ids = pendingIDs()
-        guard !ids.isEmpty else { return }
+        let hasUploads = m.library.uploads.hasPendingOrRetryable
+        guard !ids.isEmpty || hasUploads else { return }
         let t0 = Date()
         let inBackground = UIApplication.shared.applicationState == .background
         // 这次进程里没有同步记录的（同步在上一次进程里，App 中途被系统结束了）：共用的同步通知发不出来，这里补一条
         let orphans = ids.filter { !(m.library.progress.run?.involves($0) ?? false) }
-        Log.write("开始处理 \(ids.count) 条（\(inBackground ? "后台" : "前台")）")
+        Log.write("开始处理 \(ids.count) 条转写 + \(m.library.uploads.pendingCount) 条上传（\(inBackground ? "后台" : "前台")）")
         var done = 0
         for id in ids {
             if stopRequested { break }
@@ -281,6 +386,7 @@ final class BackgroundSync {
             if m.library.recordings.first(where: { $0.id == id })?.transcribed != true { await m.library.transcribe(id) }
             if m.library.recordings.first(where: { $0.id == id })?.transcribed == true { done += 1 }
         }
+        if !stopRequested { await m.library.uploads.drain() }
         if !stopRequested { await m.library.notes.drain() }
         Log.write(String(format: "处理完 %d / %d 条，用了 %.0f 秒%@", done, ids.count, Date().timeIntervalSince(t0),
                          stopRequested ? "（中途叫停）" : ""))
@@ -317,7 +423,7 @@ final class BackgroundSync {
 @MainActor
 enum HeartNotices {
     /// 点了通知去哪
-    enum Route: String { case today, recorder, settings }
+    enum Route: String { case today, recorder, settings, wifiOffer, findBean }
 
     static func post(id: String, title: String, body: String, route: Route) {
         guard Notifier.enabled else { return }
@@ -347,14 +453,41 @@ final class MobileRouter {
     private(set) var todayRequests = 0
     /// 第一次连上时问要不要全部同步（RootView 弹出）
     var firstSync: FirstSyncOffer?
+    /// 展示 24/7 首次引导页（首次启动或从设置重新打开）
+    var showOnboarding = false
+    /// 硬件与同步弹窗（从顶部胶囊、底部配件或通知打开）
+    var showBeanSheet = false
+    /// 设置弹窗（从顶部设置入口或通知打开）
+    var showSettingsSheet = false
+    /// 实时旁听字幕与现场笔记弹窗
+    var showLiveListen = false
+    /// 查找录音豆（RSSI 雷达）弹窗
+    var showFindBean = false
+    /// 通知路由到硬件页时自动弹出 Wi‑Fi 快传确认
+    var promptWifiSync = false
+    /// 需要跳转到指定录音详情页（全局播放器点开用）
+    var openRecordingId: UInt32?
 
     func open(_ route: HeartNotices.Route) {
         switch route {
         case .today:
+            showBeanSheet = false
+            showSettingsSheet = false
             tab = .heart
             todayRequests += 1
-        case .recorder: tab = .recorder
-        case .settings: tab = .settings
+        case .recorder:
+            showSettingsSheet = false
+            showBeanSheet = true
+        case .wifiOffer:
+            showSettingsSheet = false
+            promptWifiSync = true
+            showBeanSheet = true
+        case .findBean:
+            showSettingsSheet = false
+            showFindBean = true
+        case .settings:
+            showBeanSheet = false
+            showSettingsSheet = true
         }
     }
 }

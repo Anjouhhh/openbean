@@ -36,7 +36,7 @@ struct HeartSettingsView: View {
             Group {
                 Section {
                     serviceRow
-                    Button("Change in Settings") { MobileRouter.shared.tab = .settings }
+                    Button("Change in Settings") { MobileRouter.shared.showSettingsSheet = true }
                 } header: {
                     Text("LLM service")
                 } footer: {
@@ -98,6 +98,8 @@ struct HeartSettingsView: View {
             }
             .disabled(!settings.heartMode)
         }
+        .scrollContentBackground(.hidden)
+        .background(BeanTheme.canvas.ignoresSafeArea())
         .navigationTitle("Heart mode")
         .sheet(isPresented: $showIntro) { HeartIntroSheet(model: model, step: 0) }
         .task(id: settings.polishEndpoint) { await check() }
