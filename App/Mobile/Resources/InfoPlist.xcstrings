@@ -54,6 +54,24 @@
           }
         }
       }
+    },
+    "NSSpeechRecognitionUsageDescription": {
+      "comment": "Privacy - Speech Recognition Usage Description",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenBean uses Speech Recognition only when you open Live Captions to preview your active recording in real time."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅当你打开「实时字幕」时，OpenBean 会使用语音识别来实时预览当前录音内容。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

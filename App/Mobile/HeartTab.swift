@@ -108,6 +108,28 @@ struct HeartDayView: View {
 
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
+                if Flavor.isInAppDemo {
+                    HStack(spacing: 10) {
+                        Image(systemName: "sparkles")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(BeanTheme.accent)
+                        Text("Sample preview — simulated recordings & bean status")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(BeanTheme.ink)
+                            .lineLimit(1)
+                        Spacer(minLength: 4)
+                        Button("Exit") {
+                            DemoSessionHost.shared.setDemoMode(false)
+                        }
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(BeanTheme.accent)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(BeanTheme.accent.opacity(0.10), in: Capsule())
+                    .overlay(Capsule().strokeBorder(BeanTheme.accent.opacity(0.28), lineWidth: 0.5))
+                }
+
                 editorialHeader(convs: convs)
 
                 weekStrip

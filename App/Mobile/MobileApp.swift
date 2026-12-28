@@ -9,7 +9,7 @@ import SwiftUI
 /// 演示数据：启动参数 -demo 或环境变量 OPENBEAN_DEMO=1（见 Flavor），不碰蓝牙、不调用大模型
 @MainActor
 final class MobileModel {
-    static let shared = MobileModel()
+    static var shared = MobileModel()
     /// 演示数据要在建任何存储之前准备好（属性按声明顺序初始化）
     private let demoPrepared: Void = Flavor.isFake ? DemoData.prepare() : ()
     let settings = Settings()
@@ -296,18 +296,39 @@ struct FirstSyncOffer: Equatable {
     var wifiText: String { DeviceTab.minutes(wifiSeconds) }
 }
 
+@MainActor @Observable
+final class DemoSessionHost {
+    static let shared = DemoSessionHost()
+    var epoch = 0
+
+    func setDemoMode(_ enabled: Bool) {
+        guard !Flavor.launchedWithDemoArg else { return }
+        guard UserDefaults.standard.bool(forKey: Flavor.demoModeKey) != enabled else { return }
+        MobileModel.shared.device.pauseReconnect()
+        UserDefaults.standard.set(enabled, forKey: Flavor.demoModeKey)
+        let next = MobileModel()
+        MobileModel.shared = next
+        next.start()
+        MobileRouter.shared.showOnboarding = false
+        MobileRouter.shared.tab = .heart
+        epoch += 1
+    }
+}
+
 @main
 struct OpenBeanMobileApp: App {
     @Environment(\.scenePhase) private var phase
     @UIApplicationDelegateAdaptor(MobileAppDelegate.self) private var delegate
-    private let model = MobileModel.shared
+    @State private var host = DemoSessionHost.shared
 
     var body: some Scene {
         WindowGroup {
+            let model = MobileModel.shared
             RootView(model: model)
+                .id(host.epoch)
                 .onAppear { model.start() }
         }
-        .onChange(of: phase) { _, p in model.background.phaseChanged(p, model: model) }
+        .onChange(of: phase) { _, p in MobileModel.shared.background.phaseChanged(p, model: MobileModel.shared) }
     }
 }
 

@@ -121,6 +121,19 @@ struct OnboardingView: View {
                 }
                 .buttonStyle(.glassProminent)
                 .tint(BeanTheme.accent)
+
+                if step == 0, !Flavor.isDemo {
+                    Button {
+                        DemoSessionHost.shared.setDemoMode(true)
+                        dismiss()
+                    } label: {
+                        Text("Explore with sample data")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(BeanTheme.accent)
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 2)
+                }
             } else {
                 Button {
                     hapticStep += 1

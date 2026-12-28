@@ -113,6 +113,16 @@ struct MobileSettingsTab: View {
                     } label: {
                         Label("24/7 setup guide", systemImage: "sparkles.rectangle.stack")
                     }
+                    if !Flavor.launchedWithDemoArg {
+                        Toggle("Sample preview mode", isOn: Binding(
+                            get: { Flavor.isInAppDemo },
+                            set: { enabled in
+                                DemoSessionHost.shared.setDemoMode(enabled)
+                                if isPresentedAsSheet { dismiss() }
+                            }
+                        ))
+                        .tint(BeanTheme.accent)
+                    }
                     NavigationLink("Log", value: SettingsRoute.log)
                     LabeledContent("Version", value: "\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))")
                 } header: {

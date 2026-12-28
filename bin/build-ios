@@ -4,7 +4,7 @@
 #   bin/build-ios device   真机构建（generic iOS device，UPTHOS LLC 自动签名），产物 .build/ios-device/OpenBean.app
 # 装到模拟器并用演示数据启动（不打开 Simulator 窗口也行）：
 #   xcrun simctl install booted .build/ios-simulator/OpenBean.app
-#   xcrun simctl launch booted dev.openbean.ios -demo YES
+#   xcrun simctl launch booted com.upthos.openbean -demo YES
 set -e
 ROOT="${0:A:h}/.."
 cd "$ROOT"

@@ -7,12 +7,12 @@ import OpenBeanVoice
 import Security
 
 enum AppPaths {
-    static let support: URL = {
+    static var support: URL {
         let u = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent(Flavor.dataFolder)
         try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
         return u
-    }()
+    }
     static var models: URL { support.appendingPathComponent("models") }
     static var library: URL {
         let u = support.appendingPathComponent("Library")
@@ -359,13 +359,18 @@ final class Settings {
 enum Flavor {
     static let isDev = Bundle.main.bundleIdentifier?.hasSuffix(".dev") ?? false
     #if os(iOS)
-    /// iOS 版的演示数据：启动参数 -demo 或环境变量 OPENBEAN_DEMO=1（模拟器 simctl launch 时可带），
-    /// 和 Mac 演示版同一套假数据（Demo.swift 的 DemoData），数据目录 openbean-demo，不碰蓝牙和钥匙串
-    static let isDemo = ProcessInfo.processInfo.arguments.contains("-demo")
-        || ProcessInfo.processInfo.environment["OPENBEAN_DEMO"] == "1"
+    /// In-app sample preview mode switch (for App Review & testers without hardware).
+    static let demoModeKey = "inAppDemoMode"
+    static var launchedWithDemoArg: Bool {
+        ProcessInfo.processInfo.arguments.contains("-demo")
+            || ProcessInfo.processInfo.environment["OPENBEAN_DEMO"] == "1"
+    }
+    static var isInAppDemo: Bool { UserDefaults.standard.bool(forKey: demoModeKey) }
+    /// iOS 版的演示数据：启动参数 -demo、环境变量 OPENBEAN_DEMO=1 或用户开启示例体验模式
+    static var isDemo: Bool { launchedWithDemoArg || isInAppDemo }
     static let isPreview = ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] != nil
     static let schemes: Set<String> = ["openbean"]
-    static let dataFolder = isDemo ? DemoState.dataFolder : isPreview ? "openbean-preview" : "openbean"
+    static var dataFolder: String { isDemo ? DemoState.dataFolder : isPreview ? "openbean-preview" : "openbean" }
     #elseif DEMO
     /// 演示版（OPENBEAN_FLAVOR=demo bin/build-app，编译条件 DEMO）：假数据、不碰蓝牙，截界面用，见 Demo.swift
     static let isDemo = true
@@ -389,7 +394,7 @@ enum Flavor {
     /// 设置存在哪：预览和 Debug 版同一个应用标识（dev.openbean.app），不能写进正式版的设置
     #if os(iOS)
     /// iOS 版演示数据和正式数据在同一个 App 里：演示时设置写进单独的一份，不覆盖真实设置
-    static let defaults: UserDefaults = isFake ? UserDefaults(suiteName: "dev.openbean.ios.demo") ?? .standard : .standard
+    static var defaults: UserDefaults { isFake ? UserDefaults(suiteName: "com.upthos.openbean.demo") ?? .standard : .standard }
     #else
     static let defaults: UserDefaults = isPreview ? UserDefaults(suiteName: "dev.openbean.preview") ?? .standard : .standard
     #endif

@@ -2342,12 +2342,32 @@
         }
       }
     },
+    "Exit": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出"
+          }
+        }
+      }
+    },
     "Expected JSON with \"accountId\" and 64-character \"bindingKeyHex\".": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "需要包含 \"accountId\" 和 64 位十六进制 \"bindingKeyHex\" 的 JSON。"
+          }
+        }
+      }
+    },
+    "Explore with sample data": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用示例数据体验"
           }
         }
       }
@@ -5132,6 +5152,26 @@
         }
       }
     },
+    "Sample preview mode": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "示例体验模式"
+          }
+        }
+      }
+    },
+    "Sample preview — simulated recordings & bean status": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "示例体验中 · 当前为模拟录音与设备状态"
+          }
+        }
+      }
+    },
     "Save": {
       "localizations": {
         "zh-Hans": {
@@ -6002,12 +6042,12 @@
         }
       }
     },
-    "Syncs pending recordings from your bean to this iPhone.": {
+    "Syncs pending recordings from your bean to your device.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将录音豆上待同步的录音传到此 iPhone。"
+            "value": "将录音豆中的待同步录音同步到你的设备。"
           }
         }
       }

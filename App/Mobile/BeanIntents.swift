@@ -47,7 +47,7 @@ struct ToggleBeanRecordingIntent: AppIntent {
 
 struct SyncBeanNowIntent: AppIntent {
     static let title: LocalizedStringResource = "Sync Bean Recordings"
-    static let description = IntentDescription("Syncs pending recordings from your bean to this iPhone.")
+    static let description = IntentDescription("Syncs pending recordings from your bean to your device.")
     static let openAppWhenRun = true
 
     func perform() async throws -> some IntentResult & ProvidesDialog {

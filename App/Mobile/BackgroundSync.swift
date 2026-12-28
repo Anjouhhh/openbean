@@ -25,7 +25,7 @@ import UserNotifications
 
 @MainActor
 final class BackgroundSync {
-    nonisolated static let processingID = "dev.openbean.ios.process"
+    nonisolated static let processingID = "com.upthos.openbean.process"
 
     private weak var model: MobileModel?
     private var pipeline = HeartPipeline(app: .active)

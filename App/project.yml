@@ -92,15 +92,16 @@ targets:
     deploymentTarget: "26.0"
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.openbean.ios
+        PRODUCT_BUNDLE_IDENTIFIER: com.upthos.openbean
         PRODUCT_NAME: OpenBean
         # iOS 版自己的构建号（版本号沿用上面的 MARKETING_VERSION）
-        CURRENT_PROJECT_VERSION: "3"
+        CURRENT_PROJECT_VERSION: "5"
         TARGETED_DEVICE_FAMILY: "1"
         # 真机用 UPTHOS LLC 的自动签名；模拟器不签名也能装
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_IDENTITY: "Apple Development"
         DEVELOPMENT_TEAM: ZHPS34Z8M9
+        PROVISIONING_PROFILE_SPECIFIER: "$(OPENBEAN_IOS_APP_PROFILE)"
         ARCHS: "$(ARCHS_STANDARD)"
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -146,7 +147,8 @@ targets:
         # 后台：蓝牙连接常驻（放回盒子时在后台同步）；下完以后的转写、切段、写日记放进后台处理任务。见 App/Mobile/BackgroundSync.swift
         # audio：录音详情页的播放在锁屏、切到别的 App 时接着放（App/Mobile/Playback.swift）
         UIBackgroundModes: [bluetooth-central, audio, processing]
-        BGTaskSchedulerPermittedIdentifiers: [dev.openbean.ios.process]
+        BGTaskSchedulerPermittedIdentifiers: [com.upthos.openbean.process]
+        ITSAppUsesNonExemptEncryption: false
         # 大模型服务可以是局域网里的 http 地址（如另一台电脑上的本机模型）
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
@@ -158,13 +160,14 @@ targets:
     deploymentTarget: "26.0"
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.openbean.ios.live-activity
+        PRODUCT_BUNDLE_IDENTIFIER: com.upthos.openbean.live-activity
         PRODUCT_NAME: OpenBeanLiveActivity
-        CURRENT_PROJECT_VERSION: "3"
+        CURRENT_PROJECT_VERSION: "5"
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_IDENTITY: "Apple Development"
         DEVELOPMENT_TEAM: ZHPS34Z8M9
+        PROVISIONING_PROFILE_SPECIFIER: "$(OPENBEAN_IOS_EXT_PROFILE)"
         ARCHS: "$(ARCHS_STANDARD)"
         SKIP_INSTALL: YES
     sources:
