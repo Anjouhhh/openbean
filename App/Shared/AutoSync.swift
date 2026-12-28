@@ -113,8 +113,8 @@ final class AutoSync {
         Log.write("自动同步（\(reason)）：\(before.count) 条")
         await library.syncAll()
 
-        // 让给了语音输入：听写结束后 LibraryStore 自己会接着同步，不算失败
-        if library.sync == .paused || device.activity == .dictating { return }
+        // 让给了语音输入或虚拟麦克风：结束后由对应控制器恢复，不算失败
+        if library.sync == .paused || device.activity == .dictating || device.activity == .virtualMic { return }
         let left = before.intersection(library.pendingDownloads().map(\.id))
         let kind = library.lastFailure ?? .failed
         if case .failed = library.sync {
@@ -138,6 +138,7 @@ final class AutoSync {
         case .idle: return nil
         case .dictating: return "正在语音输入"
         case .syncing: return "连接正忙（同步或删除）"
+        case .virtualMic: return "虚拟麦克风使用中"
         }
     }
 

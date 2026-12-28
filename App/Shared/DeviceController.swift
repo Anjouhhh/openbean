@@ -17,7 +17,7 @@ final class DeviceController {
     }
 
     enum Activity: Equatable {
-        case idle, dictating, syncing
+        case idle, dictating, syncing, virtualMic
     }
 
     private(set) var state: State = .idle
@@ -568,6 +568,26 @@ final class DeviceController {
     func endDictation() {
         activity = .idle
         syncShouldYield = false
+    }
+
+    /// 虚拟麦克风开始：同步要让出连接，正在听写时返回 false
+    func claimVirtualMic() async -> Bool {
+        if activity == .dictating { return false }
+        if activity == .syncing {
+            syncShouldYield = true
+            Log.write("虚拟麦克风启动，暂停同步")
+            for _ in 0..<40 where activity == .syncing { try? await Task.sleep(nanoseconds: 100_000_000) }
+        }
+        guard activity == .idle || activity == .virtualMic else { return false }
+        activity = .virtualMic
+        return true
+    }
+
+    func releaseVirtualMic() {
+        if activity == .virtualMic {
+            activity = .idle
+            syncShouldYield = false
+        }
     }
 
     /// 同步开始；正在听写时返回 false

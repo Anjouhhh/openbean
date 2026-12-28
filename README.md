@@ -119,6 +119,7 @@ Downloaded by `Scripts/fetch-deps.sh`, not included in this repository:
 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0) and ONNX Runtime (MIT),
 [SenseVoice-Small](https://github.com/FunAudioLLM/SenseVoice) ([FunASR model license](https://github.com/modelscope/FunASR?tab=readme-ov-file#license)),
 [Silero VAD](https://github.com/snakers4/silero-vad) (MIT). Updates use [Sparkle](https://sparkle-project.org).
+The macOS virtual microphone jitter buffer design is adapted from [forrestchang/beanmic](https://github.com/forrestchang/beanmic) (Apache-2.0).
 
 ## Disclaimer
 

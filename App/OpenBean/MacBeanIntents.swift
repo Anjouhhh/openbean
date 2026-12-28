@@ -63,6 +63,19 @@ struct ToggleMacVoiceTypingIntent: AppIntent {
     }
 }
 
+struct ToggleVirtualMicIntent: AppIntent {
+    static let title: LocalizedStringResource = "Toggle OpenBean Microphone"
+    static let description = IntentDescription("Turns the OpenBean virtual Mac microphone on or off.")
+    static let openAppWhenRun = false
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let model = await MainActor.run { AppModel.shared }
+        let wasActive = await MainActor.run { model.virtualMic.isActive }
+        await model.virtualMic.toggle()
+        return .result(dialog: wasActive ? "OpenBean Microphone turned off." : "OpenBean Microphone turned on.")
+    }
+}
+
 struct SyncMacBeanNowIntent: AppIntent {
     static let title: LocalizedStringResource = "Sync Bean Recordings"
     static let description = IntentDescription("Syncs pending recordings from your bean to this Mac.")
@@ -109,6 +122,15 @@ struct OpenBeanMacShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Voice Typing",
             systemImageName: "mic.fill"
+        )
+        AppShortcut(
+            intent: ToggleVirtualMicIntent(),
+            phrases: [
+                "Toggle microphone in \(.applicationName)",
+                "Use \(.applicationName) as microphone"
+            ],
+            shortTitle: "Mac Microphone",
+            systemImageName: "waveform.and.mic"
         )
         AppShortcut(
             intent: SyncMacBeanNowIntent(),

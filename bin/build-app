@@ -49,6 +49,17 @@ elif [[ "$FLAVOR" == demo ]]; then
     -c "Set :CFBundleURLTypes:0:CFBundleURLSchemes:0 openbean-demo" \
     -c "Set :SUEnableAutomaticChecks false" "$PL"
 fi
+# 签虚拟麦克风 HAL 驱动（如果已嵌入；显式保持驱动自己的标识 dev.openbean.mic.driver；
+# macOS 27 coreaudiod 拒绝自签名驱动，有 Developer ID 证书时优先用 Developer ID + 时间戳 + hardened runtime）
+MIC_DRIVER="$OUT/Contents/Library/Audio/OpenBeanMic.driver"
+if [[ -d "$MIC_DRIVER" ]]; then
+  DEV_ID="${OPENBEAN_RELEASE_ID:-Developer ID Application: UPTHOS LLC (ZHPS34Z8M9)}"
+  if security find-identity -v -p codesigning 2>/dev/null | grep -q "\"$DEV_ID\""; then
+    codesign --force --sign "$DEV_ID" --timestamp --options runtime --identifier dev.openbean.mic.driver "$MIC_DRIVER"
+  else
+    codesign --force --sign "$SIGN_ID" --identifier dev.openbean.mic.driver "$MIC_DRIVER"
+  fi
+fi
 # 加了 Helpers 里的文件（开发版还改了 Info.plist），用同一个证书重签整个 App
 codesign --force --sign "$SIGN_ID" "$OUT"
 echo "已编译：$ROOT/$OUT"

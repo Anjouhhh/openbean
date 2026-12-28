@@ -101,6 +101,8 @@ iPhone 版：`bin/build-ios` 编模拟器版（不需要证书，加启动参数
 
 ## 声明
 
+macOS 虚拟麦克风的自适应抖动缓冲设计借鉴自 [forrestchang/beanmic](https://github.com/forrestchang/beanmic)（Apache-2.0）。
+
 OpenBean 是独立项目，与 Anker Innovations 无关，未获其认可或赞助。「soundcore」「Anker」是其所有者的商标，
 这里只用来说明支持哪款硬件。协议是为了让你使用自己的设备而整理的，固件升级随时可能让它失效。
 
