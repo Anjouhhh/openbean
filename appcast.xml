@@ -6,6 +6,39 @@
     <description>OpenBean updates</description>
     <language>en</language>
     <item>
+      <title>OpenBean 0.7.2</title>
+      <link>https://github.com/imraywang/openbean/releases/tag/v0.7.2</link>
+      <pubDate>Mon, 28 Dec 2026 18:26:14 GMT</pubDate>
+      <sparkle:version>10</sparkle:version>
+      <sparkle:shortVersionString>0.7.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description sparkle:format="markdown" xml:lang="en"><![CDATA[
+### New
+
+- **Smart pre-roll for marked moments (macOS & iOS).** Tapping a double-tap mark now jumps cleanly to the start of the sentence roughly 5 seconds before the tap (or 5 seconds earlier when untranscribed), so you catch the full remark even when you tap a moment after hearing it.
+- **Post-wake Bluetooth recovery & automatic backlog transcription (macOS).** OpenBean now probes stale Bluetooth links after Mac sleep/wake or polling timeouts and reconnects automatically, performs quiet 5-minute idle file checks, and automatically finishes transcribing interrupted downloads on startup. Thanks to `@Giantgithub` (PR #5).
+
+### Improved
+
+- **Native macOS Settings & non-blocking Bean view.** *Settings* (`⌘,`) now opens as a native macOS Preferences toolbar window. Clicking the bottom-left Bean card switches smoothly to the full hardware view (like a Finder sidebar device) beside a quiet gear button.
+- **Brand-neutral naming & Monday-first iOS week strip.** Displays the hardware calmly as *Bean* across macOS and iOS (including Bluetooth display names and permission prompts), and updates the iOS *Today* 7-day ribbon to Monday–Sunday with crisp numeric dates.
+- **Test reliability.** Restored five skipped summarizer tests and isolated parallel speech test samples (thanks to `@Alioun`, PR #4).
+]]></description>
+      <description sparkle:format="markdown" xml:lang="zh-Hans"><![CDATA[
+### 新功能
+
+- **双击标记回听智能预卷（macOS 与 iOS）。** 点击双击标记回听时，自动往前倒约 5 秒并对齐到那句话的开头（未转写或超长句则直接回退 5 秒），避免“听完反应过来才敲”错过重点原话。
+- **Mac 唤醒蓝牙假死恢复与启动自动补转写。** 系统唤醒或轮询超时后主动探测并重连假死蓝牙链路，空闲时每 5 分钟静默核对设备文件列表，并在启动就绪后自动补齐上次中断的离线转写。感谢 `@Giantgithub`（PR #5）。
+
+### 改进
+
+- **原生 macOS 设置窗口与非阻塞录音豆视图。** 「设置」（`⌘,`）升级为原生 macOS 顶部图标工具栏窗口；点击左下角录音豆卡片改为直接切换右侧主画布（类似 Finder 侧栏设备），旁边收纳为安静的齿轮按钮。
+- **去品牌化命名与 iOS 周一首日周视图。** macOS 与 iOS 双端界面、蓝牙广播显示名与权限说明统一显示为「录音豆 / Bean」；iOS「今天」周视图同步调整为周一至周日纯数字日期。
+- **测试稳定性。** 恢复 5 项此前被跳过的摘要测试并隔离并行语音测试临时文件（感谢 `@Alioun`，PR #4）。
+]]></description>
+      <enclosure url="https://github.com/imraywang/openbean/releases/download/v0.7.2/OpenBean-0.7.2.dmg" length="17767914" type="application/octet-stream" sparkle:edSignature="gosMAxJGy54U10PXSKDe0x09gPiuUwO4H8/JKPemv9M5rpbtTbyrylgi9DSkHgKpMf89kqY64qmTNVI7g8zRCw=="/>
+    </item>
+    <item>
       <title>OpenBean 0.7.1</title>
       <link>https://github.com/imraywang/openbean/releases/tag/v0.7.1</link>
       <pubDate>Mon, 28 Dec 2026 17:45:36 GMT</pubDate>
