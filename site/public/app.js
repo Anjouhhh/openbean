@@ -1,0 +1,372 @@
+// OpenBean Official Website Interactivity — Bilingual (EN / 简体中文), Light/Dark, Hardware Stage, Loop & Radar
+
+const I18N = {
+  en: {
+    page_title: "OpenBean — Wear it all day. Remember everything.",
+    nav_highlights: "Overview", nav_loop: "All Day", nav_hardware: "Design",
+    nav_apps: "Apps", nav_privacy: "Privacy", nav_agents: "Assistant", nav_faq: "FAQ", nav_download: "Download",
+    hero_eyebrow: "OpenBean for Mac & iPhone",
+    hero_h1_1: "Wear it all day.", hero_h1_2: "Remember everything.",
+    hero_sub: "A quiet companion for everything you hear, say, and think — private by design, effortless from morning to night.",
+    hero_cta_mac: "Download for Mac", hero_cta_ios: "Join iOS Beta",
+    hero_meta: "Free for Mac and iPhone · ", hero_notes: "What’s new",
+    st_ready: "Ready · 86%", st_recording: "Recording · 04:12", st_syncing: "In case · Syncing",
+    hl_kicker: "Overview", hl_title: "Quietly capable.",
+    hl_sub: "Every detail is shaped to disappear into your day — until the moment you need it.",
+    b1_badge: "Today", b1_title: "Your day, ready before you open it.",
+    b1_desc: "Drop it back in the case and your conversations become a calm timeline, a daily reflection, marked moments, and clear next steps.",
+    todo_1: "Send draft slides to Maya after lunch",
+    todo_2: "Write down the walk-home idea about packaging",
+    todo_3: "Revisit the moment I marked at 2:22 PM",
+    wd_1: "M", wd_2: "T", wd_3: "W", wd_4: "T", wd_5: "F", wd_6: "S", wd_7: "S",
+    alt_today_light: "OpenBean Today screen in light appearance",
+    alt_today_dark: "OpenBean Today screen in dark appearance",
+    alt_memories: "OpenBean Memories timeline",
+    alt_bean: "OpenBean device overview",
+    b2_badge: "Mac", b2_title: "Press once. Speak anywhere.",
+    b2_desc: "Turn your voice into text right at your cursor with a floating whisper of a bar — even while you’re already recording.",
+    b2_hint: "Click to preview listening",
+    b3_badge: "iPhone", b3_title: "Always within reach.",
+    b3_desc: "Glanceable status on your Lock Screen, one-press start, quiet background sync, and automatic cleanup of accidental pauses.",
+    b4_badge: "Hardware", b4_title: "At a glance. Down to the hour.",
+    b4_desc: "Separate rings for the bean and its case, remaining hours you can trust, a warm proximity finder, and automatic finish matching.",
+    hw_r1_t: "Bean", hw_r1_s: "~18h left", hw_r2_t: "Case", hw_r2_s: "Ready",
+    b5_badge: "Private Intelligence", b5_title: "Understands you. On your device.",
+    b5_desc: "Offline transcription, optional recognition of your own voice, readable notes, and instant search — all without leaving home.",
+    ai_offline: "On-device · Offline", ai_speaker: "My voice",
+    ai_quote: "“Keep the blue calm, and save the red only for recording.”",
+    ch_1: "Offline transcript", ch_4: "Daily notes", ch_5: "Instant search", ch_6: "Keyboard ready",
+    loop_kicker: "All Day", loop_title: 'Take it out. Press once. <span class="mute">Put it back.</span>',
+    loop_sub: "Made so you never have to think about managing a recorder.",
+    l1_t: "Wear it and forget it", l1_d: "It reconnects the moment it leaves the case, quietly checking battery and hours left so it’s always ready when a moment matters.",
+    l2_t: "Capture the moment. Mark what matters.", l2_d: "One press starts recording. A quick double-tap drops a marker. Glance at live text and jot a brief note anytime — without ever stopping the tape.",
+    l3_t: "Dock to let your day organize itself", l3_d: "Setting it back in its case quietly brings your recordings over, transcribes them offline, folds away silence, and prepares today’s summary.",
+    l1_cap: "Connected · Ready · About 18 hours left",
+    l2_cap: "Recording · Live text and notes ready",
+    l3_cap: "In case · Organizing 2 of 3 moments",
+    hw_kicker: "Design", hw_title: 'Two finishes. <span class="mute">One unmistakable feeling.</span>',
+    hw_sub: "OpenBean mirrors the color you actually wear — Obsidian Black or Pearl White — down to the glow of its charging case.",
+    hw_finish_t: "Obsidian Black & Pearl White", hw_finish_d: "Minimal, calm, and completely free of clutter. Watch it respond softly as you record or dock.",
+    finish_black: "Obsidian", finish_white: "Pearl",
+    hw_m1: "Bean · About 18 hours left", hw_m2: "Case · Ready to recharge", hw_m3_val: "2 finishes", hw_m3: "Matched automatically",
+    radar_t: "Find it in seconds.", radar_d: "Gentle proximity rings guide you closer when the bean slips into a coat pocket, desk drawer, or sofa cushion.",
+    radar_readout: "Right nearby · Within arm’s reach", radar_tag: "Proximity Finder",
+    apps_kicker: "Mac & iPhone", apps_title: 'One calm space <span class="mute">on every screen.</span>',
+    apps_sub: "Generous white space, effortless legibility, cool blue controls, and a single warm red reserved strictly for recording.",
+    s1_t: "Today", s1_s: "Light", s2_t: "Today", s2_s: "Dark", s3_t: "Memories", s3_s: "Timeline", s4_t: "Your Bean", s4_s: "At a glance",
+    m1_t: "Right in the menu bar", m1_d: "One click reveals battery, recording status, voice typing, and instant sync.",
+    m2_t: "There when you need it", m2_d: "Lives alongside your open apps when open; steps quietly back to the corner when you close the window.",
+    m3_t: "Read along with your voice", m3_d: "Tap any line to jump straight to that moment, tuck away silences, add notes, and share clean text.",
+    m4_t: "Always a shortcut away", m4_d: "Start recording, dictate text, sync, or open Today from search or your favorite keyboard shortcut.",
+    priv_kicker: "Privacy", priv_title: 'What you say <span class="mute">stays with you.</span>',
+    priv_sub: "Private by default. No accounts, no tracking, no distant cloud listening in.",
+    pf_1_t: "Your Bean", pf_1: "Captures your day",
+    pf_2_t: "Direct Link", pf_2: "Private & encrypted",
+    pf_3_t: "Your Device", pf_3_d: "Transcribed offline",
+    pf_4_t: "Your Choice", pf_4_d: "Optional extras",
+    pp1_t: "No account. No tracking.", pp1_d: "Open the app and begin. Nothing you record is collected, analyzed, or sold — ever.",
+    pp2_t: "Nothing deleted by mistake.", pp2_d: "Recordings leave your hardware only after a complete copy is safely stored on your device — and only when you say so.",
+    pp3_t: "You hold the keys.", pp3_d: "Prefer your own summary assistant or personal server? Every connection outside your device stays off until you turn it on.",
+    ag_kicker: "Personal Assistant", ag_title: 'Your memories, ready for <span style="color:#7b8ba6;">your favorite assistant.</span>',
+    ag_desc: "On Mac, OpenBean can quietly share read-only access with your personal assistant — so you can ask about last week’s conversations, pull up a forgotten idea, or summarize a long afternoon without lifting a finger.",
+    ag_p1: "“What did I mark during Thursday’s walk?”",
+    ag_p2: "“Summarize the decisions from this afternoon.”",
+    ag_p3: "“Find the note about changing the cover color.”",
+    ag_box_t: "Read-only by promise.",
+    ag_box_d: "It never connects to the internet on its own, never alters your recordings, and never reveals full transcripts unless you explicitly allow it in Settings.",
+    ag_c1: "List moments", ag_c2: "Read today’s note", ag_c3: "Search your voice",
+    faq_kicker: "FAQ", faq_title: "Good to know.",
+    q1: "What do I need to get started?",
+    a1: "A compatible wearable clip-on recorder, plus a recent Mac or iPhone. OpenBean takes care of the rest in under two minutes.",
+    q2: "How much does it cost?",
+    a2: "OpenBean is completely free. Download it for Mac or join the iPhone beta whenever you’re ready.",
+    q3: "Can I explore before I have the hardware?",
+    a3: "Yes. Choose “Explore with sample data” on the welcome screen to walk through realistic days, daily summaries, marked moments, and hardware controls in a private preview space.",
+    q4: "Does my audio ever leave my device?",
+    a4: "Never by default. Transcription runs offline right on your Mac or iPhone. Any external assistant or cloud destination stays completely off unless you deliberately set it up.",
+    q5: "Can I use it with both my Mac and my iPhone?",
+    a5: "The recorder talks to one device at a time. Pause OpenBean on your Mac when heading out with your iPhone, and hand it right back when you return to your desk. Each device keeps its own private library.",
+    q6: "Is my data safe if I remove a recording from the hardware?",
+    a6: "No recording is ever erased prematurely. OpenBean clears space only after verifying that a complete copy is safely stored on your device — and only when you ask or turn on automatic cleanup.",
+    dl_kicker: "Get Started", dl_title: "Make it part of your day.", dl_sub: "Free, private, and ready in less than two minutes.",
+    st1_t: "Install OpenBean", st1_d: "Get it on your Mac, or join the iPhone beta.",
+    st2_t: "Take it out", st2_d: "Open the app and allow access. Your bean connects quietly on its own.",
+    st3_t: "Go live your day", st3_d: "Press to remember. Put it back in its case to let everything fall into place.",
+    dl_mac_badge: "Mac", dl_mac_t: "OpenBean for Mac",
+    dl_mac_d: "A quiet menu bar companion with effortless voice typing, a calm reading room for your recordings, instant search, and read-only assistant access.",
+    dl_mac_btn: "Download for Mac", dl_mac_meta: "Apple silicon · Free",
+    dl_ios_badge: "iPhone · Beta", dl_ios_t: "OpenBean for iPhone",
+    dl_ios_d: "Your pocket companion for all-day capture, Lock Screen progress, quiet background sync, proximity finding, and a built-in sample preview.",
+    dl_ios_btn: "Join iOS Beta", dl_ios_meta: "Public Beta · Free",
+    f_releases: "What’s new", f_guide: "User Guide", f_privacy: "Privacy Policy", f_source: "Open Source", f_license: "License",
+    f_disc: "© 2026 OpenBean. Designed to remember your day — quietly and privately."
+  },
+  zh: {
+    page_title: "OpenBean — 戴上一整天，什么都记得住。",
+    nav_highlights: "概览", nav_loop: "全天体验", nav_hardware: "硬件",
+    nav_apps: "双端", nav_privacy: "隐私", nav_agents: "个人助手", nav_faq: "问答", nav_download: "下载",
+    hero_eyebrow: "OpenBean · Mac 与 iPhone",
+    hero_h1_1: "戴上一整天，", hero_h1_2: "什么都记得住。",
+    hero_sub: "安静陪你记录听见的、说过的、闪过的每一个念头。一切只留在你的设备上，从早到晚，毫不费力。",
+    hero_cta_mac: "下载 Mac 版", hero_cta_ios: "加入 iPhone 公测",
+    hero_meta: "Mac 与 iPhone 免费使用 · ", hero_notes: "更新说明",
+    st_ready: "就绪 · 86%", st_recording: "记录中 · 04:12", st_syncing: "在仓内 · 同步中",
+    hl_kicker: "概览", hl_title: "安静，却样样到位。",
+    hl_sub: "每一处细节都学会隐藏自己，只在你需要的那一刻刚刚好出现。",
+    b1_badge: "今天", b1_title: "打开之前，这一天已经替你理好了。",
+    b1_desc: "放回充电仓，零散的对话会自动沉淀成一条清晰的日历、一篇当日小结、几个标记时刻，以及几件值得跟进的小事。",
+    todo_1: "午饭后把初稿发给林岚",
+    todo_2: "记下散步时想到的包装细节",
+    todo_3: "回听下午 2:22 标记的那一段",
+    wd_1: "一", wd_2: "二", wd_3: "三", wd_4: "四", wd_5: "五", wd_6: "六", wd_7: "日",
+    alt_today_light: "OpenBean 浅色模式「今天」界面",
+    alt_today_dark: "OpenBean 深色模式「今天」界面",
+    alt_memories: "OpenBean「记忆」时间线界面",
+    alt_bean: "OpenBean 硬件设备概览界面",
+    b2_badge: "Mac", b2_title: "按一下，开口就成字。",
+    b2_desc: "无论光标停在哪个输入框，开口说话就能直接成字。悬浮胶囊轻若无物，录音途中也一样顺手。",
+    b2_hint: "点击预览收音状态",
+    b3_badge: "iPhone", b3_title: "装进口袋，随时接住灵感。",
+    b3_desc: "锁屏实时进度、一按即录、后台静默同步，就连误触留下的空白片段也会替你悄悄折起。",
+    b4_badge: "硬件", b4_title: "电量还剩几小时，一眼便知。",
+    b4_desc: "机身与充电仓各自成环，估算剩余可用时长，贴心的近场寻找，还能自动匹配你的配色。",
+    hw_r1_t: "机身", hw_r1_s: "约 18 小时", hw_r2_t: "充电仓", hw_r2_s: "随时补电",
+    b5_badge: "私密智能", b5_title: "懂你说的每一句话，就在本机。",
+    b5_desc: "离线转写、可选的个人声音识别、清爽的文字笔记与即时搜索，一切都在你的设备里完成。",
+    ai_offline: "本机离线", ai_speaker: "我的声音",
+    ai_quote: "「蓝色保持克制，把红色只留给正在记录的那一刻。」",
+    ch_1: "离线转写", ch_4: "每日笔记", ch_5: "即时搜索", ch_6: "快捷键直达",
+    loop_kicker: "全天体验", loop_title: '取出就戴，按一下就录，<span class="mute">放回就理。</span>',
+    loop_sub: "好用到你几乎会忘记，自己正戴着一台录音设备。",
+    l1_t: "取出即戴，轻若无物", l1_d: "离开充电仓便悄然连上，默默确认电量与剩余时长。真正重要的时刻到来时，它早已准备好。",
+    l2_t: "按下记录，双击留住重点", l2_d: "轻按一下开始记录，双击即可打下标记。随时查看实时文字、补一句简短速记，丝毫不会打断正在进行的录音。",
+    l3_t: "放回充电仓，一切自动归位", l3_d: "放回仓内，录音会自动传回、离线转成文字、折叠掉误触静音，并把这一天整理成一份安静的小结。",
+    l1_cap: "已连接 · 随时可用 · 约剩 18 小时",
+    l2_cap: "记录中 · 可随时查看文字与速记",
+    l3_cap: "在仓内 · 正在整理 2 / 3 段记录",
+    hw_kicker: "硬件", hw_title: '两种质感，<span class="mute">一样合手。</span>',
+    hw_sub: "自动呼应你手中的那一款——曜石黑或珍珠白，连同充电仓的光影都如出一辙。",
+    hw_finish_t: "曜石黑与珍珠白", hw_finish_d: "克制、干净，没有一丝多余元素。开始记录或放回仓内时，光晕会随之轻柔呼吸。",
+    finish_black: "曜石黑", finish_white: "珍珠白",
+    hw_m1: "机身 · 约剩 18 小时", hw_m2: "充电仓 · 随时补电", hw_m3_val: "2 种配色", hw_m3: "自动匹配机身",
+    radar_t: "找不到？很快就能找到。", radar_d: "如果它滑进了外套口袋、书桌抽屉或沙发缝里，一圈圈柔和的感应波纹会带你慢慢靠近。",
+    radar_readout: "就在手边 · 触手可及", radar_tag: "近场寻找",
+    apps_kicker: "Mac 与 iPhone", apps_title: '同一份安静秩序，<span class="mute">贯穿每一块屏幕。</span>',
+    apps_sub: "克制的留白、清晰易读的字体、沉静的蓝，以及一抹只属于录音状态的红。",
+    s1_t: "今天", s1_s: "浅色", s2_t: "今天", s2_s: "深色", s3_t: "回忆", s3_s: "时间线", s4_t: "你的豆子", s4_s: "一览",
+    m1_t: "静候在菜单栏", m1_d: "轻轻一点，电量、状态、语音输入与同步尽在眼前。",
+    m2_t: "需要时在，不用时隐", m2_d: "打开窗口时就在身边；关上后便安静退回右上角，不留一丝喧闹。",
+    m3_t: "像读文章一样回听", m3_d: "点一下任意一句话即可跳转播放，折叠空白片段，随手批注，随时导出干净文本。",
+    m4_t: "抬手即达", m4_d: "从聚焦搜索或快捷键直接开始记录、语音输入、同步或打开今天。",
+    priv_kicker: "隐私", priv_title: '你说过的话，<span class="mute">只留在你身边。</span>',
+    priv_sub: "默认完全私密。无需账号，没有追踪，也没有任何远端云服务在聆听。",
+    pf_1_t: "你的录音豆", pf_1: "记录你的一天",
+    pf_2_t: "直连传输", pf_2: "点对点加密",
+    pf_3_t: "你的设备", pf_3_d: "本机离线整理",
+    pf_4_t: "由你决定", pf_4_d: "可选扩展",
+    pp1_t: "无账号，无追踪。", pp1_d: "打开即可开始。你记录下的任何声音，都不会被收集、分析或上传。",
+    pp2_t: "确认无误，才会清理。", pp2_d: "只有当完整副本已稳妥保存在本机、且你明确允许时，硬件上的记录才会被清理。",
+    pp3_t: "一切主动权，归你。", pp3_d: "如果你想连接自己的总结助手或私人服务器，所有对外连接默认关闭，只有你亲自开启才会生效。",
+    ag_kicker: "个人助手", ag_title: '你的一天，也可以读给<span style="color:#7b8ba6;">你的个人助手</span>听。',
+    ag_desc: "在 Mac 上，OpenBean 可以安静地向你的个人助手开放只读视图——随口问一句上周聊过什么、找回一个差点忘掉的念头，或是理清一个漫长的下午。",
+    ag_p1: "「我周四散步时标记了什么？」",
+    ag_p2: "「帮我总结今天下午做下的决定。」",
+    ag_p3: "「找一下那条关于封面配色的想法。」",
+    ag_box_t: "只读，是最基本的承诺。",
+    ag_box_d: "它不会自行联网，不会修改或删除你的记录，除非你在设置里亲手授权，否则连原始全文也保持隐藏。",
+    ag_c1: "浏览记录", ag_c2: "阅读小结", ag_c3: "检索对话",
+    faq_kicker: "问答", faq_title: "你可能想了解。",
+    q1: "开始使用需要什么？",
+    a1: "一颗兼容的随身领夹录音豆，以及一台较新的 Mac 或 iPhone。剩下的事，不到两分钟就能准备好。",
+    q2: "费用是多少？",
+    a2: "OpenBean 完全免费。随时下载 Mac 版，或加入 iPhone 公测开始体验。",
+    q3: "手头暂时没有硬件，可以先体验吗？",
+    a3: "当然可以。在欢迎页轻点「用示例数据体验」，就能在完全独立的预览空间里，逛一遍真实的日程、小结、标记时刻与硬件控制。",
+    q4: "我的录音会离开本机吗？",
+    a4: "默认不会。文字整理完全在你的 Mac 或 iPhone 本地离线完成。任何外部助手或云端目标都默认关闭，只有你亲自开启才会启用。",
+    q5: "可以同时在 Mac 和 iPhone 上使用吗？",
+    a5: "录音豆同一时间只连接一台设备。出门带 iPhone 时先退出 Mac 版，回到桌前再交回给 Mac。两台设备各自保管一份私密录音库。",
+    q6: "清理硬件上的录音，会弄丢内容吗？",
+    a6: "不会。只有当 OpenBean 核实本机已经稳妥保存了完整副本、并且是你亲自确认或开启自动清理后，才会腾出硬件空间。",
+    dl_kicker: "开始使用", dl_title: "让它成为你日常的一部分。", dl_sub: "免费、私密，不到两分钟就能开始。",
+    st1_t: "安装 OpenBean", st1_d: "在 Mac 上安装，或加入 iPhone 公测。",
+    st2_t: "取出录音豆", st2_d: "打开应用并允许连接，它会自己安静地找到彼此。",
+    st3_t: "安心过你的一天", st3_d: "按一下，留住此刻。放回充电仓，一切自然归位。",
+    dl_mac_badge: "Mac", dl_mac_t: "OpenBean Mac 版",
+    dl_mac_d: "静候在菜单栏里的全天候伴侣。轻松语音输入、舒适的回听阅读室、即时搜索，以及只读的个人助手视图。",
+    dl_mac_btn: "下载 Mac 版", dl_mac_meta: "Apple 芯片 · 免费",
+    dl_ios_badge: "iPhone · 公测", dl_ios_t: "OpenBean iPhone 版",
+    dl_ios_d: "装进口袋的全天记录伴侣。锁屏实时进度、后台静默同步、近场寻找，还内置了示例体验模式。",
+    dl_ios_btn: "加入 iPhone 公测", dl_ios_meta: "公开测试 · 免费",
+    f_releases: "更新说明", f_guide: "使用指南", f_privacy: "隐私政策", f_source: "开源代码", f_license: "许可协议",
+    f_disc: "© 2026 OpenBean. 安静、私密地记住你的每一天。"
+  }
+};
+
+let currentLang = localStorage.getItem("ob_lang") || (navigator.language?.toLowerCase().startsWith("zh") ? "zh" : "en");
+let heroFinish = "black";
+let heroState = "ready";
+let studioFinish = "black";
+
+function applyLang(lang) {
+  currentLang = lang;
+  localStorage.setItem("ob_lang", lang);
+  document.documentElement.lang = lang === "zh" ? "zh-Hans" : "en";
+  const dict = I18N[lang];
+  if (dict.page_title) document.title = dict.page_title;
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    const key = el.getAttribute("data-i18n");
+    if (dict[key] !== undefined) el.innerHTML = dict[key];
+  });
+  document.querySelectorAll("[data-img-en][data-img-zh]").forEach((img) => {
+    const nextSrc = lang === "zh" ? img.getAttribute("data-img-zh") : img.getAttribute("data-img-en");
+    if (nextSrc && img.getAttribute("src") !== nextSrc) img.setAttribute("src", nextSrc);
+  });
+  document.querySelectorAll("[data-alt-key]").forEach((img) => {
+    const key = img.getAttribute("data-alt-key");
+    if (dict[key]) img.setAttribute("alt", dict[key]);
+  });
+  const btn = document.getElementById("langToggle");
+  if (btn) btn.textContent = lang === "zh" ? "EN" : "中文";
+  updateLoopCaption();
+  updateHeroVisual();
+}
+
+function updateHeroVisual() {
+  const vis = document.getElementById("heroVisual");
+  const img = document.getElementById("heroImg");
+  if (!vis || !img) return;
+  vis.className = `hw-stage-visual state-${heroState} finish-${heroFinish}`;
+  if (heroState === "syncing") {
+    img.src = heroFinish === "white" ? "/assets/bean-white-docked.png" : "/assets/bean-black-docked.png";
+  } else {
+    img.src = heroFinish === "white" ? "/assets/bean-white-solo.png" : "/assets/bean-black-solo.png";
+  }
+  img.alt = heroFinish === "white"
+    ? (currentLang === "zh" ? "珍珠白 OpenBean 录音豆" : "OpenBean recorder in Pearl White")
+    : (currentLang === "zh" ? "曜石黑 OpenBean 录音豆" : "OpenBean recorder in Obsidian Black");
+}
+
+let activeLoop = "wear";
+function updateLoopCaption() {
+  const img = document.getElementById("loopImg");
+  const dot = document.getElementById("loopDot");
+  const text = document.getElementById("loopText");
+  if (!img || !dot || !text) return;
+  const dict = I18N[currentLang];
+  if (activeLoop === "wear") {
+    img.src = "/assets/bean-black-solo.png";
+    dot.className = "seg-dot sage";
+    text.textContent = dict.l1_cap;
+  } else if (activeLoop === "record") {
+    img.src = "/assets/bean-black-solo.png";
+    dot.className = "seg-dot signal";
+    text.textContent = dict.l2_cap;
+  } else {
+    img.src = "/assets/bean-black-docked.png";
+    dot.className = "seg-dot accent";
+    text.textContent = dict.l3_cap;
+  }
+}
+
+function initTheme() {
+  const saved = localStorage.getItem("ob_theme");
+  if (saved === "dark" || saved === "light") document.documentElement.classList.add(saved);
+  const btn = document.getElementById("themeToggle");
+  btn?.addEventListener("click", () => {
+    const isDark = document.documentElement.classList.contains("dark") ||
+      (!document.documentElement.classList.contains("light") && matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.classList.remove("dark", "light");
+    const next = isDark ? "light" : "dark";
+    document.documentElement.classList.add(next);
+    localStorage.setItem("ob_theme", next);
+  });
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  initTheme();
+  applyLang(currentLang);
+
+  document.getElementById("langToggle")?.addEventListener("click", () => {
+    applyLang(currentLang === "zh" ? "en" : "zh");
+  });
+
+  // Sticky nav over hero transition
+  const nav = document.getElementById("siteNav");
+  const hero = document.querySelector(".hero-stage");
+  if (nav && hero) {
+    const onScroll = () => {
+      const rect = hero.getBoundingClientRect();
+      nav.classList.toggle("over-hero", rect.bottom > 70);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+  }
+
+  // Reveal choreography
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (e.isIntersecting) {
+        e.target.classList.add("in");
+        io.unobserve(e.target);
+      }
+    }
+  }, { threshold: 0.12 });
+  document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
+
+  // Hero controls
+  document.querySelectorAll("[data-hero-state]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-hero-state]").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      heroState = btn.getAttribute("data-hero-state");
+      updateHeroVisual();
+    });
+  });
+  document.querySelectorAll("[data-hero-finish]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-hero-finish]").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      heroFinish = btn.getAttribute("data-hero-finish");
+      updateHeroVisual();
+    });
+  });
+
+  // Interactive Today checkboxes
+  document.querySelectorAll(".todo-item").forEach((item) => {
+    item.addEventListener("click", () => item.classList.toggle("done"));
+  });
+
+  // Interactive voice capsule
+  const hud = document.getElementById("hudDemo");
+  if (hud) {
+    const toggleHud = () => hud.classList.toggle("paused");
+    hud.addEventListener("click", toggleHud);
+    hud.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleHud(); } });
+  }
+
+  // All-day loop tabs
+  document.querySelectorAll("[data-loop]").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      document.querySelectorAll("[data-loop]").forEach((t) => t.classList.remove("active"));
+      tab.classList.add("active");
+      activeLoop = tab.getAttribute("data-loop");
+      updateLoopCaption();
+    });
+  });
+
+  // Hardware finish toggle
+  document.querySelectorAll("[data-studio-finish]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-studio-finish]").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      studioFinish = btn.getAttribute("data-studio-finish");
+      const solo = document.getElementById("studioSolo");
+      const cs = document.getElementById("studioCase");
+      const radar = document.getElementById("radarBean");
+      if (solo) solo.src = studioFinish === "white" ? "/assets/bean-white-solo.png" : "/assets/bean-black-solo.png";
+      if (cs) cs.src = studioFinish === "white" ? "/assets/bean-white-case.png" : "/assets/bean-black-case.png";
+      if (radar) radar.src = studioFinish === "white" ? "/assets/bean-white-solo.png" : "/assets/bean-black-solo.png";
+    });
+  });
+});

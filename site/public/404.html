@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page not found · OpenBean</title>
+<link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<main class="container" style="min-height:80vh;display:grid;place-items:center;text-align:center;">
+  <div>
+    <img src="/icon-192.png" alt="OpenBean icon" style="width:68px;height:68px;border-radius:16px;margin:0 auto 20px;">
+    <h1 style="margin:0;font-size:48px;letter-spacing:-0.04em;">404</h1>
+    <p id="notFoundMsg" style="color:var(--ink-2);margin:10px 0 24px;">This page couldn’t be found.</p>
+    <a class="btn btn-primary" id="notFoundBtn" href="/">Back to OpenBean</a>
+  </div>
+</main>
+<script>
+(() => {
+  const theme = localStorage.getItem("ob_theme");
+  if (theme === "dark" || theme === "light") document.documentElement.classList.add(theme);
+  const lang = localStorage.getItem("ob_lang") || (navigator.language?.toLowerCase().startsWith("zh") ? "zh" : "en");
+  if (lang === "zh") {
+    document.documentElement.lang = "zh-Hans";
+    document.title = "页面未找到 · OpenBean";
+    const msg = document.getElementById("notFoundMsg");
+    const btn = document.getElementById("notFoundBtn");
+    if (msg) msg.textContent = "没有找到你要访问的页面。";
+    if (btn) btn.textContent = "返回 OpenBean";
+  }
+})();
+</script>
+</body>
+</html>

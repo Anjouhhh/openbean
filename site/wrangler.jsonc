@@ -1,0 +1,12 @@
+{
+  "name": "openbean-site",
+  "compatibility_date": "2026-12-28",
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "404-page"
+  },
+  "routes": [
+    { "pattern": "openbean.app", "custom_domain": true },
+    { "pattern": "www.openbean.app", "custom_domain": true }
+  ]
+}

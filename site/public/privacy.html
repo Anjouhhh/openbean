@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy Policy — OpenBean</title>
+<meta name="description" content="OpenBean keeps your voice on your device. No accounts, no tracking, no ads.">
+<link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<nav class="site-nav" aria-label="OpenBean">
+  <div class="nav-inner">
+    <a class="brand" href="/">
+      <img src="/icon-192.png" alt="OpenBean icon">
+      <span>OpenBean</span>
+    </a>
+    <div class="nav-actions">
+      <a class="nav-cta" id="backHome" href="/">Back to Home</a>
+    </div>
+  </div>
+</nav>
+
+<main class="container">
+  <article class="doc-shell">
+    <h1>Privacy Policy</h1>
+    <p>Effective date: December 28, 2026 · Last updated: December 28, 2026</p>
+
+    <h2>1. Private by Design</h2>
+    <p>OpenBean is built to keep what you say on your own devices. We do not require accounts, run cloud storage servers, include advertising, or track how you use the app.</p>
+
+    <h2>2. What Stays on Your Device</h2>
+    <ul>
+      <li><strong>Recordings &amp; notes:</strong> Audio, offline transcripts, summaries, daily reflections, marked moments, and field notes are stored only on your Mac or iPhone.</li>
+      <li><strong>Your voice (optional):</strong> If you choose to let OpenBean recognize your own voice, that reference is created and kept solely on your device and is never shared.</li>
+      <li><strong>Saved credentials:</strong> Any optional keys or passwords you enter for your own services are protected inside the system keychain.</li>
+    </ul>
+
+    <h2>3. Optional Connections</h2>
+    <p>By default, nothing leaves your device. Only if you turn them on and enter your own destination will OpenBean connect directly from your device to:</p>
+    <ul>
+      <li><strong>Your summary assistant:</strong> Selected transcript text is sent only to the service you choose.</li>
+      <li><strong>Your transcription service:</strong> Recordings are sent only if you explicitly switch from offline transcription to your own provider.</li>
+      <li><strong>Your personal server:</strong> Recordings and notes are sent only to an address you personally configure.</li>
+      <li><strong>Read-only assistant access (Mac):</strong> Runs strictly on your Mac, only when your assistant opens it, and never connects to the internet on its own.</li>
+    </ul>
+
+    <h2>4. Permissions</h2>
+    <ul>
+      <li><strong>Bluetooth:</strong> Used to find, connect to, and bring recordings over from your wearable recorder.</li>
+      <li><strong>Local Network / Wi‑Fi:</strong> Used for faster direct transfers from your recorder or reaching services on your own network.</li>
+      <li><strong>Speech Recognition:</strong> Used on-device when you turn on live text or voice typing.</li>
+      <li><strong>Accessibility (Mac):</strong> Used only to type dictated text into your active window when you enable voice typing.</li>
+    </ul>
+
+    <h2>5. Contact</h2>
+    <p>Questions about this policy? Reach us at <a href="mailto:contact@upthos.com">contact@upthos.com</a> or visit our <a href="https://github.com/imraywang/openbean" target="_blank" rel="noopener">source repository</a>.</p>
+
+    <hr style="border:0;border-top:0.5px solid var(--hairline);margin:36px 0;">
+
+    <h1>隐私政策（简体中文）</h1>
+    <p>生效日期：2026 年 12 月 28 日 · 最近更新：2026 年 12 月 28 日</p>
+    <p>OpenBean 默认将你的声音留在你自己的设备上。无需账号，没有广告，不收集也不追踪任何个人使用数据。</p>
+    <ul>
+      <li><strong>本机保存：</strong>录音、离线文字整理、当日小结、重点标记、现场速记，以及可选的个人声音特征，默认仅保存在你的 Mac 或 iPhone 上。</li>
+      <li><strong>钥匙串保护：</strong>你自行填写的任何密钥或连接凭据，均由系统钥匙串安全保管。</li>
+      <li><strong>默认离线：</strong>只有当你主动开启并填入自己的目标地址时，相关内容才会直接从你的设备发往你指定的位置；Mac 上的只读个人助手视图不会自行联网。</li>
+      <li><strong>系统权限：</strong>蓝牙用于发现与同步录音豆；本地网络用于高速直传或连接局域网服务；语音识别用于实时文字与语音输入；辅助功能（仅 Mac）用于将口述文字输入到当前光标处。</li>
+      <li><strong>联系我们：</strong>如有任何疑问，请致信 <a href="mailto:contact@upthos.com">contact@upthos.com</a>。</li>
+    </ul>
+  </article>
+</main>
+<script>
+(() => {
+  const theme = localStorage.getItem("ob_theme");
+  if (theme === "dark" || theme === "light") document.documentElement.classList.add(theme);
+  const lang = localStorage.getItem("ob_lang") || (navigator.language?.toLowerCase().startsWith("zh") ? "zh" : "en");
+  if (lang === "zh") {
+    document.documentElement.lang = "zh-Hans";
+    document.title = "隐私政策 — OpenBean";
+    const back = document.getElementById("backHome");
+    if (back) back.textContent = "返回首页";
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OpenBean — Wear it all day. Remember everything.</title>
+<meta name="description" content="A quiet, private personal recorder for Mac and iPhone. Wear it all day, capture moments with a press, and come back to a day already organized.">
+<meta name="theme-color" content="#090c12">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://openbean.app/">
+<meta property="og:title" content="OpenBean — Wear it all day. Remember everything.">
+<meta property="og:description" content="A quiet, private personal recorder for Mac and iPhone. Capture effortlessly. Remember everything.">
+<meta property="og:image" content="https://openbean.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://openbean.app/">
+<link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/styles.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"OpenBean","url":"https://openbean.app/","image":"https://openbean.app/og.png","description":"A quiet, private personal recorder for Mac and iPhone.","applicationCategory":"UtilitiesApplication","operatingSystem":"macOS, iOS","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+</script>
+</head>
+<body>
+
+<nav class="site-nav over-hero" id="siteNav" aria-label="OpenBean">
+  <div class="nav-inner">
+    <a class="brand" href="#top">
+      <img src="/icon-192.png" alt="OpenBean icon">
+      <span>OpenBean</span>
+    </a>
+    <div class="nav-links">
+      <a href="#highlights" data-i18n="nav_highlights">Overview</a>
+      <a href="#loop" data-i18n="nav_loop">All Day</a>
+      <a href="#hardware" data-i18n="nav_hardware">Design</a>
+      <a href="#apps" data-i18n="nav_apps">Apps</a>
+      <a href="#privacy" data-i18n="nav_privacy">Privacy</a>
+      <a href="#assistant" data-i18n="nav_agents">Assistant</a>
+      <a href="#faq" data-i18n="nav_faq">FAQ</a>
+    </div>
+    <div class="nav-actions">
+      <button class="icon-btn" id="themeToggle" type="button" aria-label="Toggle theme">◐</button>
+      <button class="icon-btn" id="langToggle" type="button">中文</button>
+      <a class="nav-cta" href="#download" data-i18n="nav_download">Download</a>
+    </div>
+  </div>
+</nav>
+
+<main id="top">
+  <!-- ==================== HERO STAGE ==================== -->
+  <header class="hero-stage">
+    <div class="container hero-content">
+      <div class="eyebrow-pill">
+        <span class="eyebrow-dot"></span>
+        <span data-i18n="hero_eyebrow">OpenBean for Mac &amp; iPhone</span>
+      </div>
+      <h1 class="hero-title">
+        <span data-i18n="hero_h1_1">Wear it all day.</span>
+        <span class="mute" data-i18n="hero_h1_2">Remember everything.</span>
+      </h1>
+      <p class="hero-sub" data-i18n="hero_sub">
+        A quiet companion for everything you hear, say, and think — private by design, effortless from morning to night.
+      </p>
+      <div class="hero-ctas">
+        <a class="btn btn-primary" href="https://github.com/imraywang/openbean/releases/download/v0.7.0/OpenBean-0.7.0.dmg">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+          <span data-i18n="hero_cta_mac">Download for Mac</span>
+        </a>
+        <a class="btn btn-glass-dark" href="https://testflight.apple.com/join/pk9uBsf6" target="_blank" rel="noopener">
+          <span data-i18n="hero_cta_ios">Join iOS Beta</span>
+        </a>
+      </div>
+      <div class="hero-meta">
+        <span data-i18n="hero_meta">Free for Mac and iPhone · </span>
+        <a href="https://github.com/imraywang/openbean/releases/latest" target="_blank" rel="noopener" data-i18n="hero_notes">What’s new</a>
+      </div>
+
+      <div class="hero-hardware">
+        <div class="hw-stage-visual state-ready finish-black" id="heroVisual">
+          <div class="hw-halo"></div>
+          <div class="hw-float">
+            <img class="hw-img" id="heroImg" src="/assets/bean-black-solo.png" alt="OpenBean recorder in Obsidian Black">
+            <span class="hw-led" aria-hidden="true"></span>
+          </div>
+        </div>
+        <div class="hw-controls" role="group" aria-label="Hardware preview controls">
+          <button class="seg-btn active" type="button" data-hero-state="ready">
+            <span class="seg-dot sage"></span><span data-i18n="st_ready">Ready · 86%</span>
+          </button>
+          <button class="seg-btn" type="button" data-hero-state="recording">
+            <span class="seg-dot signal"></span><span data-i18n="st_recording">Recording · 04:12</span>
+          </button>
+          <button class="seg-btn" type="button" data-hero-state="syncing">
+            <span class="seg-dot accent"></span><span data-i18n="st_syncing">In case · Syncing</span>
+          </button>
+          <span class="seg-divider" aria-hidden="true"></span>
+          <button class="seg-btn active" type="button" data-hero-finish="black" aria-label="Obsidian Black">
+            <span class="swatch black"></span>
+          </button>
+          <button class="seg-btn" type="button" data-hero-finish="white" aria-label="Pearl White">
+            <span class="swatch white"></span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== HIGHLIGHTS BENTO ==================== -->
+  <section class="chapter" id="highlights">
+    <div class="container">
+      <div class="chapter-head reveal">
+        <span class="kicker" data-i18n="hl_kicker">Overview</span>
+        <h2 data-i18n="hl_title">Quietly capable.</h2>
+        <p data-i18n="hl_sub">Every detail is shaped to disappear into your day — until the moment you need it.</p>
+      </div>
+
+      <div class="bento">
+        <!-- Wide Card 1: Today -->
+        <article class="bento-card col-7 reveal">
+          <div>
+            <span class="card-badge" data-i18n="b1_badge">Today</span>
+            <h3 data-i18n="b1_title">Your day, ready before you open it.</h3>
+            <p data-i18n="b1_desc">Drop it back in the case and your conversations become a calm timeline, a daily reflection, marked moments, and clear next steps.</p>
+          </div>
+          <div class="mini-today">
+            <div class="mini-week" aria-hidden="true">
+              <div class="mini-day"><span data-i18n="wd_1">M</span><strong>22</strong><span class="dot"></span></div>
+              <div class="mini-day"><span data-i18n="wd_2">T</span><strong>23</strong><span class="dot"></span></div>
+              <div class="mini-day no-dot"><span data-i18n="wd_3">W</span><strong>24</strong><span class="dot"></span></div>
+              <div class="mini-day"><span data-i18n="wd_4">T</span><strong>25</strong><span class="dot"></span></div>
+              <div class="mini-day"><span data-i18n="wd_5">F</span><strong>26</strong><span class="dot"></span></div>
+              <div class="mini-day"><span data-i18n="wd_6">S</span><strong>27</strong><span class="dot"></span></div>
+              <div class="mini-day active"><span data-i18n="wd_7">S</span><strong>28</strong><span class="dot"></span></div>
+            </div>
+            <div class="todo-list">
+              <button class="todo-item done" type="button">
+                <span class="cb"><svg viewBox="0 0 12 12"><path d="M2.2 6.2 4.8 8.8 9.8 3.2"/></svg></span>
+                <span class="todo-label" data-i18n="todo_1">Send draft slides to Maya after lunch</span>
+              </button>
+              <button class="todo-item" type="button">
+                <span class="cb"><svg viewBox="0 0 12 12"><path d="M2.2 6.2 4.8 8.8 9.8 3.2"/></svg></span>
+                <span class="todo-label" data-i18n="todo_2">Write down the walk-home idea about packaging</span>
+              </button>
+              <button class="todo-item" type="button">
+                <span class="cb"><svg viewBox="0 0 12 12"><path d="M2.2 6.2 4.8 8.8 9.8 3.2"/></svg></span>
+                <span class="todo-label" data-i18n="todo_3">Revisit the moment I marked at 2:22 PM</span>
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <!-- Card 2: Voice Typing -->
+        <article class="bento-card col-5 reveal">
+          <div>
+            <span class="card-badge signal" data-i18n="b2_badge">Mac</span>
+            <h3 data-i18n="b2_title">Press once. Speak anywhere.</h3>
+            <p data-i18n="b2_desc">Turn your voice into text right at your cursor with a floating whisper of a bar — even while you’re already recording.</p>
+          </div>
+          <div class="hud-demo-wrap">
+            <div class="hud-capsule" id="hudDemo" role="button" tabindex="0" aria-label="Toggle live waveform preview">
+              <span class="hud-mic">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v5a3 3 0 0 0 3 3Z"/><path d="M19 11a1 1 0 1 0-2 0 5 5 0 0 1-10 0 1 1 0 1 0-2 0 7 7 0 0 0 6 6.92V21H9a1 1 0 1 0 0 2h6a1 1 0 1 0 0-2h-2v-3.08A7 7 0 0 0 19 11Z"/></svg>
+              </span>
+              <span class="hud-waves" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+              </span>
+              <span class="hud-time" id="hudTime">0:23</span>
+            </div>
+            <span class="hud-hint" data-i18n="b2_hint">Click to preview listening</span>
+          </div>
+        </article>
+
+        <!-- Card 3: iPhone Companion -->
+        <article class="bento-card col-4 reveal">
+          <div>
+            <span class="card-badge" data-i18n="b3_badge">iPhone</span>
+            <h3 data-i18n="b3_title">Always within reach.</h3>
+            <p data-i18n="b3_desc">Glanceable status on your Lock Screen, one-press start, quiet background sync, and automatic cleanup of accidental pauses.</p>
+          </div>
+          <div class="bento-phone-stage">
+            <img class="bento-phone-shot" src="/assets/ios-today-light-en.png" data-img-en="/assets/ios-today-light-en.png" data-img-zh="/assets/ios-today-light-zh.png" data-alt-key="alt_today_light" alt="OpenBean Today screen in light appearance">
+          </div>
+        </article>
+
+        <!-- Card 4: Hardware -->
+        <article class="bento-card col-4 reveal">
+          <div>
+            <span class="card-badge ochre" data-i18n="b4_badge">Hardware</span>
+            <h3 data-i18n="b4_title">At a glance. Down to the hour.</h3>
+            <p data-i18n="b4_desc">Separate rings for the bean and its case, remaining hours you can trust, a warm proximity finder, and automatic finish matching.</p>
+          </div>
+          <div class="bento-well">
+            <div class="bento-hw-stage">
+              <img class="bento-hw-shot" src="/assets/bean-black-docked.png" alt="OpenBean recorder docked in its charging case">
+            </div>
+            <div class="hw-rings" aria-label="Battery overview">
+              <div class="hw-ring-card">
+                <div class="ring-wrap" aria-hidden="true">
+                  <svg class="ring-svg" viewBox="0 0 36 36">
+                    <circle class="ring-track" cx="18" cy="18" r="14"></circle>
+                    <circle class="ring-fill accent" cx="18" cy="18" r="14" stroke-dasharray="87.96" stroke-dashoffset="12.31"></circle>
+                  </svg>
+                  <span class="ring-pct">86</span>
+                </div>
+                <div class="ring-meta">
+                  <strong data-i18n="hw_r1_t">Bean</strong>
+                  <span data-i18n="hw_r1_s">~18h left</span>
+                </div>
+              </div>
+              <div class="hw-ring-card">
+                <div class="ring-wrap" aria-hidden="true">
+                  <svg class="ring-svg" viewBox="0 0 36 36">
+                    <circle class="ring-track" cx="18" cy="18" r="14"></circle>
+                    <circle class="ring-fill sage" cx="18" cy="18" r="14" stroke-dasharray="87.96" stroke-dashoffset="8.80"></circle>
+                  </svg>
+                  <span class="ring-pct">90</span>
+                </div>
+                <div class="ring-meta">
+                  <strong data-i18n="hw_r2_t">Case</strong>
+                  <span data-i18n="hw_r2_s">Ready</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Card 5: Private Intelligence -->
+        <article class="bento-card col-4 reveal">
+          <div>
+            <span class="card-badge sage" data-i18n="b5_badge">Private Intelligence</span>
+            <h3 data-i18n="b5_title">Understands you. On your device.</h3>
+            <p data-i18n="b5_desc">Offline transcription, optional recognition of your own voice, readable notes, and instant search — all without leaving home.</p>
+          </div>
+          <div class="bento-well">
+            <div class="ai-meta-bar">
+              <span class="ai-status"><span class="seg-dot sage" aria-hidden="true"></span><span data-i18n="ai_offline">On-device · Offline</span></span>
+              <span class="ai-mark">⚑ 02:14</span>
+            </div>
+            <div class="ai-snippet">
+              <span class="ai-speaker" data-i18n="ai_speaker">My voice</span>
+              <p class="ai-quote" data-i18n="ai_quote">“Keep the blue calm, and save the red only for recording.”</p>
+            </div>
+            <div class="mini-chips">
+              <span class="chip" data-i18n="ch_1">Offline transcript</span>
+              <span class="chip" data-i18n="ch_4">Daily notes</span>
+              <span class="chip" data-i18n="ch_5">Instant search</span>
+              <span class="chip" data-i18n="ch_6">Keyboard ready</span>
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== ALL-DAY LOOP ==================== -->
+  <section class="chapter" id="loop">
+    <div class="container">
+      <div class="chapter-head reveal">
+        <span class="kicker" data-i18n="loop_kicker">All Day</span>
+        <h2 data-i18n="loop_title">Take it out. Press once. <span class="mute">Put it back.</span></h2>
+        <p data-i18n="loop_sub">Made so you never have to think about managing a recorder.</p>
+      </div>
+
+      <div class="loop-shell reveal">
+        <div class="loop-steps" role="tablist">
+          <button class="loop-tab active" type="button" data-loop="wear">
+            <span class="loop-num">1</span>
+            <div>
+              <h3 data-i18n="l1_t">Wear it and forget it</h3>
+              <p data-i18n="l1_d">It reconnects the moment it leaves the case, quietly checking battery and hours left so it’s always ready when a moment matters.</p>
+            </div>
+          </button>
+          <button class="loop-tab" type="button" data-loop="record">
+            <span class="loop-num">2</span>
+            <div>
+              <h3 data-i18n="l2_t">Capture the moment. Mark what matters.</h3>
+              <p data-i18n="l2_d">One press starts recording. A quick double-tap drops a marker. Glance at live text and jot a brief note anytime — without ever stopping the tape.</p>
+            </div>
+          </button>
+          <button class="loop-tab" type="button" data-loop="dock">
+            <span class="loop-num">3</span>
+            <div>
+              <h3 data-i18n="l3_t">Dock to let your day organize itself</h3>
+              <p data-i18n="l3_d">Setting it back in its case quietly brings your recordings over, transcribes them offline, folds away silence, and prepares today’s summary.</p>
+            </div>
+          </button>
+        </div>
+
+        <div class="loop-visual" id="loopVisual">
+          <img id="loopImg" src="/assets/bean-black-solo.png" alt="OpenBean all-day recording flow">
+          <div class="loop-caption" id="loopCaption">
+            <span class="seg-dot sage" id="loopDot"></span>
+            <span id="loopText" data-i18n="l1_cap">Connected · Ready · About 18 hours left</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== LIGHTS-OUT HARDWARE ==================== -->
+  <section class="chapter lights-out" id="hardware">
+    <div class="container">
+      <div class="chapter-head reveal">
+        <span class="kicker" data-i18n="hw_kicker">Design</span>
+        <h2 data-i18n="hw_title">Two finishes. <span class="mute">One unmistakable feeling.</span></h2>
+        <p data-i18n="hw_sub">OpenBean mirrors the color you actually wear — Obsidian Black or Pearl White — down to the glow of its charging case.</p>
+      </div>
+
+      <div class="hw-studio-grid">
+        <div class="studio-card reveal">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+            <div>
+              <h3 style="margin:0;font-size:22px;font-weight:660;" data-i18n="hw_finish_t">Obsidian Black &amp; Pearl White</h3>
+              <p style="margin:4px 0 0;font-size:14px;color:var(--stage-ink-2);" data-i18n="hw_finish_d">Minimal, calm, and completely free of clutter. Watch it respond softly as you record or dock.</p>
+            </div>
+            <div class="finish-pills">
+              <button class="seg-btn active" type="button" data-studio-finish="black">
+                <span class="swatch black"></span><span data-i18n="finish_black">Obsidian</span>
+              </button>
+              <button class="seg-btn" type="button" data-studio-finish="white">
+                <span class="swatch white"></span><span data-i18n="finish_white">Pearl</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="studio-pair">
+            <img id="studioSolo" src="/assets/bean-black-solo.png" alt="OpenBean wearable recorder">
+            <img id="studioCase" src="/assets/bean-black-case.png" alt="OpenBean charging case">
+          </div>
+
+          <div class="telemetry-row">
+            <div class="metric-box">
+              <div class="val">86%</div>
+              <div class="lbl" data-i18n="hw_m1">Bean · About 18 hours left</div>
+            </div>
+            <div class="metric-box">
+              <div class="val">90%</div>
+              <div class="lbl" data-i18n="hw_m2">Case · Ready to recharge</div>
+            </div>
+            <div class="metric-box">
+              <div class="val" data-i18n="hw_m3_val">2 finishes</div>
+              <div class="lbl" data-i18n="hw_m3">Matched automatically</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="studio-card reveal">
+          <div>
+            <h3 style="margin:0;font-size:22px;font-weight:660;" data-i18n="radar_t">Find it in seconds.</h3>
+            <p style="margin:6px 0 0;font-size:14px;color:var(--stage-ink-2);" data-i18n="radar_d">Gentle proximity rings guide you closer when the bean slips into a coat pocket, desk drawer, or sofa cushion.</p>
+          </div>
+          <div class="radar-box" aria-hidden="true">
+            <span class="radar-ring"></span>
+            <span class="radar-ring"></span>
+            <span class="radar-ring"></span>
+            <span class="radar-ring"></span>
+            <img class="radar-bean" id="radarBean" src="/assets/bean-black-solo.png" alt="">
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+            <span class="radar-readout" id="radarReadout" data-i18n="radar_readout">Right nearby · Within arm’s reach</span>
+            <span style="font-size:12px;color:var(--stage-ink-3);" data-i18n="radar_tag">Proximity Finder</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== APPS GALLERY ==================== -->
+  <section class="chapter" id="apps">
+    <div class="container">
+      <div class="chapter-head reveal">
+        <span class="kicker" data-i18n="apps_kicker">Mac &amp; iPhone</span>
+        <h2 data-i18n="apps_title">One calm space <span class="mute">on every screen.</span></h2>
+        <p data-i18n="apps_sub">Generous white space, effortless legibility, cool blue controls, and a single warm red reserved strictly for recording.</p>
+      </div>
+
+      <div class="shots-grid reveal">
+        <figure class="shot-card" style="margin:0;">
+          <div class="shot-label"><strong data-i18n="s1_t">Today</strong><span data-i18n="s1_s">Light</span></div>
+          <img src="/assets/ios-today-light-en.png" data-img-en="/assets/ios-today-light-en.png" data-img-zh="/assets/ios-today-light-zh.png" data-alt-key="alt_today_light" alt="OpenBean Today screen in light appearance" loading="lazy">
+        </figure>
+        <figure class="shot-card" style="margin:0;">
+          <div class="shot-label"><strong data-i18n="s2_t">Today</strong><span data-i18n="s2_s">Dark</span></div>
+          <img src="/assets/ios-today-dark-en.png" data-img-en="/assets/ios-today-dark-en.png" data-img-zh="/assets/ios-today-dark-zh.png" data-alt-key="alt_today_dark" alt="OpenBean Today screen in dark appearance" loading="lazy">
+        </figure>
+        <figure class="shot-card" style="margin:0;">
+          <div class="shot-label"><strong data-i18n="s3_t">Memories</strong><span data-i18n="s3_s">Timeline</span></div>
+          <img src="/assets/ios-memories-en.png" data-img-en="/assets/ios-memories-en.png" data-img-zh="/assets/ios-memories-zh.png" data-alt-key="alt_memories" alt="OpenBean Memories timeline" loading="lazy">
+        </figure>
+        <figure class="shot-card" style="margin:0;">
+          <div class="shot-label"><strong data-i18n="s4_t">Your Bean</strong><span data-i18n="s4_s">At a glance</span></div>
+          <img src="/assets/ios-bean-en.png" data-img-en="/assets/ios-bean-en.png" data-img-zh="/assets/ios-bean-zh.png" data-alt-key="alt_bean" alt="OpenBean device overview" loading="lazy">
+        </figure>
+      </div>
+
+      <div class="macos-strip reveal">
+        <div class="macos-mini">
+          <h4 data-i18n="m1_t">Right in the menu bar</h4>
+          <p data-i18n="m1_d">One click reveals battery, recording status, voice typing, and instant sync.</p>
+        </div>
+        <div class="macos-mini">
+          <h4 data-i18n="m2_t">There when you need it</h4>
+          <p data-i18n="m2_d">Lives alongside your open apps when open; steps quietly back to the corner when you close the window.</p>
+        </div>
+        <div class="macos-mini">
+          <h4 data-i18n="m3_t">Read along with your voice</h4>
+          <p data-i18n="m3_d">Tap any line to jump straight to that moment, tuck away silences, add notes, and share clean text.</p>
+        </div>
+        <div class="macos-mini">
+          <h4 data-i18n="m4_t">Always a shortcut away</h4>
+          <p data-i18n="m4_d">Start recording, dictate text, sync, or open Today from search or your favorite keyboard shortcut.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== PRIVACY ==================== -->
+  <section class="chapter" id="privacy">
+    <div class="container">
+      <div class="chapter-head reveal">
+        <span class="kicker" data-i18n="priv_kicker">Privacy</span>
+        <h2 data-i18n="priv_title">What you say <span class="mute">stays with you.</span></h2>
+        <p data-i18n="priv_sub">Private by default. No accounts, no tracking, no distant cloud listening in.</p>
+      </div>
+
+      <div class="privacy-panel reveal">
+        <div class="privacy-flow">
+          <div class="flow-node">
+            <strong data-i18n="pf_1_t">Your Bean</strong>
+            <span data-i18n="pf_1">Captures your day</span>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node">
+            <strong data-i18n="pf_2_t">Direct Link</strong>
+            <span data-i18n="pf_2">Private &amp; encrypted</span>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node local">
+            <strong data-i18n="pf_3_t">Your Device</strong>
+            <span data-i18n="pf_3_d">Transcribed offline</span>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node optional">
+            <strong data-i18n="pf_4_t">Your Choice</strong>
+            <span data-i18n="pf_4_d">Optional extras</span>
+          </div>
+        </div>
+
+        <div class="privacy-points">
+          <div>
+            <h3 data-i18n="pp1_t">No account. No tracking.</h3>
+            <p data-i18n="pp1_d">Open the app and begin. Nothing you record is collected, analyzed, or sold — ever.</p>
+          </div>
+          <div>
+            <h3 data-i18n="pp2_t">Nothing deleted by mistake.</h3>
+            <p data-i18n="pp2_d">Recordings leave your hardware only after a complete copy is safely stored on your device — and only when you say so.</p>
+          </div>
+          <div>
+            <h3 data-i18n="pp3_t">You hold the keys.</h3>
+            <p data-i18n="pp3_d">Prefer your own summary assistant or personal server? Every connection outside your device stays off until you turn it on.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== PERSONAL ASSISTANT ==================== -->
+  <section class="chapter" id="assistant">
+    <div class="container">
+      <div class="assistant-card reveal">
+        <div>
+          <span class="kicker" style="color:#78a8ff;" data-i18n="ag_kicker">Personal Assistant</span>
+          <h2 style="margin:0;font-size:clamp(28px,3.6vw,40px);line-height:1.12;letter-spacing:-0.03em;" data-i18n="ag_title">Your memories, ready for <span style="color:#7b8ba6;">your favorite assistant.</span></h2>
+          <p style="margin:14px 0 0;font-size:15.5px;color:var(--stage-ink-2);line-height:1.55;" data-i18n="ag_desc">
+            On Mac, OpenBean can quietly share read-only access with your personal assistant — so you can ask about last week’s conversations, pull up a forgotten idea, or summarize a long afternoon without lifting a finger.
+          </p>
+          <div class="prompt-list">
+            <div class="prompt-row">
+              <span class="prompt-spark" aria-hidden="true"></span>
+              <span data-i18n="ag_p1">“What did I mark during Thursday’s walk?”</span>
+            </div>
+            <div class="prompt-row">
+              <span class="prompt-spark" aria-hidden="true"></span>
+              <span data-i18n="ag_p2">“Summarize the decisions from this afternoon.”</span>
+            </div>
+            <div class="prompt-row">
+              <span class="prompt-spark" aria-hidden="true"></span>
+              <span data-i18n="ag_p3">“Find the note about changing the cover color.”</span>
+            </div>
+          </div>
+        </div>
+        <div class="studio-card" style="padding:26px;gap:16px;">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="seg-dot sage"></span>
+            <strong style="font-size:15px;" data-i18n="ag_box_t">Read-only by promise.</strong>
+          </div>
+          <p style="margin:0;font-size:14px;color:var(--stage-ink-2);line-height:1.58;" data-i18n="ag_box_d">
+            It never connects to the internet on its own, never alters your recordings, and never reveals full transcripts unless you explicitly allow it in Settings.
+          </p>
+          <div class="mini-chips">
+            <span class="chip" style="background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.12);color:#cbd5e1;" data-i18n="ag_c1">List moments</span>
+            <span class="chip" style="background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.12);color:#cbd5e1;" data-i18n="ag_c2">Read today’s note</span>
+            <span class="chip" style="background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.12);color:#cbd5e1;" data-i18n="ag_c3">Search your voice</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== FAQ ==================== -->
+  <section class="chapter" id="faq">
+    <div class="container">
+      <div class="chapter-head reveal">
+        <span class="kicker" data-i18n="faq_kicker">FAQ</span>
+        <h2 data-i18n="faq_title">Good to know.</h2>
+      </div>
+      <div class="faq reveal">
+        <details open>
+          <summary data-i18n="q1">What do I need to get started?</summary>
+          <p data-i18n="a1">A compatible wearable clip-on recorder, plus a recent Mac or iPhone. OpenBean takes care of the rest in under two minutes.</p>
+        </details>
+        <details>
+          <summary data-i18n="q2">How much does it cost?</summary>
+          <p data-i18n="a2">OpenBean is completely free. Download it for Mac or join the iPhone beta whenever you’re ready.</p>
+        </details>
+        <details>
+          <summary data-i18n="q3">Can I explore before I have the hardware?</summary>
+          <p data-i18n="a3">Yes. Choose “Explore with sample data” on the welcome screen to walk through realistic days, daily summaries, marked moments, and hardware controls in a private preview space.</p>
+        </details>
+        <details>
+          <summary data-i18n="q4">Does my audio ever leave my device?</summary>
+          <p data-i18n="a4">Never by default. Transcription runs offline right on your Mac or iPhone. Any external assistant or cloud destination stays completely off unless you deliberately set it up.</p>
+        </details>
+        <details>
+          <summary data-i18n="q5">Can I use it with both my Mac and my iPhone?</summary>
+          <p data-i18n="a5">The recorder talks to one device at a time. Pause OpenBean on your Mac when heading out with your iPhone, and hand it right back when you return to your desk. Each device keeps its own private library.</p>
+        </details>
+        <details>
+          <summary data-i18n="q6">Is my data safe if I remove a recording from the hardware?</summary>
+          <p data-i18n="a6">No recording is ever erased prematurely. OpenBean clears space only after verifying that a complete copy is safely stored on your device — and only when you ask or turn on automatic cleanup.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== DOWNLOAD ==================== -->
+  <section class="chapter" id="download">
+    <div class="container">
+      <div class="chapter-head reveal">
+        <span class="kicker" data-i18n="dl_kicker">Get Started</span>
+        <h2 data-i18n="dl_title">Make it part of your day.</h2>
+        <p data-i18n="dl_sub">Free, private, and ready in less than two minutes.</p>
+      </div>
+
+      <div class="steps-row reveal">
+        <div class="step-box">
+          <div class="step-num">1</div>
+          <h4 data-i18n="st1_t">Install OpenBean</h4>
+          <p data-i18n="st1_d">Get it on your Mac, or join the iPhone beta.</p>
+        </div>
+        <div class="step-box">
+          <div class="step-num">2</div>
+          <h4 data-i18n="st2_t">Take it out</h4>
+          <p data-i18n="st2_d">Open the app and allow access. Your bean connects quietly on its own.</p>
+        </div>
+        <div class="step-box">
+          <div class="step-num">3</div>
+          <h4 data-i18n="st3_t">Go live your day</h4>
+          <p data-i18n="st3_d">Press to remember. Put it back in its case to let everything fall into place.</p>
+        </div>
+      </div>
+
+      <div class="download-grid reveal">
+        <div class="dl-card">
+          <div>
+            <span class="card-badge" style="margin-bottom:14px;" data-i18n="dl_mac_badge">Mac</span>
+            <h3 data-i18n="dl_mac_t">OpenBean for Mac</h3>
+            <p data-i18n="dl_mac_d">A quiet menu bar companion with effortless voice typing, a calm reading room for your recordings, instant search, and read-only assistant access.</p>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;">
+            <a class="btn btn-primary" href="https://github.com/imraywang/openbean/releases/download/v0.7.0/OpenBean-0.7.0.dmg">
+              <span data-i18n="dl_mac_btn">Download for Mac</span>
+            </a>
+            <span class="dl-meta" data-i18n="dl_mac_meta">Apple silicon · Free</span>
+          </div>
+        </div>
+
+        <div class="dl-card">
+          <div>
+            <span class="card-badge sage" style="margin-bottom:14px;" data-i18n="dl_ios_badge">iPhone · Beta</span>
+            <h3 data-i18n="dl_ios_t">OpenBean for iPhone</h3>
+            <p data-i18n="dl_ios_d">Your pocket companion for all-day capture, Lock Screen progress, quiet background sync, proximity finding, and a built-in sample preview.</p>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;">
+            <a class="btn btn-secondary" href="https://testflight.apple.com/join/pk9uBsf6" target="_blank" rel="noopener">
+              <span data-i18n="dl_ios_btn">Join iOS Beta</span>
+            </a>
+            <span class="dl-meta" data-i18n="dl_ios_meta">Public Beta · Free</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-top">
+      <a class="brand" href="#top">
+        <img src="/icon-192.png" alt="OpenBean icon">
+        <span>OpenBean</span>
+      </a>
+      <div class="footer-links">
+        <a href="https://github.com/imraywang/openbean/releases/latest" target="_blank" rel="noopener" data-i18n="f_releases">What’s new</a>
+        <a href="https://github.com/imraywang/openbean/blob/master/docs/GUIDE.md" target="_blank" rel="noopener" data-i18n="f_guide">User Guide</a>
+        <a href="/privacy" data-i18n="f_privacy">Privacy Policy</a>
+        <a href="https://github.com/imraywang/openbean" target="_blank" rel="noopener" data-i18n="f_source">Open Source</a>
+        <a href="https://github.com/imraywang/openbean/blob/master/LICENSE" target="_blank" rel="noopener" data-i18n="f_license">License</a>
+      </div>
+    </div>
+    <p class="footer-disclaimer" data-i18n="f_disc">
+      © 2026 OpenBean. Designed to remember your day — quietly and privately.
+    </p>
+  </div>
+</footer>
+
+<script src="/app.js"></script>
+</body>
+</html>
