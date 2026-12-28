@@ -12,6 +12,16 @@
         }
       }
     },
+    " · %lld%%": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · %lld%%"
+          }
+        }
+      }
+    },
     " · battery %lld%%": {
       "localizations": {
         "zh-Hans": {
@@ -92,6 +102,26 @@
         }
       }
     },
+    "%@ · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %@"
+          }
+        }
+      }
+    },
+    "%@ – %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ – %2$@"
+          }
+        }
+      }
+    },
     "%@, %@": {
       "localizations": {
         "zh-Hans": {
@@ -138,6 +168,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 字 · %@"
+          }
+        }
+      }
+    },
+    "%lld chars · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld 字 · %2$@"
           }
         }
       }
@@ -242,16 +282,6 @@
         }
       }
     },
-    "%lld new recordings are on the Heart bean. Sync them once it connects.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "心力豆上有 %lld 条新录音，连上后就能同步。"
-          }
-        }
-      }
-    },
     "%lld new recordings are on the recorder. Sync them once it connects.": {
       "localizations": {
         "zh-Hans": {
@@ -268,6 +298,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "录音豆上有 %lld 条新录音等待同步。"
+          }
+        }
+      }
+    },
+    "%lld new recordings are waiting on your bean. Sync them once it connects.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录音豆上有 %lld 条新录音，连接后即可同步。"
           }
         }
       }
@@ -462,6 +502,16 @@
         }
       }
     },
+    "0 min": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "0 分钟"
+          }
+        }
+      }
+    },
     "7 days": {
       "localizations": {
         "zh-Hans": {
@@ -512,16 +562,6 @@
         }
       }
     },
-    "A secure connection couldn't be made.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法建立安全连接。"
-          }
-        }
-      }
-    },
     "A soft tick when the bar turns into a microphone": {
       "localizations": {
         "zh-Hans": {
@@ -538,6 +578,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "定稿停顿太短会把句子切碎、降低准确率。修改后需要重启 OpenBean。"
+          }
+        }
+      }
+    },
+    "AI Assistants (MCP)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 助手接入（MCP）"
+          }
+        }
+      }
+    },
+    "AI refinement": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 润色"
+          }
+        }
+      }
+    },
+    "AI service": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 服务"
           }
         }
       }
@@ -592,16 +662,6 @@
         }
       }
     },
-    "About 100× faster than Bluetooth. Your Mac joins the Heart bean's own Wi‑Fi and is offline for about a minute, then reconnects to your usual network.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "比蓝牙快约 100 倍。Mac 会连上心力豆自己的 Wi‑Fi，断网约一分钟，之后自动连回原来的网络。"
-          }
-        }
-      }
-    },
     "About 100× faster than Bluetooth. Your Mac joins the recorder's own Wi‑Fi and is offline for about a minute, then reconnects to your usual network.": {
       "localizations": {
         "zh-Hans": {
@@ -632,6 +692,16 @@
         }
       }
     },
+    "Accessibility permission is required to press shortcuts.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要辅助功能权限才能自动发送快捷键。"
+          }
+        }
+      }
+    },
     "Action items": {
       "localizations": {
         "zh-Hans": {
@@ -642,12 +712,42 @@
         }
       }
     },
+    "Action items from summaries appear here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "摘要里的待办事项会出现在这里。"
+          }
+        }
+      }
+    },
     "Add": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "添加"
+          }
+        }
+      }
+    },
+    "Add a field note…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "记一条此刻笔记…"
+          }
+        }
+      }
+    },
+    "Add a note…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加笔记…"
           }
         }
       }
@@ -672,12 +772,32 @@
         }
       }
     },
+    "Add this configuration to your AI assistant’s MCP server settings. Runs locally as a read-only stdio server—assistants can only read summaries and transcripts, never modify, delete, or access audio or voice typing, and it only runs when invoked.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将此配置添加到任意支持 MCP 的 AI 助手设置中。服务以本地只读 stdio 模式运行，仅可读取摘要与转写文字，无法修改、删除内容或访问原始音频与语音输入，且仅在助手调用时启动。"
+          }
+        }
+      }
+    },
     "Add ⌘, ⌥ or ⌃": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "需要带 ⌘、⌥ 或 ⌃"
+          }
+        }
+      }
+    },
+    "Administrator permission was cancelled.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已取消管理员授权。"
           }
         }
       }
@@ -702,12 +822,52 @@
         }
       }
     },
+    "All": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部"
+          }
+        }
+      }
+    },
+    "All recordings and transcripts": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部录音与转写"
+          }
+        }
+      }
+    },
     "All transcribed recordings have notes": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "已转写的录音都有笔记了"
+          }
+        }
+      }
+    },
+    "All-day summary is off": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全天候摘要已关闭"
+          }
+        }
+      }
+    },
+    "Allow AI assistants to read full transcripts": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许 AI 助手读取完整转写"
           }
         }
       }
@@ -738,6 +898,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "已允许"
+          }
+        }
+      }
+    },
+    "Also save a Markdown note per recording": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同时为每条录音保存 Markdown 笔记"
           }
         }
       }
@@ -812,12 +982,12 @@
         }
       }
     },
-    "Any OpenAI-compatible service works: llama.cpp (llama-server), Ollama or LM Studio on this Mac, or cloud services such as DeepSeek, Qwen, Kimi and OpenAI. The API key is kept in your keychain. Summaries and the Heart mode diary use the same service.": {
+    "App waiting": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "支持任何 OpenAI 兼容服务：本机的 llama.cpp（llama-server）、Ollama、LM Studio，或 DeepSeek、通义千问、Kimi、OpenAI 等云端服务。API Key 保存在钥匙串里。录音摘要和心力模式的日记也用这个服务。"
+            "value": "等待应用接入"
           }
         }
       }
@@ -832,12 +1002,12 @@
         }
       }
     },
-    "Audio deleted as set in Heart mode. The transcript is kept.": {
+    "Assistants": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "音频已按心力模式的设置删除，文字保留。"
+            "value": "助手"
           }
         }
       }
@@ -882,12 +1052,12 @@
         }
       }
     },
-    "Audio transcription": {
+    "Audio removed to save space. Transcript is kept.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "音频转写"
+            "value": "音频已清理以节省空间，转写文字已保留。"
           }
         }
       }
@@ -922,6 +1092,56 @@
         }
       }
     },
+    "Auto-clean temporary mic clips": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动清理临时麦克风片段"
+          }
+        }
+      }
+    },
+    "Auto-clean temporary mic recordings": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动清理临时麦克风录音"
+          }
+        }
+      }
+    },
+    "Auto-delete voice typing clips": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动删除语音输入片段"
+          }
+        }
+      }
+    },
+    "Auto-delete voice typing clips from bean": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动从录音豆删除语音输入片段"
+          }
+        }
+      }
+    },
+    "Auto-start when an app uses the mic": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有应用使用麦克风时自动开启"
+          }
+        }
+      }
+    },
     "Auto-upload synced recordings": {
       "localizations": {
         "zh-Hans": {
@@ -942,12 +1162,42 @@
         }
       }
     },
+    "Automatically groups each day into conversations, highlights, and to-dos.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动将每天的内容整理为对话、重点和待办。"
+          }
+        }
+      }
+    },
     "Back": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "上一步"
+          }
+        }
+      }
+    },
+    "Back 5 Seconds": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "后退 5 秒"
+          }
+        }
+      }
+    },
+    "Back 5 seconds": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "后退 5 秒"
           }
         }
       }
@@ -962,12 +1212,62 @@
         }
       }
     },
+    "Battery, storage, diagnostics, and find my bean": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电量、存储、状态诊断与查找录音豆"
+          }
+        }
+      }
+    },
     "Bean": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "录音豆"
+          }
+        }
+      }
+    },
+    "Bean Hardware": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录音豆"
+          }
+        }
+      }
+    },
+    "Bean button": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录音豆按键"
+          }
+        }
+      }
+    },
+    "Bean connected": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录音豆已连接"
+          }
+        }
+      }
+    },
+    "Bean sync": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录音豆同步"
           }
         }
       }
@@ -1062,12 +1362,32 @@
         }
       }
     },
-    "Can't find this server. Check the address.": {
+    "Browse Memories": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "找不到这个服务器，请检查地址。"
+            "value": "浏览记忆"
+          }
+        }
+      }
+    },
+    "Built-in offline dictation": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内置离线听写"
+          }
+        }
+      }
+    },
+    "Button action": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按键动作"
           }
         }
       }
@@ -1082,22 +1402,32 @@
         }
       }
     },
-    "Can't reach this local network address.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法访问此局域网地址。"
-          }
-        }
-      }
-    },
     "Cancel": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "取消"
+          }
+        }
+      }
+    },
+    "Captured": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "累计记录"
+          }
+        }
+      }
+    },
+    "Captures audio directly to your bean and syncs it later.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直接录音到录音豆，稍后自动同步。"
           }
         }
       }
@@ -1182,16 +1512,6 @@
         }
       }
     },
-    "Check the Heart bean for new recordings": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "检查心力豆上有没有新录音"
-          }
-        }
-      }
-    },
     "Check the LLM service": {
       "localizations": {
         "zh-Hans": {
@@ -1212,12 +1532,12 @@
         }
       }
     },
-    "Check the server address and port.": {
+    "Check your bean for new recordings": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请检查服务器地址和端口。"
+            "value": "检查录音豆上的新录音"
           }
         }
       }
@@ -1372,12 +1692,12 @@
         }
       }
     },
-    "Clean up filler words in transcripts": {
+    "Clean up filler words": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "转写去掉语气词"
+            "value": "隐藏语气词与重复"
           }
         }
       }
@@ -1442,6 +1762,16 @@
         }
       }
     },
+    "Clear voice typing history…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清空语音输入记录…"
+          }
+        }
+      }
+    },
     "Clears synced recordings off the Heart bean so it has room for tomorrow.": {
       "localizations": {
         "zh-Hans": {
@@ -1462,22 +1792,12 @@
         }
       }
     },
-    "Click a sentence to play from there. ⚑ is a moment you marked on the Heart bean; click it to play from the mark.": {
+    "Click a sentence to play from there. ⚑ marks a moment you double-tapped on your bean.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点一句从那里播放。⚑ 是你在心力豆上做的标记，点它从标记处播放。"
-          }
-        }
-      }
-    },
-    "Click a sentence to play from there. ⚑ is a moment you marked on the recorder; click it to play from the mark.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "点一句从那里开始播放。⚑ 是你在录音豆上做的重点标记，点它从标记处播放。"
+            "value": "点击任意一句即可从此处播放。⚑ 表示你在录音豆上双击标记的时刻。"
           }
         }
       }
@@ -1502,6 +1822,26 @@
         }
       }
     },
+    "Close inspector": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭详情栏"
+          }
+        }
+      }
+    },
+    "Close player": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭播放器"
+          }
+        }
+      }
+    },
     "Closing this sheet stops live preview only — your bean keeps recording.": {
       "localizations": {
         "zh-Hans": {
@@ -1512,12 +1852,32 @@
         }
       }
     },
-    "Cloud Transcription API": {
+    "Cloud transcription": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "云端语音转写接口"
+            "value": "云端转写"
+          }
+        }
+      }
+    },
+    "Configured for this bean": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已为当前录音豆配置"
+          }
+        }
+      }
+    },
+    "Connect any MCP-compatible AI assistant to browse memories by date, read summaries, and search transcripts.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接入任意支持 MCP 的 AI 助手，按日期浏览记忆、读取摘要并检索转写内容。"
           }
         }
       }
@@ -1572,12 +1932,32 @@
         }
       }
     },
+    "Connect your bean first": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先连接录音豆"
+          }
+        }
+      }
+    },
     "Connect your recorder": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "连接录音豆"
+          }
+        }
+      }
+    },
+    "Connect your recorder first.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先连接录音豆。"
           }
         }
       }
@@ -1642,12 +2022,12 @@
         }
       }
     },
-    "Connected. Endpoint and key look ready.": {
+    "Connected.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "连接成功，地址与密钥可用。"
+            "value": "已连接。"
           }
         }
       }
@@ -1672,12 +2052,12 @@
         }
       }
     },
-    "Connection refused. Check the address and port.": {
+    "Connection failed: %@": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "连接被拒绝，请检查地址和端口。"
+            "value": "连接失败：%@"
           }
         }
       }
@@ -1722,6 +2102,16 @@
         }
       }
     },
+    "Copied to clipboard": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已拷贝到剪贴板"
+          }
+        }
+      }
+    },
     "Copied to the clipboard": {
       "localizations": {
         "zh-Hans": {
@@ -1752,6 +2142,46 @@
         }
       }
     },
+    "Copy MCP Config (JSON)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制 MCP 配置（JSON）"
+          }
+        }
+      }
+    },
+    "Copy Server Path": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制服务路径"
+          }
+        }
+      }
+    },
+    "Copy Today for AI": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制今天给 AI"
+          }
+        }
+      }
+    },
+    "Copy Week for AI": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制本周给 AI"
+          }
+        }
+      }
+    },
     "Copy configuration": {
       "localizations": {
         "zh-Hans": {
@@ -1762,12 +2192,52 @@
         }
       }
     },
+    "Copy for AI": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制给 AI"
+          }
+        }
+      }
+    },
+    "Copy for AI (Markdown)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制给 AI（Markdown）"
+          }
+        }
+      }
+    },
     "Copy key JSON": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "拷贝密钥 JSON"
+          }
+        }
+      }
+    },
+    "Copy summary, notes, and transcript for AI": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制摘要、笔记和转写供 AI 使用"
+          }
+        }
+      }
+    },
+    "Copy today’s summary, to-dos, and transcripts as Markdown": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将今天的摘要、待办和转写复制为 Markdown"
           }
         }
       }
@@ -1802,16 +2272,6 @@
         }
       }
     },
-    "Couldn't delete from the Heart bean": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "没能从心力豆删除"
-          }
-        }
-      }
-    },
     "Couldn't delete from the recorder": {
       "localizations": {
         "zh-Hans": {
@@ -1828,6 +2288,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "声纹模型没下载成功：%@"
+          }
+        }
+      }
+    },
+    "Couldn't locate an active recording stream on the recorder.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法在录音豆上找到可用的录音流。"
           }
         }
       }
@@ -1852,12 +2322,32 @@
         }
       }
     },
+    "Couldn't start the audio bridge (code %d).": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法启动音频桥（错误码 %d）。"
+          }
+        }
+      }
+    },
     "Couldn't update Find My mode: %@": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "无法更新查找模式：%@"
+          }
+        }
+      }
+    },
+    "Couldn’t delete from your bean": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法从录音豆删除"
           }
         }
       }
@@ -1892,6 +2382,16 @@
         }
       }
     },
+    "Daily Summary": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每日摘要"
+          }
+        }
+      }
+    },
     "Daily diary": {
       "localizations": {
         "zh-Hans": {
@@ -1912,12 +2412,52 @@
         }
       }
     },
-    "Daily record settings": {
+    "Daily summaries": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每日记录设置"
+            "value": "每日摘要"
+          }
+        }
+      }
+    },
+    "Daily summaries & notes": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每日摘要与笔记"
+          }
+        }
+      }
+    },
+    "Daily summaries appear here automatically once your recordings are transcribed and an AI service is configured.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录音转写完成并配置 AI 服务后，每日摘要会自动出现在这里。"
+          }
+        }
+      }
+    },
+    "Daily summary on": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每日摘要已开启"
+          }
+        }
+      }
+    },
+    "Daily summary subfolder": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每日摘要子文件夹"
           }
         }
       }
@@ -1952,6 +2492,16 @@
         }
       }
     },
+    "Delete %lld voice typing files (%@) from your bean?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要从录音豆删除 %1$lld 个语音输入文件（共 %2$@）吗？"
+          }
+        }
+      }
+    },
     "Delete %lld voice-typing files (%@ in total) from the recorder?": {
       "localizations": {
         "zh-Hans": {
@@ -1982,22 +2532,22 @@
         }
       }
     },
-    "Delete from Heart bean": {
+    "Delete from bean": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "从心力豆删除"
+            "value": "从录音豆删除"
           }
         }
       }
     },
-    "Delete from Heart bean…": {
+    "Delete from bean…": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "从心力豆删除…"
+            "value": "从录音豆删除…"
           }
         }
       }
@@ -2062,22 +2612,22 @@
         }
       }
     },
-    "Delete this recording from the Heart bean?": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "从心力豆删除这条录音？"
-          }
-        }
-      }
-    },
     "Delete this recording from the recorder?": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "从录音豆删除这条录音？"
+          }
+        }
+      }
+    },
+    "Delete this recording from your bean?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要从录音豆删除这条录音吗？"
           }
         }
       }
@@ -2148,6 +2698,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "删除后不能恢复。只有本机副本完整、并和心力豆核对过的录音才会删。每次同步后，心力模式页上会写明删了几条。"
+          }
+        }
+      }
+    },
+    "Deletes only temporary files created by OpenBean when streaming the microphone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅删除 OpenBean 在虚拟麦克风推流期间新建的临时录音文件。"
           }
         }
       }
@@ -2242,6 +2802,26 @@
         }
       }
     },
+    "Dictate": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始听写"
+          }
+        }
+      }
+    },
+    "Dictates straight into the active app using on-device speech recognition.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过本地离线语音识别，将文字直接输入到当前应用。"
+          }
+        }
+      }
+    },
     "Dictation clip": {
       "localizations": {
         "zh-Hans": {
@@ -2258,6 +2838,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "未连接"
+          }
+        }
+      }
+    },
+    "Displays a subtle waveform capsule at the bottom of your screen while an app uses the mic.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当其他应用调用麦克风时，在屏幕底部显示轻量声波胶囊。"
           }
         }
       }
@@ -2288,6 +2878,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "双击重命名"
+          }
+        }
+      }
+    },
+    "Double-tap your bean while recording to mark key moments.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录音时双击录音豆即可标记重点时刻。"
           }
         }
       }
@@ -2432,6 +3032,36 @@
         }
       }
     },
+    "Driver not installed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未安装驱动"
+          }
+        }
+      }
+    },
+    "Driver unavailable": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "驱动不可用"
+          }
+        }
+      }
+    },
+    "Driver update available": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "驱动有可用更新"
+          }
+        }
+      }
+    },
     "Drop a timestamped field note…": {
       "localizations": {
         "zh-Hans": {
@@ -2472,6 +3102,16 @@
         }
       }
     },
+    "Edit word list…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑词表…"
+          }
+        }
+      }
+    },
     "End a phrase after a pause of": {
       "localizations": {
         "zh-Hans": {
@@ -2482,7 +3122,7 @@
         }
       }
     },
-    "Endpoint": {
+    "Endpoint URL": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -2492,12 +3132,12 @@
         }
       }
     },
-    "Endpoint URL": {
+    "Engine": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "接口地址"
+            "value": "转写引擎"
           }
         }
       }
@@ -2642,16 +3282,6 @@
         }
       }
     },
-    "Firmware binding key": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "固件绑定密钥"
-          }
-        }
-      }
-    },
     "For agents (MCP)": {
       "localizations": {
         "zh-Hans": {
@@ -2682,22 +3312,22 @@
         }
       }
     },
-    "Forget this Heart bean?": {
+    "Forget this bean?": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "忘记这颗心力豆？"
+            "value": "忽略此录音豆？"
           }
         }
       }
     },
-    "Forget this Heart bean…": {
+    "Forget this bean…": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "忘记这颗心力豆…"
+            "value": "忽略此录音豆…"
           }
         }
       }
@@ -2728,6 +3358,56 @@
           "stringUnit": {
             "state": "translated",
             "value": "忘掉你的声音？"
+          }
+        }
+      }
+    },
+    "Forward 15 Seconds": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前进 15 秒"
+          }
+        }
+      }
+    },
+    "Forward 15 seconds": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前进 15 秒"
+          }
+        }
+      }
+    },
+    "Gain": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "增益"
+          }
+        }
+      }
+    },
+    "General": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通用"
+          }
+        }
+      }
+    },
+    "General, Microphone, Intelligence, Sync & Privacy": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通用、麦克风、智能、同步与隐私"
           }
         }
       }
@@ -2792,6 +3472,26 @@
         }
       }
     },
+    "Go to Memories": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前往记忆"
+          }
+        }
+      }
+    },
+    "Go to Microphone": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前往麦克风"
+          }
+        }
+      }
+    },
     "Go to Today": {
       "localizations": {
         "zh-Hans": {
@@ -2802,12 +3502,32 @@
         }
       }
     },
+    "Go to Yesterday": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前往昨天"
+          }
+        }
+      }
+    },
     "Go to today (⌘T)": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "回到今天（⌘T）"
+          }
+        }
+      }
+    },
+    "Grant Access": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前往授权"
           }
         }
       }
@@ -2842,26 +3562,6 @@
         }
       }
     },
-    "Heart bean button": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "心力豆按键"
-          }
-        }
-      }
-    },
-    "Heart bean connected": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "心力豆已连接"
-          }
-        }
-      }
-    },
     "Heart mode": {
       "localizations": {
         "zh-Hans": {
@@ -2872,32 +3572,12 @@
         }
       }
     },
-    "Heart mode is off": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "心力模式已关闭"
-          }
-        }
-      }
-    },
     "Heart mode is on: a diary is written for each day": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "心力模式已开启：每天写一篇日记"
-          }
-        }
-      }
-    },
-    "Heart mode on": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "心力模式已开启"
           }
         }
       }
@@ -2952,12 +3632,12 @@
         }
       }
     },
-    "Hides filler words, stutters and repeats when you read, copy or export a transcript. The original text is kept; switch between Clean and Original above a transcript.": {
+    "Hides fillers and repeats while keeping the original transcript intact.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "阅读、拷贝、导出转写时去掉语气词、口吃和重复。原文照常保留，转写上方可以在「干净」和「原文」之间切换。"
+            "value": "阅读和复制时隐藏语气词与口吃，原文始终完整保留。"
           }
         }
       }
@@ -2992,22 +3672,22 @@
         }
       }
     },
+    "History is paused. New dictations aren’t saved here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "记录已暂停，新的语音输入不会保存在这里。"
+          }
+        }
+      }
+    },
     "Hold still for a moment while measuring signal strength.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "正在测量信号强度，请稍候。"
-          }
-        }
-      }
-    },
-    "If your server responds with JSON containing \"segments\" or \"summary\", OpenBean imports them automatically. Local audio is kept until upload completes.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "若服务器返回的 JSON 包含 \"segments\" 或 \"summary\"，OpenBean 会自动导入。上传完成前会保留本机音频。"
           }
         }
       }
@@ -3072,6 +3752,46 @@
         }
       }
     },
+    "In use": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用中"
+          }
+        }
+      }
+    },
+    "In use by another app": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他应用正在使用"
+          }
+        }
+      }
+    },
+    "Install Driver…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装驱动…"
+          }
+        }
+      }
+    },
+    "Install OpenBean Microphone driver first in Hardware settings.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先在「录音豆」设置中安装 OpenBean 麦克风驱动。"
+          }
+        }
+      }
+    },
     "Installed": {
       "localizations": {
         "zh-Hans": {
@@ -3082,22 +3802,22 @@
         }
       }
     },
-    "Installed for 03.5x / 03.6x firmware": {
+    "Install…": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已安装（适用于 03.5x / 03.6x 固件）"
+            "value": "安装…"
           }
         }
       }
     },
-    "Internet services must use https://.": {
+    "Intelligence": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "公网服务必须使用 https://。"
+            "value": "智能"
           }
         }
       }
@@ -3252,16 +3972,6 @@
         }
       }
     },
-    "LLM server": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "大模型服务"
-          }
-        }
-      }
-    },
     "LLM service connected": {
       "localizations": {
         "zh-Hans": {
@@ -3292,12 +4002,12 @@
         }
       }
     },
-    "Language hint (optional)": {
+    "Language (optional)": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "语言提示（可选）"
+            "value": "语言（可选）"
           }
         }
       }
@@ -3452,12 +4162,22 @@
         }
       }
     },
-    "Looking for your Heart bean…": {
+    "Local audio is always kept until upload completes.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在寻找心力豆…"
+            "value": "上传完成前，本机音频会始终保留。"
+          }
+        }
+      }
+    },
+    "Looking for your bean…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在寻找录音豆…"
           }
         }
       }
@@ -3472,12 +4192,72 @@
         }
       }
     },
-    "Manage key…": {
+    "Mac Mic Live": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "管理密钥…"
+            "value": "麦克风推流中"
+          }
+        }
+      }
+    },
+    "Mac Microphone": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac 麦克风"
+          }
+        }
+      }
+    },
+    "Mac shortcut": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac 快捷键"
+          }
+        }
+      }
+    },
+    "Mac shortcut to press": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "触发的 Mac 快捷键"
+          }
+        }
+      }
+    },
+    "Manage live streaming, button shortcut, and voice typing in Microphone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在「麦克风」中管理实时推流、按键快捷键与语音输入。"
+          }
+        }
+      }
+    },
+    "Manage…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "管理…"
+          }
+        }
+      }
+    },
+    "Marked": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已标记"
           }
         }
       }
@@ -3512,32 +4292,82 @@
         }
       }
     },
+    "Memories": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "记忆"
+          }
+        }
+      }
+    },
+    "Memories folder": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "记忆文件夹"
+          }
+        }
+      }
+    },
+    "Mic": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "麦"
+          }
+        }
+      }
+    },
+    "Microphone": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "麦克风"
+          }
+        }
+      }
+    },
+    "Microphone Settings…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "麦克风设置…"
+          }
+        }
+      }
+    },
+    "Microphone gain": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "麦克风增益"
+          }
+        }
+      }
+    },
+    "Model": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型"
+          }
+        }
+      }
+    },
     "Model name": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "模型名"
-          }
-        }
-      }
-    },
-    "Model “%@” not found. Available: %@.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未找到模型「%@」。可用模型：%@。"
-          }
-        }
-      }
-    },
-    "Model “%@” was not found.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未找到模型「%@」。"
           }
         }
       }
@@ -3602,6 +4432,16 @@
         }
       }
     },
+    "Names, products, and terms OpenBean should always spell accurately.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "人名、产品名和常用术语，OpenBean 会自动纠正拼写。"
+          }
+        }
+      }
+    },
     "Needs Accessibility permission": {
       "localizations": {
         "zh-Hans": {
@@ -3662,6 +4502,66 @@
         }
       }
     },
+    "No dictations yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有语音输入记录"
+          }
+        }
+      }
+    },
+    "No marked moments": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有标记时刻"
+          }
+        }
+      }
+    },
+    "No matching results": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有匹配的结果"
+          }
+        }
+      }
+    },
+    "No memories": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有记忆"
+          }
+        }
+      }
+    },
+    "No memories on this day": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这一天没有记录"
+          }
+        }
+      }
+    },
+    "No memories yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有记忆"
+          }
+        }
+      }
+    },
     "No model is set up for summaries. Choose one in Settings.": {
       "localizations": {
         "zh-Hans": {
@@ -3682,22 +4582,22 @@
         }
       }
     },
-    "No recordings are waiting on the Heart bean.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "心力豆上没有等着下载的录音。"
-          }
-        }
-      }
-    },
     "No recordings are waiting on the recorder.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "录音豆上没有等着同步的录音。"
+          }
+        }
+      }
+    },
+    "No recordings are waiting on your bean.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录音豆上没有待同步的录音。"
           }
         }
       }
@@ -3772,6 +4672,16 @@
         }
       }
     },
+    "No transcript yet.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无转写文字。"
+          }
+        }
+      }
+    },
     "No voice typing yet": {
       "localizations": {
         "zh-Hans": {
@@ -3792,12 +4702,12 @@
         }
       }
     },
-    "Not a valid URL. Start with https:// (or http:// on your local network).": {
+    "Not a valid URL. Start with https://.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "地址无效，请以 https:// 开头（局域网可用 http://）。"
+            "value": "网址无效，请以 https:// 开头。"
           }
         }
       }
@@ -3872,12 +4782,12 @@
         }
       }
     },
-    "Not needed on 04.82 firmware": {
+    "Not installed": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "04.82 固件无需绑定密钥"
+            "value": "未安装"
           }
         }
       }
@@ -3898,6 +4808,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "未在录音"
+          }
+        }
+      }
+    },
+    "Not required on current firmware": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前固件无需配置"
           }
         }
       }
@@ -4042,12 +4962,12 @@
         }
       }
     },
-    "On Heart bean": {
+    "On Bean": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在心力豆上"
+            "value": "在豆上"
           }
         }
       }
@@ -4062,12 +4982,12 @@
         }
       }
     },
-    "On your Heart bean": {
+    "On your bean": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在心力豆上"
+            "value": "仍在录音豆上"
           }
         }
       }
@@ -4082,22 +5002,42 @@
         }
       }
     },
-    "On-device (SenseVoice)": {
+    "On-device (Private)": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本机离线（SenseVoice）"
+            "value": "本机离线（私密）"
           }
         }
       }
     },
-    "On-device SenseVoice runs privately offline. Cloud API uses OpenAI-compatible multipart /v1/audio/transcriptions with verbose_json timestamps. API keys are kept in Keychain.": {
+    "On-device offline dictation": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本机 SenseVoice 离线私密运行。云端 API 使用兼容 OpenAI 的 /v1/audio/transcriptions（verbose_json 时间戳）。API Key 存储在钥匙串中。"
+            "value": "本机离线听写"
+          }
+        }
+      }
+    },
+    "On-device recognition works completely offline. Cloud API keys are kept securely in Keychain.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本机识别完全离线运行，云端密钥安全保存在钥匙串中。"
+          }
+        }
+      }
+    },
+    "On-device speech": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本机语音模型"
           }
         }
       }
@@ -4132,22 +5072,22 @@
         }
       }
     },
+    "Only deleted after the copy on this Mac is verified complete.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅在确认本机副本完整后才会删除。"
+          }
+        }
+      }
+    },
     "Only files OpenBean created for voice typing are deleted. Deleted audio can't be recovered.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "只删 OpenBean 为语音输入新建的文件，删了不能恢复。"
-          }
-        }
-      }
-    },
-    "Only files created for voice typing are deleted.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "仅删除由语音输入创建的临时音频文件。"
           }
         }
       }
@@ -4162,6 +5102,46 @@
         }
       }
     },
+    "Only temporary clips created for voice typing are removed.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅删除为语音输入创建的临时音频片段。"
+          }
+        }
+      }
+    },
+    "Open 7-day summary & open to-dos": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看近 7 天摘要与待办"
+          }
+        }
+      }
+    },
+    "Open Bean Hardware": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开录音豆详情"
+          }
+        }
+      }
+    },
+    "Open Bean Hardware (⌘4)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开录音豆详情（⌘4）"
+          }
+        }
+      }
+    },
     "Open Bluetooth Settings": {
       "localizations": {
         "zh-Hans": {
@@ -4172,12 +5152,12 @@
         }
       }
     },
-    "Open Hardware Studio": {
+    "Open Microphone": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开硬件中枢"
+            "value": "打开麦克风"
           }
         }
       }
@@ -4198,6 +5178,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "打开隐私设置"
+          }
+        }
+      }
+    },
+    "Open Settings…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开设置…"
           }
         }
       }
@@ -4252,6 +5242,16 @@
         }
       }
     },
+    "Open in Memories": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在记忆中打开"
+          }
+        }
+      }
+    },
     "Open log": {
       "localizations": {
         "zh-Hans": {
@@ -4272,6 +5272,16 @@
         }
       }
     },
+    "Open to-dos": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未完成待办"
+          }
+        }
+      }
+    },
     "OpenBean": {
       "localizations": {
         "zh-Hans": {
@@ -4282,17 +5292,77 @@
         }
       }
     },
-    "OpenBean disconnects and searches again. Nothing on the Heart bean changes.": {
+    "OpenBean Mic": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "OpenBean 会断开并重新搜索，心力豆上的内容不会有任何改动。"
+            "value": "OpenBean 麦克风"
+          }
+        }
+      }
+    },
+    "OpenBean Microphone": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenBean 麦克风"
+          }
+        }
+      }
+    },
+    "OpenBean Microphone driver is not ready yet.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenBean 麦克风驱动尚未就绪。"
+          }
+        }
+      }
+    },
+    "OpenBean Microphone is streaming": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenBean 麦克风正在收音"
+          }
+        }
+      }
+    },
+    "OpenBean Microphone turned off.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已关闭 OpenBean 麦克风。"
+          }
+        }
+      }
+    },
+    "OpenBean Microphone turned on.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已开启 OpenBean 麦克风。"
           }
         }
       }
     },
     "OpenBean disconnects and searches again. Nothing on the recorder changes.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenBean 会断开并重新搜索，录音豆上的内容不会有任何改动。"
+          }
+        }
+      }
+    },
+    "OpenBean disconnects and searches again. Nothing on your bean changes.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -4332,16 +5402,6 @@
         }
       }
     },
-    "OpenBean never pairs, unbinds, resets or updates the Heart bean. Recordings are deleted only when you ask or automation is enabled, after verifying the local copy.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OpenBean 绝不会配对、解绑、重置或升级心力豆。仅在你手动要求或开启自动清理、且确认本机副本完整后才会删除。"
-          }
-        }
-      }
-    },
     "OpenBean never pairs, unbinds, resets or updates the recorder. It deletes a recording from the recorder only when you ask and that recording is safely on this Mac, or, after voice typing, the file it created for that dictation (see Settings).": {
       "localizations": {
         "zh-Hans": {
@@ -4352,12 +5412,12 @@
         }
       }
     },
-    "OpenBean never pairs, unbinds, resets or updates the recorder. Recordings are deleted only when you ask, after verifying the local copy.": {
+    "OpenBean never unbinds, resets, or modifies your bean’s firmware. Recordings are removed only after the copy on this Mac is verified.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "OpenBean 绝不会配对、解绑、重置或升级录音豆。仅在你手动要求且确认本机副本完整后才会删除。"
+            "value": "OpenBean 不会解绑、重置或修改录音豆固件。仅在确认本机副本完整后才会移除录音。"
           }
         }
       }
@@ -4368,6 +5428,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "移除后将无法同步 03.5x / 03.6x 固件的录音豆，需重新绑定或导入密钥。"
+          }
+        }
+      }
+    },
+    "Opens OpenBean Microphone and presses your voice app’s shortcut.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动开启 OpenBean 麦克风，并发送外部语音应用的快捷键。"
           }
         }
       }
@@ -4462,12 +5532,12 @@
         }
       }
     },
-    "POST audio (.ogg) and metadata (JSON) to your personal server or webhook.": {
+    "Pairing key": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "以 multipart/form-data 将音频（.ogg）和元数据（JSON）推送到你的服务器或 Webhook。"
+            "value": "配对密钥"
           }
         }
       }
@@ -4488,6 +5558,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "把配置粘贴到 agent 的 mcpServers 设置里（Claude Desktop：设置 → 开发者 → 编辑配置）；Claude Code 则在终端里运行上面这行命令。只读：不能修改、删除或录音，也读不到音频和语音输入记录。只在 agent 启动它时运行。它读到的转写和摘要会交给你连接的那个 agent 和它背后的模型。"
+          }
+        }
+      }
+    },
+    "Pause": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂停"
+          }
+        }
+      }
+    },
+    "Pause (⌥ Space)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂停（⌥ 空格）"
+          }
+        }
+      }
+    },
+    "Pause Playback": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂停播放"
           }
         }
       }
@@ -4582,6 +5682,26 @@
         }
       }
     },
+    "Play": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放"
+          }
+        }
+      }
+    },
+    "Play (⌥ Space)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放（⌥ 空格）"
+          }
+        }
+      }
+    },
     "Play / Pause (Space)": {
       "localizations": {
         "zh-Hans": {
@@ -4598,6 +5718,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "可以开始说话时提示一声"
+          }
+        }
+      }
+    },
+    "Play a subtle ready chime": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "就绪时播放轻柔提示音"
+          }
+        }
+      }
+    },
+    "Playback": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放"
+          }
+        }
+      }
+    },
+    "Playback Speed: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放速度：%@"
+          }
+        }
+      }
+    },
+    "Playback speed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放速度"
           }
         }
       }
@@ -4632,22 +5792,22 @@
         }
       }
     },
+    "Press %@ anywhere to dictate directly into your active app.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在任意应用中按下 %@，即可直接开始离线听写。"
+          }
+        }
+      }
+    },
     "Press the Heart bean's button and speak. What you say is kept here, on this Mac.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "按心力豆的按键说话，说过的内容会保存在这台 Mac 上。"
-          }
-        }
-      }
-    },
-    "Press the Heart bean's button to type with your voice": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "按心力豆的按键，用语音打字"
           }
         }
       }
@@ -4732,6 +5892,46 @@
         }
       }
     },
+    "Press your bean button or %@ and start speaking.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按下录音豆按键或 %@ 即可开始说话。"
+          }
+        }
+      }
+    },
+    "Press your bean to start capturing. Everything syncs here automatically.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按下录音豆即可开始记录，放回充电仓后会自动同步到这里。"
+          }
+        }
+      }
+    },
+    "Press your bean to start recording. Everything syncs and appears here automatically.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按下录音豆开始记录，一切都会自动同步并呈现在这里。"
+          }
+        }
+      }
+    },
+    "Press your bean’s button to dictate into any app": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按下录音豆按键，在任意应用中语音输入"
+          }
+        }
+      }
+    },
     "Previous day": {
       "localizations": {
         "zh-Hans": {
@@ -4758,6 +5958,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "上一个有录音的日子：%@"
+          }
+        }
+      }
+    },
+    "Previous day: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上一条：%@"
           }
         }
       }
@@ -4822,6 +6032,36 @@
         }
       }
     },
+    "Quick actions": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快捷操作"
+          }
+        }
+      }
+    },
+    "Quiet day so far": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天还很安静"
+          }
+        }
+      }
+    },
+    "Quietly synced · Click to check your bean": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已同步 · 点击检查录音豆"
+          }
+        }
+      }
+    },
     "Quit OpenBean": {
       "localizations": {
         "zh-Hans": {
@@ -4842,22 +6082,22 @@
         }
       }
     },
-    "Rate limited right now. Try again shortly.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请求过于频繁，请稍后再试。"
-          }
-        }
-      }
-    },
     "Ready": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "已就绪"
+          }
+        }
+      }
+    },
+    "Ready for voice apps": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可供语音输入法使用"
           }
         }
       }
@@ -4892,6 +6132,16 @@
         }
       }
     },
+    "Recent memories": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近记忆"
+          }
+        }
+      }
+    },
     "Recognise my voice": {
       "localizations": {
         "zh-Hans": {
@@ -4902,7 +6152,7 @@
         }
       }
     },
-    "Reconnecting to the recorder…": {
+    "Reconnecting to your bean…": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -5112,16 +6362,6 @@
         }
       }
     },
-    "Recordings from the bean appear here automatically by day after syncing.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "同步后，录音豆中的录音会自动按天整理到这里。"
-          }
-        }
-      }
-    },
     "Recordings from the recorder show up here by day after you sync them.": {
       "localizations": {
         "zh-Hans": {
@@ -5162,16 +6402,6 @@
         }
       }
     },
-    "Recordings you make on the Heart bean show up here after you sync them to this Mac with Sync in the toolbar.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在心力豆上录的音，用工具栏里的「同步」传到这台 Mac 后会出现在这里。"
-          }
-        }
-      }
-    },
     "Recordings you make on the recorder show up here after you sync them to this Mac with Sync in the toolbar.": {
       "localizations": {
         "zh-Hans": {
@@ -5192,6 +6422,16 @@
         }
       }
     },
+    "Refine voice typing with AI": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用 AI 润色语音输入"
+          }
+        }
+      }
+    },
     "Refresh": {
       "localizations": {
         "zh-Hans": {
@@ -5202,12 +6442,52 @@
         }
       }
     },
+    "Refused to start audio bridge because the output device could not be locked to OpenBean Mic Bridge.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法将输出设备锁定到 OpenBean Mic Bridge，已拒绝启动音频桥。"
+          }
+        }
+      }
+    },
     "Relative to the notes folder, for example Diary or ../Journal": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "相对笔记文件夹，例如 日记 或 ../30-日记"
+          }
+        }
+      }
+    },
+    "Reload Audio…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重载音频服务…"
+          }
+        }
+      }
+    },
+    "Reloading…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在重载…"
+          }
+        }
+      }
+    },
+    "Reload…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新载入…"
           }
         }
       }
@@ -5232,6 +6512,16 @@
         }
       }
     },
+    "Remove old dictation files from bean…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清理录音豆上的旧听写文件…"
+          }
+        }
+      }
+    },
     "Remove saved binding key?": {
       "localizations": {
         "zh-Hans": {
@@ -5242,12 +6532,42 @@
         }
       }
     },
+    "Remove synced recordings from bean": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步完成后从录音豆删除"
+          }
+        }
+      }
+    },
+    "Removes filler words and fixes homophones while keeping your natural voice.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去掉口头禅、纠正同音字，同时保留你原本的表达语气。"
+          }
+        }
+      }
+    },
     "Removes filler words, fixes likely homophones using your word list and keeps your wording.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "去掉口头禅，按个人词表纠正同音字，保留你的说法。"
+          }
+        }
+      }
+    },
+    "Removes only temporary files created while streaming to your Mac microphone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅删除推流至 Mac 麦克风时产生的临时文件。"
           }
         }
       }
@@ -5288,6 +6608,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "用新版本替换"
+          }
+        }
+      }
+    },
+    "Restarting audio service…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在重启音频服务…"
+          }
+        }
+      }
+    },
+    "Resume Playback": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续播放"
           }
         }
       }
@@ -5352,6 +6692,16 @@
         }
       }
     },
+    "Runs privately on this Mac.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在这台 Mac 上本地私密运行。"
+          }
+        }
+      }
+    },
     "Save": {
       "localizations": {
         "zh-Hans": {
@@ -5402,6 +6752,16 @@
         }
       }
     },
+    "Saved at %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已记录于 %@"
+          }
+        }
+      }
+    },
     "Saved binding key removed.": {
       "localizations": {
         "zh-Hans": {
@@ -5418,6 +6778,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "已存密钥"
+          }
+        }
+      }
+    },
+    "Search": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索"
+          }
+        }
+      }
+    },
+    "Search & Commands (⌘K)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索与命令（⌘K）"
+          }
+        }
+      }
+    },
+    "Search & Commands…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索与命令…"
+          }
+        }
+      }
+    },
+    "Search recordings, transcripts, or commands…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索录音、转写或输入命令…"
           }
         }
       }
@@ -5458,6 +6858,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "选择一条录音"
+          }
+        }
+      }
+    },
+    "Sends audio and metadata to your personal server or webhook.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将音频和元数据发送到你的个人服务器或 Webhook。"
           }
         }
       }
@@ -5512,22 +6922,22 @@
         }
       }
     },
-    "Server error (HTTP %lld).": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "服务器错误（HTTP %lld）。"
-          }
-        }
-      }
-    },
     "Server is reachable.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "服务器连接正常。"
+          }
+        }
+      }
+    },
+    "Service address": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "服务地址"
           }
         }
       }
@@ -5548,16 +6958,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "去设置"
-          }
-        }
-      }
-    },
-    "Set up Heart mode…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "设置心力模式…"
           }
         }
       }
@@ -5652,6 +7052,26 @@
         }
       }
     },
+    "Shortcut": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快捷键"
+          }
+        }
+      }
+    },
+    "Shortcut to press": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "触发快捷键"
+          }
+        }
+      }
+    },
     "Shortcut: %@": {
       "localizations": {
         "zh-Hans": {
@@ -5698,6 +7118,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "显示列表"
+          }
+        }
+      }
+    },
+    "Show live indicator capsule": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示实时指示胶囊"
           }
         }
       }
@@ -5752,12 +7182,32 @@
         }
       }
     },
+    "Sounds softly when OpenBean begins listening.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始收音时发出轻柔提示。"
+          }
+        }
+      }
+    },
     "Source code and protocol notes": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "源代码和协议文档"
+          }
+        }
+      }
+    },
+    "Speech engine": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "语音引擎"
           }
         }
       }
@@ -5802,12 +7252,42 @@
         }
       }
     },
+    "Start": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启"
+          }
+        }
+      }
+    },
     "Start Bean Recording": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "开始录音豆录音"
+          }
+        }
+      }
+    },
+    "Start Mic": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启麦克风"
+          }
+        }
+      }
+    },
+    "Start OpenBean Microphone": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启 OpenBean 麦克风"
           }
         }
       }
@@ -5852,6 +7332,16 @@
         }
       }
     },
+    "Starting…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在开启…"
+          }
+        }
+      }
+    },
     "Starts or stops voice typing using your connected bean.": {
       "localizations": {
         "zh-Hans": {
@@ -5878,6 +7368,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "在已连接的 OpenBean 录音豆上开始录音。"
+          }
+        }
+      }
+    },
+    "Starts streaming when Doubao, WeType, Zoom, or another app selects OpenBean Microphone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当豆包输入法、微信输入法、Zoom 或其他应用选中 OpenBean 麦克风时自动推流。"
+          }
+        }
+      }
+    },
+    "Starts streaming when another app opens OpenBean Microphone and stops after a short pause.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当其他应用调用 OpenBean 麦克风时自动开启推流，停止使用几秒后自动关闭。"
           }
         }
       }
@@ -5932,6 +7442,16 @@
         }
       }
     },
+    "Still on your bean. Sync to read the transcript.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仍在录音豆上，同步后即可阅读转写。"
+          }
+        }
+      }
+    },
     "Stop": {
       "localizations": {
         "zh-Hans": {
@@ -5948,6 +7468,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "停止录音豆录音"
+          }
+        }
+      }
+    },
+    "Stop Mic": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止麦克风"
+          }
+        }
+      }
+    },
+    "Stop OpenBean Microphone": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止 OpenBean 麦克风"
           }
         }
       }
@@ -6022,6 +7562,16 @@
         }
       }
     },
+    "Streaming live audio to OpenBean Microphone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在将实时音频输送到 OpenBean 麦克风。"
+          }
+        }
+      }
+    },
     "Streaming microphone to Voice typing.": {
       "localizations": {
         "zh-Hans": {
@@ -6032,12 +7582,32 @@
         }
       }
     },
+    "Structured summary, to-dos, and transcripts": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结构化摘要、待办与完整转写"
+          }
+        }
+      }
+    },
     "Summaries": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "摘要"
+          }
+        }
+      }
+    },
+    "Summaries and open to-dos from the past 7 days": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "过去 7 天的每日摘要与未完成待办"
           }
         }
       }
@@ -6102,6 +7672,26 @@
         }
       }
     },
+    "Summarize each recording": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为每条录音生成摘要"
+          }
+        }
+      }
+    },
+    "Summary": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "摘要"
+          }
+        }
+      }
+    },
     "Switch to Wi‑Fi…": {
       "localizations": {
         "zh-Hans": {
@@ -6128,6 +7718,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "同步 %lld 条新录音"
+          }
+        }
+      }
+    },
+    "Sync & Privacy": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步与隐私"
           }
         }
       }
@@ -6172,6 +7772,16 @@
         }
       }
     },
+    "Sync automatically": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动同步"
+          }
+        }
+      }
+    },
     "Sync brings recordings to this Mac and transcribes them": {
       "localizations": {
         "zh-Hans": {
@@ -6182,12 +7792,12 @@
         }
       }
     },
-    "Sync downloads recordings from your Heart bean.": {
+    "Sync downloads recordings from your bean.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "同步会把心力豆上的录音下载下来。"
+            "value": "同步会将录音豆中的录音下载到这台 Mac。"
           }
         }
       }
@@ -6352,17 +7962,17 @@
         }
       }
     },
-    "Syncing recordings from the Heart bean": {
+    "Syncing recordings from the recorder": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在从心力豆同步录音"
+            "value": "正在从录音豆同步录音"
           }
         }
       }
     },
-    "Syncing recordings from the recorder": {
+    "Syncing recordings from your bean": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -6422,22 +8032,32 @@
         }
       }
     },
+    "System Opus decoder is unavailable.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系统 Opus 解码器不可用。"
+          }
+        }
+      }
+    },
+    "System virtual microphone for Mac voice apps": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可供所有 Mac 语音应用使用的虚拟麦克风"
+          }
+        }
+      }
+    },
     "Take it out of its case. OpenBean finds it over Bluetooth.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "把它从充电盒里拿出来，OpenBean 会通过蓝牙找到它。"
-          }
-        }
-      }
-    },
-    "Take the Heart bean out of its case to connect. Its recordings show up here after you sync them.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "把心力豆从充电盒里拿出来就会连接，同步后录音会出现在这里。"
           }
         }
       }
@@ -6502,6 +8122,16 @@
         }
       }
     },
+    "Take your bean out of its case to connect. Recordings appear here automatically after syncing.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将录音豆从充电仓取出即可连接，同步后录音会自动出现在这里。"
+          }
+        }
+      }
+    },
     "Test connection": {
       "localizations": {
         "zh-Hans": {
@@ -6518,16 +8148,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "测试接口"
-          }
-        }
-      }
-    },
-    "The Heart bean isn't connected": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "心力豆没连上"
           }
         }
       }
@@ -6602,16 +8222,6 @@
         }
       }
     },
-    "The account has no credit or quota left.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "账户余额或额度不足。"
-          }
-        }
-      }
-    },
     "The bean isn't connected": {
       "localizations": {
         "zh-Hans": {
@@ -6628,6 +8238,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "录音豆空闲时可能会自动关机。请在官方 App 中关闭自动关机，以确保 24/7 稳定记录。"
+          }
+        }
+      }
+    },
+    "The bundled OpenBeanMic driver could not be found inside OpenBean.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未在 OpenBean 应用包内找到内置的 OpenBeanMic 驱动。"
           }
         }
       }
@@ -6658,16 +8278,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "连接断了。录音豆重新连上后会接着同步。"
-          }
-        }
-      }
-    },
-    "The day start is used to group recordings and voice typing by day.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "录音和语音输入按这个时间分天。"
           }
         }
       }
@@ -6772,26 +8382,6 @@
         }
       }
     },
-    "The service rejected the API key.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "服务拒绝了这个 API 密钥。"
-          }
-        }
-      }
-    },
-    "The service took too long to answer.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "服务太久没有回应。"
-          }
-        }
-      }
-    },
     "The text of each sentence is sent to %@. Audio and speech recognition stay on this Mac.": {
       "localizations": {
         "zh-Hans": {
@@ -6812,6 +8402,16 @@
         }
       }
     },
+    "These temporary files were never downloaded to this Mac. This cannot be undone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这些临时文件从未下载到本机，删除后无法恢复。"
+          }
+        }
+      }
+    },
     "Things": {
       "localizations": {
         "zh-Hans": {
@@ -6822,12 +8422,12 @@
         }
       }
     },
-    "This Mac is offline.": {
+    "This Week": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此 Mac 当前处于离线状态。"
+            "value": "本周回顾"
           }
         }
       }
@@ -6892,12 +8492,12 @@
         }
       }
     },
-    "This recording is still on your Heart bean.": {
+    "This recording is still on your bean.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这条录音还在心力豆上。"
+            "value": "这条录音仍在你的录音豆上。"
           }
         }
       }
@@ -6932,12 +8532,32 @@
         }
       }
     },
+    "This removes the text saved on this Mac. Anything you already typed stays where it is.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只会清除保存在这台 Mac 上的记录，已输入的文字不受影响。"
+          }
+        }
+      }
+    },
     "This week": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "本周"
+          }
+        }
+      }
+    },
+    "This week · %lld · %lld chars": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本周 · %1$lld 次 · %2$lld 字"
           }
         }
       }
@@ -7012,6 +8632,16 @@
         }
       }
     },
+    "To-Dos": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有待办"
+          }
+        }
+      }
+    },
     "To-dos": {
       "localizations": {
         "zh-Hans": {
@@ -7062,12 +8692,32 @@
         }
       }
     },
+    "Today’s summary and timeline": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天的摘要与时间线"
+          }
+        }
+      }
+    },
     "Toggle Bean Recording": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "切换录音豆录音"
+          }
+        }
+      }
+    },
+    "Toggle OpenBean Microphone": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换 OpenBean 麦克风"
           }
         }
       }
@@ -7088,6 +8738,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "切换语音输入"
+          }
+        }
+      }
+    },
+    "Toggle microphone in ${applicationName}": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换 ${applicationName} 麦克风"
           }
         }
       }
@@ -7148,6 +8808,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "重新转写"
+          }
+        }
+      }
+    },
+    "Transcribe automatically after syncing": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步后自动转写"
           }
         }
       }
@@ -7232,12 +8902,32 @@
         }
       }
     },
-    "Transcription engine": {
+    "Transcript text is sent to %@. Audio stays on this Mac.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "转写引擎"
+            "value": "转写文字会发送到 %@，音频始终留在这台 Mac 上。"
+          }
+        }
+      }
+    },
+    "Transcription": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "转写"
+          }
+        }
+      }
+    },
+    "Transcripts and summaries are always kept.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "转写文字与摘要会始终保留。"
           }
         }
       }
@@ -7288,6 +8978,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "转写、摘要和日记都会保留。只对心力模式下同步的录音生效。"
+          }
+        }
+      }
+    },
+    "Transfers new recordings when your bean connects or returns to its case.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接录音豆或放回充电仓时自动同步新录音。"
           }
         }
       }
@@ -7362,6 +9062,36 @@
         }
       }
     },
+    "Turn on daily summary…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启每日摘要…"
+          }
+        }
+      }
+    },
+    "Turn on in Settings…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在设置中开启…"
+          }
+        }
+      }
+    },
+    "Turns the OpenBean virtual Mac microphone on or off.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启或关闭 OpenBean 虚拟 Mac 麦克风。"
+          }
+        }
+      }
+    },
     "Type into the active app": {
       "localizations": {
         "zh-Hans": {
@@ -7382,12 +9112,22 @@
         }
       }
     },
-    "Unexpected response (HTTP %lld).": {
+    "Unavailable": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "收到意外响应（HTTP %lld）。"
+            "value": "不可用"
+          }
+        }
+      }
+    },
+    "Uninstall": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卸载"
           }
         }
       }
@@ -7398,6 +9138,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "未命名录音"
+          }
+        }
+      }
+    },
+    "Update Driver…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新驱动…"
+          }
+        }
+      }
+    },
+    "Update available": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有可用更新"
+          }
+        }
+      }
+    },
+    "Update ready": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有可用更新"
+          }
+        }
+      }
+    },
+    "Update…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新…"
           }
         }
       }
@@ -7452,6 +9232,16 @@
         }
       }
     },
+    "Use your bean as a Mac microphone": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把录音豆变成 Mac 麦克风"
+          }
+        }
+      }
+    },
     "Use your soundcore Work recorder on this Mac — no vendor app, no cloud.": {
       "localizations": {
         "zh-Hans": {
@@ -7468,6 +9258,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "版本"
+          }
+        }
+      }
+    },
+    "Virtual mic and voice typing history": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "虚拟麦克风与语音输入记录"
           }
         }
       }
@@ -7502,12 +9302,22 @@
         }
       }
     },
-    "Voice typing is using the Heart bean": {
+    "Voice typing files": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "语音输入正在用心力豆"
+            "value": "语音输入文件"
+          }
+        }
+      }
+    },
+    "Voice typing is currently using the recorder.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "语音输入正在占用录音豆。"
           }
         }
       }
@@ -7522,12 +9332,12 @@
         }
       }
     },
-    "Voice typing settings": {
+    "Voice typing is using your bean": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "语音输入设置"
+            "value": "语音输入正在使用录音豆"
           }
         }
       }
@@ -7612,22 +9422,22 @@
         }
       }
     },
-    "Wear it all day, put it back in its case, and it's sorted into today's record automatically. Recording and voice typing work as usual.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "戴一天，放回盒子，自动整理成今天的记录。录音、语音输入照常可用。"
-          }
-        }
-      }
-    },
     "Wear your Heart bean all day. When it goes back in its case, OpenBean syncs the day, splits it into conversations and writes today's diary and to-dos.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "戴着心力豆过一天。放回充电盒后，OpenBean 自动同步、把这一天切成一段段对话，写好今天的日记和待办。"
+          }
+        }
+      }
+    },
+    "Wear your bean all day, put it back in its case, and everything is sorted into today’s record automatically.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全天佩戴记录，放回充电仓后一切都会自动整理进今天的页面。"
           }
         }
       }
@@ -7652,6 +9462,16 @@
         }
       }
     },
+    "Weekly Review": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本周回顾"
+          }
+        }
+      }
+    },
     "Welcome to OpenBean": {
       "localizations": {
         "zh-Hans": {
@@ -7668,6 +9488,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "关闭后，OpenBean 仅在主窗口打开时出现在 Dock 和菜单栏；关窗后安静驻留在右上角状态栏。"
+          }
+        }
+      }
+    },
+    "When off, assistants only receive summaries and daily highlights.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭后，助手仅能读取摘要与每日重点。"
+          }
+        }
+      }
+    },
+    "When you press the bean button": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按下录音豆按键时"
           }
         }
       }
@@ -7698,6 +9538,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "进行中…"
+          }
+        }
+      }
+    },
+    "Works with Doubao, WeType, Zoom, and every voice app on your Mac.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支持豆包输入法、微信输入法、Zoom 以及 Mac 上的所有语音应用。"
+          }
+        }
+      }
+    },
+    "Works with Ollama, LM Studio, DeepSeek, Qwen, Kimi, or OpenAI. API keys are stored securely in Keychain and shared across summaries and daily highlights.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支持 Ollama、LM Studio、DeepSeek、Qwen、Kimi 或 OpenAI。密钥安全保存在钥匙串中，摘要和每日重点共用同一服务。"
           }
         }
       }
@@ -7738,6 +9598,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "写这天的日记"
+          }
+        }
+      }
+    },
+    "Writes a short title, summary, and action items after transcription.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "转写完成后自动生成简短标题、摘要与待办事项。"
           }
         }
       }
@@ -7822,22 +9692,22 @@
         }
       }
     },
-    "Your Mac joins the Heart bean's own Wi‑Fi and is offline for a few minutes, then reconnects to your usual network. What Bluetooth has already received is kept.": {
+    "Your Mac joins your bean’s own Wi‑Fi and is offline for a few minutes, then reconnects to your usual network. What Bluetooth has already received is kept.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mac 会连上心力豆自己的 Wi‑Fi，断网几分钟，之后连回原来的网络。蓝牙已经收到的部分会保留。"
+            "value": "Mac 会临时连接录音豆的 Wi‑Fi，期间会离线几分钟，完成后自动连回原网络。蓝牙已接收的部分会保留。"
           }
         }
       }
     },
-    "Your Mac joins the recorder's own Wi‑Fi and is offline for a few minutes, then reconnects to your usual network. What Bluetooth has already received is kept.": {
+    "Your Mac joins your bean’s own Wi‑Fi and is offline for about a minute, then reconnects to your usual network.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mac 会临时加入录音豆自己的 Wi‑Fi，断网几分钟，之后自动连回原来的网络。蓝牙已经收到的部分会保留。"
+            "value": "Mac 会临时连接录音豆的 Wi‑Fi，期间离线约一分钟，完成后自动连回原网络。"
           }
         }
       }
@@ -7848,6 +9718,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的 soundcore Work 全天候个人记录与语音输入伴侣——无需官方 App，也无需依赖云端。"
+          }
+        }
+      }
+    },
+    "Your bean isn’t connected": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录音豆未连接"
           }
         }
       }
@@ -7878,6 +9758,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "逗号"
+          }
+        }
+      }
+    },
+    "esc": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "esc"
           }
         }
       }

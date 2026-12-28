@@ -50,6 +50,8 @@ struct DeviceView: View {
                         healthAndAboutCard(i)
                     }
 
+                    virtualMicCard(AppModel.shared.virtualMic)
+
                     syncAndCleanupCard
                 }
                 .frame(maxWidth: 720, alignment: .leading)
@@ -72,14 +74,10 @@ struct DeviceView: View {
             MacBindingSheet(device: device)
         }
         .task { await device.refreshInfo() }
-        .confirmationDialog(DeviceWord.pick(heart, "Forget this Heart bean?", "Forget this recorder?"), isPresented: $confirmForget) {
+        .confirmationDialog("Forget this bean?", isPresented: $confirmForget) {
             Button("Forget", role: .destructive) { device.forget() }
         } message: {
-            if heart {
-                Text("OpenBean disconnects and searches again. Nothing on the Heart bean changes.")
-            } else {
-                Text("OpenBean disconnects and searches again. Nothing on the recorder changes.")
-            }
+            Text("OpenBean disconnects and searches again. Nothing on your bean changes.")
         }
     }
 
@@ -231,7 +229,7 @@ struct DeviceView: View {
 
                 HStack(spacing: 36) {
                     MacBatteryRing(
-                        title: heart ? String(localized: "Heart bean") : String(localized: "Recorder"),
+                        title: String(localized: "Bean"),
                         percent: device.battery ?? i.micBattery,
                         charging: i.micCharging,
                         size: 56
@@ -308,15 +306,15 @@ struct DeviceView: View {
 
                 HStack {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Firmware binding key")
+                        Text("Pairing key")
                             .font(.callout)
                             .foregroundStyle(MacBeanTheme.ink)
-                        Text(BindingCredentials.exists() ? "Installed for 03.5x / 03.6x firmware" : "Not needed on 04.82 firmware")
+                        Text(BindingCredentials.exists() ? "Configured for this bean" : "Not required on current firmware")
                             .font(.caption)
                             .foregroundStyle(MacBeanTheme.inkSecondary)
                     }
                     Spacer()
-                    Button("Manage key…") { showBinding = true }
+                    Button("Manage…") { showBinding = true }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
                 }
@@ -337,6 +335,110 @@ struct DeviceView: View {
         }
     }
 
+    // MARK: - Compact Link to Microphone Studio
+
+    private func virtualMicCard(_ vm: VirtualMicController) -> some View {
+        Button {
+            AppModel.shared.nav.showingHardwareSheet = false
+            AppModel.shared.nav.section = .dictation
+        } label: {
+            MacPaperCard(padding: 14) {
+                HStack(spacing: 12) {
+                    Image(systemName: "waveform.and.mic")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(vm.phase == .live ? MacBeanTheme.sage : MacBeanTheme.accent)
+                        .frame(width: 28, height: 28)
+                        .background(Circle().fill((vm.phase == .live ? MacBeanTheme.sage : MacBeanTheme.accent).opacity(0.12)))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("OpenBean Microphone")
+                            .font(.callout.weight(.semibold))
+                            .foregroundStyle(MacBeanTheme.ink)
+                        Text("Manage live streaming, button shortcut, and voice typing in Microphone.")
+                            .font(.caption)
+                            .foregroundStyle(MacBeanTheme.inkSecondary)
+                    }
+                    Spacer()
+                    virtualMicBadge(vm.driverStatus, active: vm.phase == .live, clientListening: vm.clientListening)
+                    Image(systemName: "chevron.right")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(MacBeanTheme.inkTertiary)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .onAppear { vm.refreshDriverStatus() }
+    }
+
+    @ViewBuilder
+    private func virtualMicBadge(_ status: VirtualMicDriverInstaller.Status, active: Bool, clientListening: Bool) -> some View {
+        if active {
+            MacStatusPill(text: clientListening ? String(localized: "In use") : String(localized: "Live"), tint: MacBeanTheme.sage, pulsing: true)
+        } else {
+            switch status {
+            case .ready:
+                MacStatusPill(text: String(localized: "Installed"), tint: MacBeanTheme.sage)
+            case .notInstalled:
+                MacStatusPill(text: String(localized: "Not installed"), tint: MacBeanTheme.inkTertiary)
+            case .needsUpdate:
+                MacStatusPill(text: String(localized: "Update available"), tint: MacBeanTheme.ochre)
+            case .installedPendingReload:
+                MacStatusPill(text: String(localized: "Reloading…"), tint: MacBeanTheme.ochre)
+            case .bundleMissing:
+                MacStatusPill(text: String(localized: "Unavailable"), tint: MacBeanTheme.signal)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func virtualMicActionButtons(_ vm: VirtualMicController) -> some View {
+        if vm.installing {
+            ProgressView().controlSize(.small)
+        } else {
+            switch vm.driverStatus {
+            case .notInstalled:
+                Button("Install Driver…") {
+                    Task { await vm.installDriver() }
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(MacBeanTheme.accent)
+                .controlSize(.small)
+            case .needsUpdate:
+                Button("Update Driver…") {
+                    Task { await vm.installDriver() }
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(MacBeanTheme.ochre)
+                .controlSize(.small)
+            case .installedPendingReload:
+                Button("Reload Audio…") {
+                    Task { await vm.installDriver() }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            case .bundleMissing:
+                EmptyView()
+            case .ready:
+                HStack(spacing: 8) {
+                    Button {
+                        Task { await vm.toggle() }
+                    } label: {
+                        Text(vm.phase == .live ? "Stop Mic" : (vm.phase == .starting ? "Starting…" : "Start Mic"))
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(vm.phase == .live ? MacBeanTheme.signal : MacBeanTheme.accent)
+                    .controlSize(.small)
+                    .disabled((!device.isReady && vm.phase == .off) || vm.phase == .starting || vm.phase == .stopping)
+
+                    Button("Uninstall", role: .destructive) {
+                        Task { await vm.uninstallDriver() }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+            }
+        }
+    }
+
     // MARK: - Sync & Cleanup Card
 
     private var syncAndCleanupCard: some View {
@@ -349,14 +451,12 @@ struct DeviceView: View {
                 MacHairline()
 
                 HStack(alignment: .top, spacing: 12) {
-                    Text(heart
-                         ? "OpenBean never pairs, unbinds, resets or updates the Heart bean. Recordings are deleted only when you ask or automation is enabled, after verifying the local copy."
-                         : "OpenBean never pairs, unbinds, resets or updates the recorder. Recordings are deleted only when you ask, after verifying the local copy.")
+                    Text("OpenBean never unbinds, resets, or modifies your bean’s firmware. Recordings are removed only after the copy on this Mac is verified.")
                         .font(.caption)
                         .foregroundStyle(MacBeanTheme.inkTertiary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer()
-                    Button(DeviceWord.pick(heart, "Forget this Heart bean…", "Forget this recorder…"), role: .destructive) {
+                    Button("Forget this bean…", role: .destructive) {
                         confirmForget = true
                     }
                     .buttonStyle(.bordered)
@@ -376,6 +476,7 @@ struct DeviceView: View {
         case .ready:
             switch device.activity {
             case .dictating: return String(localized: "Voice typing")
+            case .virtualMic: return String(localized: "Mac Mic Live")
             case .syncing: return String(localized: "Syncing")
             case .idle: return device.isInCase == true ? String(localized: "In case") : String(localized: "Connected")
             }
@@ -392,6 +493,7 @@ struct DeviceView: View {
         case .ready:
             switch device.activity {
             case .dictating, .syncing: return MacBeanTheme.accent
+            case .virtualMic: return MacBeanTheme.sage
             case .idle: return device.isInCase == true ? MacBeanTheme.slate : MacBeanTheme.sage
             }
         case .connecting, .idle, .searching: return MacBeanTheme.ochre
@@ -405,6 +507,7 @@ struct DeviceView: View {
             if isRecording { return String(localized: "Capturing audio directly on the bean.") }
             switch device.activity {
             case .dictating: return String(localized: "Streaming microphone to Voice typing.")
+            case .virtualMic: return String(localized: "Streaming live audio to OpenBean Microphone.")
             case .syncing: return String(localized: "Downloading new recordings to this Mac.")
             case .idle: return device.isInCase == true
                 ? String(localized: "Docked and charging in its case.")
@@ -424,11 +527,58 @@ struct DeviceView: View {
 }
 
 /// Inline sync & cleanup switches styled for the Hardware Studio card.
+private struct VirtualMicSettingsInline: View {
+    @Bindable var settings: Settings
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Toggle(isOn: $settings.virtualMicAutoStart) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Auto-start when an app uses the mic")
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(MacBeanTheme.ink)
+                    Text("Starts streaming when another app opens OpenBean Microphone and stops after a short pause.")
+                        .font(.caption)
+                        .foregroundStyle(MacBeanTheme.inkSecondary)
+                }
+            }
+            .tint(MacBeanTheme.accent)
+
+            MacHairline()
+
+            Toggle(isOn: $settings.virtualMicAutoDelete) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Auto-clean temporary mic recordings")
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(MacBeanTheme.ink)
+                    Text("Deletes only temporary files created by OpenBean when streaming the microphone.")
+                        .font(.caption)
+                        .foregroundStyle(MacBeanTheme.inkSecondary)
+                }
+            }
+            .tint(MacBeanTheme.accent)
+
+            MacHairline()
+
+            HStack {
+                Text("Microphone gain")
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(MacBeanTheme.ink)
+                Slider(value: $settings.virtualMicGain, in: 1.0...3.0, step: 0.1)
+                    .tint(MacBeanTheme.accent)
+                Text(String(format: "%.1f×", settings.virtualMicGain))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(MacBeanTheme.inkSecondary)
+                    .frame(width: 34, alignment: .trailing)
+            }
+        }
+    }
+}
+
 private struct RecorderSettingsSectionsInline: View {
     @Bindable var settings: Settings
 
     var body: some View {
-        let heart = settings.mode.callsDeviceHeartBean
         VStack(alignment: .leading, spacing: 12) {
             Toggle(isOn: settings.mode.autoSyncLocked ? .constant(true) : $settings.autoSync) {
                 VStack(alignment: .leading, spacing: 1) {
@@ -449,10 +599,10 @@ private struct RecorderSettingsSectionsInline: View {
 
             Toggle(isOn: $settings.deleteDictationAudio) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(heart ? "Delete voice-typing audio from the Heart bean" : "Delete voice-typing audio from the recorder")
+                    Text("Auto-delete voice typing clips")
                         .font(.callout.weight(.medium))
                         .foregroundStyle(MacBeanTheme.ink)
-                    Text("Only files created for voice typing are deleted.")
+                    Text("Only temporary clips created for voice typing are removed.")
                         .font(.caption)
                         .foregroundStyle(MacBeanTheme.inkSecondary)
                 }

@@ -13,6 +13,7 @@ final class StatusItemController: NSObject {
     private var model: AppModel?
     private var popover: NSPopover?
     private var actions: [() -> Void] = []
+    private var liveTimer: Timer?
 
     func install(model: AppModel) {
         guard item == nil else { return }
@@ -24,9 +25,6 @@ final class StatusItemController: NSObject {
             b.action = #selector(clicked)
             b.sendAction(on: [.leftMouseUp, .rightMouseUp])
             b.imagePosition = .imageLeading
-            if let badge = Flavor.badge {
-                b.attributedTitle = NSAttributedString(string: badge, attributes: [.font: NSFont.systemFont(ofSize: 9, weight: .bold)])
-            }
             let binder = NSHostingView(rootView: OpenWindowBinder(model: model))
             binder.frame = NSRect(x: 0, y: 0, width: 1, height: 1)
             binder.alphaValue = 0
@@ -46,12 +44,74 @@ final class StatusItemController: NSObject {
 
     private func refresh() {
         guard let model, let b = item?.button else { return }
-        let state = withObservationTracking {
-            MenuIcon.state(device: model.device, dictation: model.dictation)
+        let (state, isRecording, startedAt, micLive) = withObservationTracking {
+            (
+                MenuIcon.state(device: model.device, dictation: model.dictation),
+                model.device.isRecording || model.device.info?.recording == true,
+                model.device.recordingStartedAt,
+                model.virtualMic.phase == .live
+            )
         } onChange: { [weak self] in
             Task { @MainActor in self?.refresh() }
         }
         b.image = BeanArt.menuIcons[state]
+        updateTitle(button: b, isRecording: isRecording, startedAt: startedAt, micLive: micLive)
+
+        if isRecording {
+            if liveTimer == nil {
+                liveTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+                    MainActor.assumeIsolated {
+                        guard let self, let m = self.model, let btn = self.item?.button else { return }
+                        self.updateTitle(
+                            button: btn,
+                            isRecording: m.device.isRecording || m.device.info?.recording == true,
+                            startedAt: m.device.recordingStartedAt,
+                            micLive: m.virtualMic.phase == .live
+                        )
+                    }
+                }
+            }
+        } else {
+            liveTimer?.invalidate()
+            liveTimer = nil
+        }
+    }
+
+    private func updateTitle(button: NSStatusBarButton, isRecording: Bool, startedAt: Date?, micLive: Bool) {
+        let prefix = Flavor.badge.map { " \($0)" } ?? ""
+        if isRecording {
+            let elapsed = startedAt.map { max(0, Date().timeIntervalSince($0)) } ?? 0
+            let mins = Int(elapsed) / 60
+            let secs = Int(elapsed) % 60
+            let timeStr = String(format: "%02d:%02d", mins, secs)
+            let attr = NSMutableAttributedString(string: "\(prefix) ", attributes: [
+                .font: NSFont.systemFont(ofSize: 9, weight: .bold)
+            ])
+            attr.append(NSAttributedString(string: "● ", attributes: [
+                .font: NSFont.systemFont(ofSize: 8),
+                .foregroundColor: NSColor(srgbRed: 0.886, green: 0.290, blue: 0.200, alpha: 1)
+            ]))
+            attr.append(NSAttributedString(string: timeStr, attributes: [
+                .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium)
+            ]))
+            button.attributedTitle = attr
+        } else if micLive {
+            let attr = NSMutableAttributedString(string: "\(prefix) ", attributes: [
+                .font: NSFont.systemFont(ofSize: 9, weight: .bold)
+            ])
+            attr.append(NSAttributedString(string: "● ", attributes: [
+                .font: NSFont.systemFont(ofSize: 8),
+                .foregroundColor: NSColor(srgbRed: 0.165, green: 0.553, blue: 0.420, alpha: 1)
+            ]))
+            attr.append(NSAttributedString(string: String(localized: "Mic"), attributes: [
+                .font: NSFont.systemFont(ofSize: 11, weight: .medium)
+            ]))
+            button.attributedTitle = attr
+        } else if let badge = Flavor.badge {
+            button.attributedTitle = NSAttributedString(string: badge, attributes: [.font: NSFont.systemFont(ofSize: 9, weight: .bold)])
+        } else {
+            button.title = ""
+        }
     }
 
     @objc private func clicked() {
@@ -109,13 +169,21 @@ final class StatusItemController: NSObject {
         if let e = dict.lastError { text("⚠︎ \(e)") }
         if model.models.state != .ready { text(String(localized: "Speech models not downloaded")) }
         menu.addItem(.separator())
-        button(dict.phase == .idle ? String(localized: "Start voice typing") : String(localized: "Stop voice typing"), enabled: d.isReady) {
+        button(model.virtualMic.isActive ? String(localized: "Stop OpenBean Microphone") : String(localized: "Start OpenBean Microphone"),
+               enabled: d.isReady || model.virtualMic.isActive) {
+            Task { await model.virtualMic.toggle() }
+        }
+        button(dict.phase == .idle ? String(localized: "Start Voice Typing") : String(localized: "Stop Voice Typing"), enabled: d.isReady || dict.phase != .idle) {
             Task { await dict.toggle() }
         }
-        button(String(localized: "Sync recordings"), enabled: d.isReady && d.activity == .idle) { Task { await model.library.syncAll() } }
+        button(String(localized: "Sync Recordings"), enabled: d.isReady && d.activity == .idle) { Task { await model.library.syncAll() } }
         menu.addItem(.separator())
+        button(String(localized: "Search & Commands…"), key: "k") {
+            model.openMain?()
+            model.nav.showingCommandPalette = true
+        }
         button(String(localized: "Open OpenBean"), key: "o") { model.nav.goHome(s.mode); model.openMain?() }
-        button(String(localized: "Settings…"), key: ",") { model.nav.open(.general(.top)); model.openMain?() }
+        button(String(localized: "Settings…"), key: ",") { model.openSettings(.general(.top)) }
         if !s.onboardingDone { button(String(localized: "Set up…")) { model.openOnboarding?() } }
         menu.addItem(.separator())
         button(String(localized: "Quit OpenBean"), key: "q") { NSApp.terminate(nil) }
@@ -130,14 +198,14 @@ final class StatusItemController: NSObject {
     }
 
     static func deviceLine(_ model: AppModel) -> String {
-        let d = model.device, heart = model.settings.mode.callsDeviceHeartBean
+        let d = model.device
         switch d.state {
         case .idle, .searching:
-            return heart ? String(localized: "Looking for your Heart bean…") : String(localized: "Looking for your recorder…")
+            return String(localized: "Looking for your bean…")
         case .connecting: return String(localized: "Connecting…")
         case .ready:
-            let b = d.battery.map { String(localized: " · battery \($0)%") } ?? ""
-            return (heart ? String(localized: "Heart bean connected") : String(localized: "Recorder connected")) + b
+            let b = d.battery.map { String(localized: " · \($0)%") } ?? ""
+            return String(localized: "Bean connected") + b
         case let .failed(m): return String(localized: "Not connected: \(d.problem?.title ?? m)")
         }
     }

@@ -29,8 +29,11 @@ struct RecordingList: View {
     private var heart: Bool { library.settings.mode.callsDeviceHeartBean }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            List(selection: $selection) {
+        VStack(spacing: 0) {
+            filterStrip
+            MacHairline()
+            ScrollViewReader { proxy in
+                List(selection: $selection) {
                 ForEach(sections, id: \.title) { section in
                     Section(section.title) {
                         ForEach(section.items) { r in
@@ -84,16 +87,16 @@ struct RecordingList: View {
             .listStyle(.inset)
             .onAppear { if let id = selection { proxy.scrollTo(id, anchor: .center) } }
         }
-        .confirmationDialog(DeviceWord.pick(heart, "Delete this recording from the Heart bean?", "Delete this recording from the recorder?"),
+        .confirmationDialog("Delete this recording from your bean?",
                             isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }),
                             presenting: confirmDelete) { r in
-            Button(DeviceWord.pick(heart, "Delete from Heart bean", "Delete from recorder"), role: .destructive) {
+            Button("Delete from bean", role: .destructive) {
                 Task { deleteError = await library.deleteFromRecorder([r.id]) }
             }
         } message: { _ in
             Text("This cannot be undone. The copy on this Mac is kept.")
         }
-        .alert(DeviceWord.pick(heart, "Couldn't delete from the Heart bean", "Couldn't delete from the recorder"), isPresented: Binding(
+        .alert("Couldn’t delete from your bean", isPresented: Binding(
             get: { deleteError != nil }, set: { if !$0 { deleteError = nil } }
         )) {
             Button("OK") { deleteError = nil }
@@ -124,6 +127,42 @@ struct RecordingList: View {
                 .background(.bar)
             }
         }
+        } // VStack
+    }
+
+    /// Horizontal capsule filter strip at the top of Memories (replacing cluttered sidebar sub-items).
+    private var filterStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(LibraryStore.Filter.allCases) { f in
+                    let active = library.filter == f
+                    let count = f == .all ? 0 : library.count(f)
+                    Button {
+                        withAnimation(.easeOut(duration: 0.14)) {
+                            library.filter = f
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(f.chipLabel(heart: heart))
+                                .font(.caption.weight(active ? .semibold : .medium))
+                            if count > 0 {
+                                Text("\(count)")
+                                    .font(.caption2.monospacedDigit())
+                                    .foregroundStyle(active ? .white.opacity(0.85) : MacBeanTheme.inkTertiary)
+                            }
+                        }
+                        .foregroundStyle(active ? .white : MacBeanTheme.inkSecondary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Capsule().fill(active ? MacBeanTheme.accent : MacBeanTheme.well))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+        }
+        .background(MacBeanTheme.surface.opacity(0.65))
     }
 
     private var footer: String {
@@ -135,25 +174,28 @@ struct RecordingList: View {
 
     private var emptyTitle: LocalizedStringKey {
         switch library.filter {
-        case .all: return "No recordings"
+        case .all: return "No memories"
         case .onRecorder: return "Everything is synced"
         case .untranscribed: return "Everything is transcribed"
         case .todos: return "No to-dos"
+        case .marked: return "No marked moments"
         }
     }
 
     private var emptyDetail: LocalizedStringKey {
         switch library.filter {
-        case .all: return DeviceWord.pick(heart, "Sync downloads recordings from your Heart bean.", "Sync downloads recordings from your recorder.")
-        case .onRecorder: return DeviceWord.pick(heart, "No recordings are waiting on the Heart bean.", "No recordings are waiting on the recorder.")
+        case .all: return "Sync downloads recordings from your bean."
+        case .onRecorder: return "No recordings are waiting on your bean."
         case .untranscribed: return "Every recording on this Mac has a transcript."
-        case .todos: return "Summaries with action items show up here."
+        case .todos: return "Action items from summaries appear here."
+        case .marked: return "Double-tap your bean while recording to mark key moments."
         }
     }
 
     /// 今天 / 昨天 / 本周 / 按月。和「今天」页同一个分天函数（一天从凌晨 4 点算）：凌晨 1 点的录音算前一天
     private var sections: [(title: String, items: [Recording])] {
-        let cal = Calendar.current
+        var cal = Calendar.current
+        cal.firstWeekday = 2 // Monday-first week
         let b = library.dayBoundary
         let today = b.day(of: Date()), yesterday = b.day(today, offsetBy: -1)
         var order: [String] = []
@@ -176,7 +218,8 @@ struct RecordingList: View {
 /// 一周内写星期几加时间；今年写月日加时间；更早的才带年份
 enum RelativeDate {
     static func name(_ d: Date, grouped: Bool = false, now: Date = Date()) -> String {
-        let cal = Calendar.current
+        var cal = Calendar.current
+        cal.firstWeekday = 2 // Monday-first week
         let time = d.formatted(date: .omitted, time: .shortened)
         if cal.isDateInToday(d) { return time }
         if cal.isDateInYesterday(d) { return grouped ? time : String(localized: "Yesterday \(time)") }
@@ -249,7 +292,7 @@ struct RecordingRow: View {
     private var subtitle: String {
         if let snippet { return snippet }
         if transcribing != nil { return String(localized: "Transcribing…") }
-        if !recording.downloaded { return heart ? String(localized: "On your Heart bean") : String(localized: "On your recorder") }
+        if !recording.downloaded { return String(localized: "On your bean") }
         if !recording.transcribed { return String(localized: "Not transcribed") }
         return String(localized: "No speech")
     }
@@ -259,7 +302,7 @@ struct RecordingRow: View {
             ProgressView(value: p).progressViewStyle(.circular).controlSize(.mini).tint(MacBeanTheme.accent)
         } else if !recording.downloaded {
             Image(systemName: "arrow.down.circle").font(.system(size: 11)).foregroundStyle(MacBeanTheme.accent)
-                .help(DeviceWord.pick(heart, "On your Heart bean", "On your recorder"))
+                .help("On your bean")
         } else if recording.isDictation {
             Image(systemName: "keyboard").font(.system(size: 11)).foregroundStyle(MacBeanTheme.inkTertiary)
                 .help("Dictation clip")
@@ -277,6 +320,10 @@ struct RecordingMenu: View {
             Button("Download") { Task { await library.syncAll(ids: [recording.id]) } }
         }
         if recording.downloaded {
+            Button("Copy for AI") {
+                ContextExporter.copy(ContextExporter.exportRecording(recording, library: library))
+            }
+            Divider()
             Button(recording.transcribed ? "Transcribe again" : "Transcribe") { Task { await library.transcribe(recording.id) } }
                 .disabled(recording.audioRemoved)
             if library.notes.canSummarize(recording) {
@@ -294,8 +341,7 @@ struct RecordingMenu: View {
             Button("Delete local copy", role: .destructive) { library.deleteLocal(recording.id) }
         }
         if let deleteFromRecorder, library.mayDeleteFromRecorder(recording) {
-            Button(DeviceWord.pick(library.settings.mode.callsDeviceHeartBean, "Delete from Heart bean…", "Delete from recorder…"),
-                   role: .destructive) { deleteFromRecorder() }
+            Button("Delete from bean…", role: .destructive) { deleteFromRecorder() }
                 .disabled(!library.recorderIdle)
         }
     }
@@ -307,14 +353,18 @@ struct RecordingDetail: View {
     let recording: Recording
     let library: LibraryStore
     let device: DeviceController
+    var globalPlayer: GlobalPlayerController? = nil
     @State private var title = ""
-    @State private var player = PlayerModel()
+    @State private var localPlayer = PlayerModel()
     @State private var confirmWifi = false
     @State private var saveNote = false
     @State private var editingTitle = false
+    @State private var copiedAI = false
     @FocusState private var titleFocused: Bool
-    /// 心力模式开着：设备叫「心力豆」
+    /// 保留兼容性
     private var heart: Bool { library.settings.mode.callsDeviceHeartBean }
+    private var player: PlayerModel { globalPlayer?.player ?? localPlayer }
+    private var isPlayerCurrent: Bool { globalPlayer == nil || globalPlayer?.isLoaded(recording.id) == true }
 
     var body: some View {
             Group {
@@ -337,26 +387,40 @@ struct RecordingDetail: View {
         .toolbar { toolbar }
         .onAppear {
             title = recording.title ?? ""
-            if recording.downloaded { player.load(library.audioURL(recording.id)) }
+            if recording.downloaded && !recording.audioRemoved {
+                if let gp = globalPlayer {
+                    gp.load(recording, library: library, autoplay: false)
+                } else {
+                    localPlayer.load(library.audioURL(recording.id))
+                }
+            }
             #if DEMO || DEBUG
-            if Flavor.isFake {
-                player.demoDuration(recording.duration) // 演示版、预览没有音频，时长按录音算
-                if let t = DemoState.shared.playAt { player.demoPlaying(at: t) } // 看「正在播放」的高亮
+            if Flavor.isFake && globalPlayer == nil {
+                localPlayer.demoDuration(recording.duration)
+                if let t = DemoState.shared.playAt { localPlayer.demoPlaying(at: t) }
             }
             #endif
         }
         .task(id: recording.downloaded) { await library.loadPeaks(recording.id) }
-        .onChange(of: recording.downloaded) { _, now in if now { player.load(library.audioURL(recording.id)) } }
-        .onDisappear { player.stop() }
+        .onChange(of: recording.downloaded) { _, now in
+            if now && !recording.audioRemoved {
+                if let gp = globalPlayer {
+                    gp.load(recording, library: library, autoplay: false)
+                } else {
+                    localPlayer.load(library.audioURL(recording.id))
+                }
+            }
+        }
+        .onDisappear {
+            if globalPlayer == nil { localPlayer.stop() }
+        }
         // 摘要可能给录音起了标题：没在编辑时跟着更新，免得把它改回空
         .onChange(of: recording.title) { _, t in if !editingTitle { title = t ?? "" } }
         .modifier(SaveNoteModifier(recording: recording, notes: library.notes, request: $saveNote))
         .confirmationDialog("Download over Wi‑Fi?", isPresented: $confirmWifi) {
             Button("Download over Wi‑Fi") { Task { await library.syncViaWifi(ids: [recording.id]) } }
         } message: {
-            Text(DeviceWord.pick(heart,
-                                 "About 100× faster than Bluetooth. Your Mac joins the Heart bean's own Wi‑Fi and is offline for about a minute, then reconnects to your usual network.",
-                                 "About 100× faster than Bluetooth. Your Mac joins the recorder's own Wi‑Fi and is offline for about a minute, then reconnects to your usual network."))
+            Text("Your Mac joins your bean’s own Wi‑Fi and is offline for about a minute, then reconnects to your usual network.")
         }
     }
 
@@ -369,20 +433,24 @@ struct RecordingDetail: View {
         let paras = sections.paragraphs
         // 重点标记归到句子上（先敲后说：落在两句之间的归后一句）
         let marks = MarkPlacement.byLine(library.marks(recording.id), spans: segs.map { ($0.start, $0.end) })
-        let current = player.playing ? segs.firstIndex { player.time >= $0.start && player.time < $0.end + 0.3 } : nil
+        let current = (isPlayerCurrent && player.playing) ? segs.firstIndex { player.time >= $0.start && player.time < $0.end + 0.3 } : nil
         return ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     header
                     SummaryCard(recording: recording, notes: library.notes)
                     FieldNotesCard(recording: recording, library: library) { offset in
-                        player.play(from: offset)
+                        if let gp = globalPlayer {
+                            gp.play(recording: recording, from: offset, library: library)
+                        } else {
+                            localPlayer.play(from: offset)
+                        }
                     }
                     transcript(segs, shown: shown, sections: sections, marks: marks, current: current)
                 }
                 .frame(maxWidth: 700, alignment: .leading)
                 .padding(.horizontal, 36).padding(.top, 24)
-                .padding(.bottom, 100) // 给浮动播放条留位置
+                .padding(.bottom, globalPlayer?.isActive == true ? 92 : 100)
                 .frame(maxWidth: .infinity)
             }
             .scrollEdgeEffectStyle(.soft, for: .top)
@@ -392,31 +460,42 @@ struct RecordingDetail: View {
                 withAnimation { proxy.scrollTo(p, anchor: .center) }
             }
         }
-        // 点一句从那里播放：每句是一个 openbean-seek://<下标> 链接；标记记号是 openbean-mark://<百分之一秒>，从标记处播放
         .environment(\.openURL, OpenURLAction { url in
+            let seekTo: Double?
             if url.scheme == "openbean-seek", let i = Int(url.host ?? ""), segs.indices.contains(i) {
-                player.play(from: segs[i].start)
+                seekTo = segs[i].start
             } else if url.scheme == "openbean-mark", let c = Int(url.host ?? "") {
-                player.play(from: Double(c) / 100)
+                seekTo = Double(c) / 100
+            } else {
+                seekTo = nil
+            }
+            if let seekTo {
+                if let gp = globalPlayer {
+                    gp.play(recording: recording, from: seekTo, library: library)
+                } else {
+                    localPlayer.play(from: seekTo)
+                }
             }
             return .handled
         })
         .overlay(alignment: .bottom) {
-            Group {
-                if recording.audioRemoved {
-                    // 心力模式按设置删了本机音频：文字照常，播放条换成一句说明
-                    Label("Audio deleted as set in Heart mode. The transcript is kept.", systemImage: "waveform.slash")
-                        .font(.callout).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, minHeight: 28)
-                } else {
-                    PlayerStrip(player: player, peaks: library.peaks(recording.id))
-                }
+            if recording.audioRemoved {
+                Label("Audio removed to save space. Transcript is kept.", systemImage: "waveform.slash")
+                    .font(.callout).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 28)
+                    .padding(.horizontal, 18).padding(.vertical, 8)
+                    .glassEffect(.regular.tint(MacBeanTheme.surface.opacity(0.92)), in: .capsule)
+                    .shadow(color: .black.opacity(0.08), radius: 12, y: 4)
+                    .frame(maxWidth: 700)
+                    .padding(.horizontal, 36).padding(.bottom, 16)
+            } else if globalPlayer == nil {
+                PlayerStrip(player: localPlayer, peaks: library.peaks(recording.id))
+                    .padding(.leading, 8).padding(.trailing, 18).padding(.vertical, 8)
+                    .glassEffect(.regular.tint(MacBeanTheme.surface.opacity(0.92)), in: .capsule)
+                    .shadow(color: .black.opacity(0.08), radius: 12, y: 4)
+                    .frame(maxWidth: 700)
+                    .padding(.horizontal, 36).padding(.bottom, 16)
             }
-                .padding(.leading, 8).padding(.trailing, 18).padding(.vertical, 8)
-                .glassEffect(.regular.tint(MacBeanTheme.surface.opacity(0.92)), in: .capsule)
-                .shadow(color: .black.opacity(0.08), radius: 12, y: 4)
-                .frame(maxWidth: 700)
-                .padding(.horizontal, 36).padding(.bottom, 16)
         }
     }
 
@@ -459,7 +538,7 @@ struct RecordingDetail: View {
             : recording.start.formatted(.dateTime.weekday(.wide))
         var parts = [when, LibraryStore.clock(recording.duration)]
         if library.transcribing[recording.id] != nil { parts.append(String(localized: "Transcribing…")) }
-        else if !recording.downloaded { parts.append(heart ? String(localized: "On your Heart bean") : String(localized: "On your recorder")) }
+        else if !recording.downloaded { parts.append(String(localized: "On your bean")) }
         else if !recording.transcribed { parts.append(String(localized: "Not transcribed")) }
         if let st = library.uploads.status(for: recording.id) {
             switch st {
@@ -503,7 +582,25 @@ struct RecordingDetail: View {
         }
         ToolbarItem(placement: .primaryAction) {
             if recording.downloaded {
+                Button {
+                    ContextExporter.copy(ContextExporter.exportRecording(recording, library: library))
+                    withAnimation { copiedAI = true }
+                    Task {
+                        try? await Task.sleep(for: .seconds(1.8))
+                        withAnimation { copiedAI = false }
+                    }
+                } label: {
+                    Label(copiedAI ? "Copied" : "Copy for AI", systemImage: copiedAI ? "checkmark" : "doc.on.doc")
+                }
+                .help("Copy summary, notes, and transcript for AI")
+            }
+        }
+        ToolbarItem(placement: .primaryAction) {
+            if recording.downloaded {
                 Menu {
+                    Button("Copy for AI (Markdown)") {
+                        ContextExporter.copy(ContextExporter.exportRecording(recording, library: library))
+                    }
                     Button("Copy transcript") {
                         NSPasteboard.general.clearContents()
                         // 跟着「去掉语气词」的设置
@@ -579,8 +676,7 @@ struct RecordingDetail: View {
 
     private var notDownloaded: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label(DeviceWord.pick(heart, "This recording is still on your Heart bean.", "This recording is still on your recorder."),
-                  systemImage: "arrow.down.circle")
+            Label("This recording is still on your bean.", systemImage: "arrow.down.circle")
                 .font(.headline)
             HStack(spacing: 10) {
                 Button("Download over Bluetooth") { Task { await library.syncAll(ids: [recording.id]) } }
@@ -682,8 +778,7 @@ struct TranscriptParagraph: View, Equatable {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .help(marks.isEmpty ? Text("Click a sentence to play from there")
-              : Text(DeviceWord.pick(heart, "Click a sentence to play from there. ⚑ is a moment you marked on the Heart bean; click it to play from the mark.",
-                                     "Click a sentence to play from there. ⚑ is a moment you marked on the recorder; click it to play from the mark.")))
+              : Text("Click a sentence to play from there. ⚑ marks a moment you double-tapped on your bean."))
     }
 
     private var attributed: AttributedString {
@@ -726,8 +821,7 @@ struct LibraryHome: View {
             Image(systemName: "waveform.circle").font(.system(size: 44)).foregroundStyle(.tertiary)
             Text("Select a recording").font(.title3.weight(.semibold))
             VStack(alignment: .leading, spacing: 8) {
-                Label(DeviceWord.pick(settings.mode.callsDeviceHeartBean, "Press the Heart bean's button to type with your voice",
-                                      "Press the recorder's button to type with your voice"), systemImage: "keyboard")
+                Label("Press your bean’s button to dictate into any app", systemImage: "keyboard")
                 Label("Shortcut: \(settings.hotkeyLabel)", systemImage: "command")
                 Label("Sync brings recordings to this Mac and transcribes them", systemImage: "arrow.triangle.2.circlepath")
             }

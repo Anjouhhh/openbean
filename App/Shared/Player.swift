@@ -19,17 +19,13 @@ final class PlayerModel {
     private(set) var playing = false
     private(set) var duration: Double = 0
     var time: Double = 0
-    #if os(iOS)
-    /// 倍速（iOS 版）：节点后面接一个变速不变调的单元。节点按源文件的帧计时，播放位置的算法不用改
+    /// 变速不变调（macOS 与 iOS 共用）：节点按源文件的帧计时，播放位置的算法不用改
     @ObservationIgnored private let pitch = AVAudioUnitTimePitch()
     var rate: Float = 1 { didSet { pitch.rate = rate } }
-    #endif
 
     init() {
         engine.attach(node)
-        #if os(iOS)
         engine.attach(pitch)
-        #endif
     }
 
     func load(_ url: URL) {
@@ -38,12 +34,11 @@ final class PlayerModel {
         time = 0
         guard let f = file else { duration = 0; return }
         duration = Double(f.length) / f.processingFormat.sampleRate
-        #if os(iOS)
+        engine.disconnectNodeOutput(node)
+        engine.disconnectNodeOutput(pitch)
         engine.connect(node, to: pitch, format: f.processingFormat)
         engine.connect(pitch, to: engine.mainMixerNode, format: f.processingFormat)
-        #else
-        engine.connect(node, to: engine.mainMixerNode, format: f.processingFormat)
-        #endif
+        pitch.rate = rate
     }
 
     #if DEMO || DEBUG || os(iOS)
@@ -53,6 +48,10 @@ final class PlayerModel {
     #endif
 
     func toggle() { playing ? pause() : play(from: nil) }
+
+    func skip(by seconds: Double) {
+        seek(time + seconds)
+    }
 
     func play(from t: Double?) {
         guard file != nil else { return }

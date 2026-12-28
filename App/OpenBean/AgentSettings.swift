@@ -12,31 +12,22 @@ enum MCPHelper {
     /// 从「下载」等处直接打开时系统会把 App 搬到随机的临时路径（App Translocation），那个路径下次就没了
     static var isTranslocated: Bool { Bundle.main.bundlePath.contains("/AppTranslocation/") }
 
-    /// 标准的 mcpServers 配置片段（Claude Desktop、Cursor 等通用）
+    /// 标准的 mcpServers 配置片段（适用于所有兼容 MCP 的 AI 助手）
     static var configJSON: String {
         let entry: [String: Any] = ["command": url.path, "args": [String]()]
         let obj: [String: Any] = ["mcpServers": [serverName: entry]]
         let d = (try? JSONSerialization.data(withJSONObject: obj, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])) ?? Data()
         return String(decoding: d, as: UTF8.self)
     }
-
-    /// Claude Code 的一行命令（code.claude.com/docs/en/mcp：选项在名字前，-- 之后是要运行的命令）
-    static var claudeCommand: String {
-        "claude mcp add --transport stdio --scope user \(serverName) -- \(shellQuoted(url.path))"
-    }
-
-    static func shellQuoted(_ s: String) -> String {
-        "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'"
-    }
 }
 
-/// 设置窗口「Agent」页：给 agent 用的说明、服务路径、拷贝配置和 Claude Code 命令：说明、服务路径、拷贝配置和 Claude Code 命令
+/// 设置窗口「助手」页：面向所有 MCP 兼容 AI 助手的中性配置面板
 struct AgentSettingsSection: View {
     @State private var copied: String?
 
     var body: some View {
         Section {
-            Text("Let your own AI agent (Claude Code, Claude Desktop, Cursor…) read your recordings: list them by date, read summaries and transcripts, and search what was said.")
+            Text("Connect any MCP-compatible AI assistant to browse memories by date, read summaries, and search transcripts.")
             if MCPHelper.isInstalled {
                 LabeledContent("Server") {
                     Text(MCPHelper.url.path)
@@ -49,9 +40,9 @@ struct AgentSettingsSection: View {
                         .font(.callout).foregroundStyle(.orange)
                 }
                 HStack(spacing: 10) {
-                    Button("Copy configuration") { copy(MCPHelper.configJSON, as: "config") }
+                    Button("Copy MCP Config (JSON)") { copy(MCPHelper.configJSON, as: "config") }
                         .buttonStyle(.borderedProminent)
-                    Button("Copy Claude Code command") { copy(MCPHelper.claudeCommand, as: "command") }
+                    Button("Copy Server Path") { copy(MCPHelper.url.path, as: "path") }
                         .buttonStyle(.bordered)
                     if copied != nil {
                         Label("Copied", systemImage: "checkmark.circle.fill")
@@ -60,7 +51,7 @@ struct AgentSettingsSection: View {
                             .transition(.opacity)
                     }
                 }
-                Text(MCPHelper.claudeCommand)
+                Text(verbatim: MCPHelper.configJSON)
                     .font(.caption.monospaced())
                     .foregroundStyle(MacBeanTheme.inkSecondary)
                     .textSelection(.enabled)
@@ -75,9 +66,9 @@ struct AgentSettingsSection: View {
                     .foregroundStyle(.secondary)
             }
         } header: {
-            Text("For agents (MCP)")
+            Text("AI Assistants (MCP)")
         } footer: {
-            Text("Paste the configuration into your agent's mcpServers settings (Claude Desktop: Settings → Developer → Edit Config), or run the command in Terminal for Claude Code. Read-only: it can't change, delete or record anything, and can't reach audio or voice typing. It runs only while an agent starts it. The transcripts and summaries it reads go to the agent you connect and the model behind it.")
+            Text("Add this configuration to your AI assistant’s MCP server settings. Runs locally as a read-only stdio server—assistants can only read summaries and transcripts, never modify, delete, or access audio or voice typing, and it only runs when invoked.")
                 .font(.caption).foregroundStyle(.secondary)
         }
     }

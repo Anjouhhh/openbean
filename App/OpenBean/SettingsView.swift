@@ -5,37 +5,259 @@ import OpenBeanVoice
 import Carbon.HIToolbox
 import SwiftUI
 
-// 设置不再是独立窗口：各模块的设置在各自的页面里（心力模式页 HeartSettings、语音输入页 VoiceTypingSettings、
-// 录音豆页 RecorderSettingsSections），侧栏底部的「设置」页（GeneralSettingsPage）只放通用的几组。
-// 老链接 openbean://settings/<名字> 由 SettingsRoute 换到新位置。
+// 统一原生 macOS Settings 窗口（5 个分页：General / Microphone / Intelligence / Sync & Privacy / Assistants）。
+// 老链接 openbean://settings/<名字> 由 SettingsRoute 自动映射到对应分页。
 
-// MARK: - 语音输入页的设置
+struct SettingsWindowView: View {
+    let model: AppModel
 
-struct VoiceTypingSettings: View {
+    var body: some View {
+        @Bindable var nav = model.nav
+        TabView(selection: $nav.settingsTab) {
+            GeneralTabSettings(model: model)
+                .tabItem { Label("General", systemImage: "gearshape") }
+                .tag(SettingsTab.general)
+
+            MicrophoneTabSettings(settings: model.settings, nav: model.nav)
+                .tabItem { Label("Microphone", systemImage: "mic") }
+                .tag(SettingsTab.microphone)
+
+            IntelligenceTabSettings(model: model)
+                .tabItem { Label("Intelligence", systemImage: "sparkles") }
+                .tag(SettingsTab.intelligence)
+
+            SyncPrivacyTabSettings(model: model)
+                .tabItem { Label("Sync & Privacy", systemImage: "arrow.triangle.2.circlepath") }
+                .tag(SettingsTab.syncPrivacy)
+
+            AssistantsTabSettings()
+                .tabItem { Label("Assistants", systemImage: "terminal") }
+                .tag(SettingsTab.assistants)
+        }
+        .frame(width: 650, height: 560)
+        .tint(MacBeanTheme.accent)
+    }
+}
+
+private struct GeneralTabSettings: View {
+    let model: AppModel
+
+    var body: some View {
+        @Bindable var settings = model.settings
+        Form {
+            Section {
+                DayStartPicker(settings: settings)
+                LabeledContent("Memories folder") {
+                    Button("Show in Finder") { NSWorkspace.shared.open(AppPaths.library) }
+                }
+                LabeledContent {
+                    Button("Edit word list…") {
+                        _ = AppPaths.readGlossary()
+                        NSWorkspace.shared.open(AppPaths.glossary)
+                    }
+                    .buttonStyle(.link)
+                } label: {
+                    Text("Personal word list")
+                    Text("Names, products, and terms OpenBean should always spell accurately.")
+                }
+            } header: {
+                Text("General")
+            }
+
+            AboutSection(updater: model.updater, settings: settings)
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct MicrophoneTabSettings: View {
     @Bindable var settings: Settings
     let nav: Navigator
 
     var body: some View {
         ScrollViewReader { proxy in
             Form {
+                VirtualMicSettingsSection(settings: settings)
                 VoiceSettingsSections(settings: settings)
-                CleanUpSettingsSections(settings: settings)
-                Section {
-                    Button("Edit personal word list…") {
-                        _ = AppPaths.readGlossary()
-                        NSWorkspace.shared.open(AppPaths.glossary)
-                    }
-                    .buttonStyle(.link)
-                } header: {
-                    Text("Personal word list")
-                } footer: {
-                    Text("One term per line: names, product names, jargon. OpenBean fixes same-sounding names and spelling to these without an LLM, in voice typing and in library transcripts (where only terms of three or more characters are fixed by sound); clean-up prefers them too. For a word it keeps mishearing, add what it hears after an equals sign: Claude Code = cloud code, 克劳德 code")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
             }
             .formStyle(.grouped)
             .modifier(ScrollToSettingsAnchor(nav: nav, proxy: proxy))
         }
+    }
+}
+
+private struct VirtualMicSettingsSection: View {
+    @Bindable var settings: Settings
+
+    var body: some View {
+        Section {
+            Toggle(isOn: $settings.virtualMicAutoStart) {
+                Text("Auto-start when an app uses the mic")
+                Text("Starts streaming when Doubao, WeType, Zoom, or another app selects OpenBean Microphone.")
+            }
+            Toggle(isOn: $settings.virtualMicAutoDelete) {
+                Text("Auto-clean temporary mic clips")
+                Text("Removes only temporary files created while streaming to your Mac microphone.")
+            }
+            Toggle(isOn: $settings.virtualMicShowHUD) {
+                Text("Show live indicator capsule")
+                Text("Displays a subtle waveform capsule at the bottom of your screen while an app uses the mic.")
+            }
+            LabeledContent("Microphone gain") {
+                HStack {
+                    Slider(value: $settings.virtualMicGain, in: 1.0...3.0, step: 0.1).frame(width: 180)
+                    Text(String(format: "%.1f×", settings.virtualMicGain)).monospacedDigit().frame(width: 44, alignment: .trailing)
+                }
+            }
+        } header: {
+            Text("OpenBean Microphone")
+        }
+    }
+}
+
+private struct IntelligenceTabSettings: View {
+    let model: AppModel
+
+    var body: some View {
+        @Bindable var settings = model.settings
+        ScrollViewReader { proxy in
+            Form {
+                Section("On-device speech") {
+                    ModelStatusRow(models: model.models)
+                }
+                Section {
+                    Toggle(isOn: $settings.autoTranscribe) {
+                        Text("Transcribe automatically after syncing")
+                        Text("Runs privately on this Mac.")
+                    }
+                    Toggle(isOn: $settings.cleanTranscripts) {
+                        Text("Clean up filler words")
+                        Text("Hides fillers and repeats while keeping the original transcript intact.")
+                    }
+                } header: {
+                    Text("Transcription")
+                }
+                .id(GeneralSettingsGroup.library.rawValue)
+
+                CloudASRSection(settings: settings)
+                CleanUpSettingsSections(settings: settings)
+                DailySummarySettingsSection(settings: settings, notes: model.library.notes)
+                MyVoiceSection(speakers: model.library.speakers)
+            }
+            .formStyle(.grouped)
+            .modifier(ScrollToSettingsAnchor(nav: model.nav, proxy: proxy))
+        }
+    }
+}
+
+private struct DailySummarySettingsSection: View {
+    @Bindable var settings: Settings
+    let notes: NoteService
+
+    var body: some View {
+        Section {
+            Toggle(isOn: $settings.heartMode) {
+                Text("Daily summaries")
+                Text("Automatically groups each day into conversations, highlights, and to-dos.")
+            }
+            Toggle(isOn: $settings.summarizeRecordings) {
+                Text("Summarize each recording")
+                Text("Writes a short title, summary, and action items after transcription.")
+            }
+            Toggle(isOn: $settings.heartRecordingNotes) {
+                Text("Also save a Markdown note per recording")
+            }
+            LabeledContent("Notes folder") {
+                HStack(spacing: 8) {
+                    Text(settings.notesFolder.isEmpty ? String(localized: "Not chosen") : (settings.notesFolder as NSString).abbreviatingWithTildeInPath)
+                        .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    Button("Choose…") { notes.chooseFolder() }
+                    Button("Show in Finder") { if let d = notes.notesFolder { NSWorkspace.shared.open(d) } }
+                        .disabled(notes.notesFolder == nil)
+                }
+            }
+            LabeledContent("Daily summary subfolder") {
+                TextField("Diary", text: $settings.diaryFolder, prompt: Text("Diary"))
+                    .labelsHidden().frame(maxWidth: 180)
+            }
+        } header: {
+            Text("Daily summaries & notes")
+        }
+    }
+}
+
+private struct SyncPrivacyTabSettings: View {
+    let model: AppModel
+
+    var body: some View {
+        @Bindable var settings = model.settings
+        Form {
+            Section {
+                Toggle(isOn: settings.mode.autoSyncLocked ? .constant(true) : $settings.autoSync) {
+                    Text("Sync automatically")
+                    Text("Transfers new recordings when your bean connects or returns to its case.")
+                }
+                .disabled(settings.mode.autoSyncLocked)
+
+                Toggle(isOn: $settings.deleteDictationAudio) {
+                    Text("Auto-delete voice typing clips from bean")
+                    Text("Only temporary clips created for voice typing are removed.")
+                }
+
+                Toggle(isOn: $settings.heartDeleteFromRecorder) {
+                    Text("Remove synced recordings from bean")
+                    Text("Only deleted after the copy on this Mac is verified complete.")
+                }
+            } header: {
+                Text("Bean sync")
+            }
+
+            Section {
+                Picker(selection: $settings.heartAudioRetention) {
+                    Text("Delete after transcription").tag(AudioRetention.afterTranscription)
+                    Text("7 days").tag(AudioRetention.sevenDays)
+                    Text("Keep").tag(AudioRetention.forever)
+                } label: {
+                    Text("Keep audio on this Mac")
+                    Text("Transcripts and summaries are always kept.")
+                }
+                .onChange(of: settings.heartAudioRetention) { _, r in
+                    Log.write("本机音频保留改为 \(r.rawValue)")
+                    model.library.applyAudioRetention()
+                }
+
+                Toggle(isOn: $settings.heartAgentTranscripts) {
+                    Text("Allow AI assistants to read full transcripts")
+                    Text("When off, assistants only receive summaries and daily highlights.")
+                }
+            } header: {
+                Text("Privacy")
+            }
+
+            WebhookUploadSection(settings: settings, uploads: model.uploads)
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct AssistantsTabSettings: View {
+    var body: some View {
+        Form {
+            AgentSettingsSection()
+                .id(GeneralSettingsGroup.agents.rawValue)
+        }
+        .formStyle(.grouped)
+    }
+}
+
+// MARK: - 兼容旧引用
+
+struct VoiceTypingSettings: View {
+    @Bindable var settings: Settings
+    let nav: Navigator
+
+    var body: some View {
+        MicrophoneTabSettings(settings: settings, nav: nav)
     }
 }
 
@@ -47,23 +269,25 @@ private struct VoiceSettingsSections: View {
 
     var body: some View {
         Section("Trigger") {
-            // 分段按钮按文字宽度靠右；直接给 Picker 加 fixedSize 会让整行收缩、按钮浮在中间
-            LabeledContent(DeviceWord.pick(settings.mode.callsDeviceHeartBean, "Heart bean button", "Recorder button")) {
-                Picker("Recorder button", selection: $settings.buttonDictates) {
-                    Text("Voice typing").tag(true)
-                    Text("Record only").tag(false)
+            Picker("Bean button", selection: $settings.beanButtonAction) {
+                ForEach(BeanButtonAction.allCases) { action in
+                    Text(action.label).tag(action)
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
+            }
+            if settings.beanButtonAction == .macShortcut {
+                Picker("Mac shortcut to press", selection: $settings.externalVoiceShortcut) {
+                    ForEach(ExternalVoiceShortcut.allCases) { sc in
+                        Text(verbatim: sc.label).tag(sc)
+                    }
+                }
             }
             Picker("Keyboard shortcut", selection: $settings.hotkey) {
                 ForEach(Hotkey.Preset.allCases) { Text($0.label).tag($0) }
             }
             if settings.hotkey == .custom { ShortcutRecorder(settings: settings) }
             Toggle(isOn: $settings.readySound) {
-                Text("Play a sound when it's ready to listen")
-                Text("A soft tick when the bar turns into a microphone")
+                Text("Play a subtle ready chime")
+                Text("Sounds softly when OpenBean begins listening.")
             }
         }
 
@@ -162,17 +386,17 @@ private struct CleanUpSettingsSections: View {
     var body: some View {
         Section {
             Toggle(isOn: $settings.polishEnabled) {
-                Text("Clean up each sentence with an LLM")
-                Text("Removes filler words, fixes likely homophones using your word list and keeps your wording.")
+                Text("Refine voice typing with AI")
+                Text("Removes filler words and fixes homophones while keeping your natural voice.")
             }
         } header: {
-            Text("Clean-up")
+            Text("AI refinement")
         }
         .id(SettingsAnchor.cleanUp)
         Section {
-            TextField("Server address", text: $settings.polishEndpoint, prompt: Text("http://127.0.0.1:8092"))
+            TextField("Service address", text: $settings.polishEndpoint, prompt: Text("http://127.0.0.1:8092"))
             SecureField("API key", text: $settings.polishAPIKey, prompt: Text("Only needed for cloud services"))
-            TextField("Model name", text: $settings.polishModel)
+            TextField("Model", text: $settings.polishModel)
             HStack(spacing: 8) {
                 if checking {
                     ProgressView().controlSize(.small)
@@ -185,16 +409,16 @@ private struct CleanUpSettingsSections: View {
             }
             if isCloud, let host = url?.host {
                 Label {
-                    Text("The text of each sentence is sent to \(host). Audio and speech recognition stay on this Mac.")
+                    Text("Transcript text is sent to \(host). Audio stays on this Mac.")
                 } icon: {
                     Image(systemName: "icloud").foregroundStyle(.orange)
                 }
                 .font(.callout)
             }
         } header: {
-            Text("LLM server")
+            Text("AI service")
         } footer: {
-            Text("Any OpenAI-compatible service works: llama.cpp (llama-server), Ollama or LM Studio on this Mac, or cloud services such as DeepSeek, Qwen, Kimi and OpenAI. The API key is kept in your keychain. Summaries and the Heart mode diary use the same service.")
+            Text("Works with Ollama, LM Studio, DeepSeek, Qwen, Kimi, or OpenAI. API keys are stored securely in Keychain and shared across summaries and daily highlights.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .task { await check() }
@@ -272,70 +496,30 @@ struct RecorderSettingsSections: View {
 
 // MARK: - 设置页（侧栏底部）：录音库和笔记、Agent、语音模型、更新和关于
 
+// MARK: - 兼容旧引用：GeneralSettingsPage
+
 struct GeneralSettingsPage: View {
     let model: AppModel
 
     var body: some View {
-        @Bindable var settings = model.settings
-        ScrollViewReader { proxy in
-            Form {
-                Section {
-                    Toggle(isOn: $settings.autoTranscribe) {
-                        Text("Transcribe recordings after download")
-                        Text("Runs on this Mac with SenseVoice")
-                    }
-                    Toggle(isOn: $settings.cleanTranscripts) {
-                        Text("Clean up filler words in transcripts")
-                        Text("Hides filler words, stutters and repeats when you read, copy or export a transcript. The original text is kept; switch between Clean and Original above a transcript.")
-                    }
-                    LabeledContent("Library folder") {
-                        Button("Show in Finder") { NSWorkspace.shared.open(AppPaths.library) }
-                    }
-                    // 和心力模式设置里的是同一个设置
-                    DayStartPicker(settings: settings)
-                } header: {
-                    Text("Library")
-                } footer: {
-                    Text("The day start is used to group recordings and voice typing by day.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                .id(GeneralSettingsGroup.library.rawValue)
-                NoteSettingsSections(settings: settings, notes: model.library.notes)
-                CloudASRAndUploadSections(settings: settings, uploads: model.uploads)
-                AgentSettingsSection()
-                    .id(GeneralSettingsGroup.agents.rawValue)
-                Section("Speech models") {
-                    ModelStatusRow(models: model.models)
-                }
-                .id(GeneralSettingsGroup.about.rawValue)
-                AboutSection(updater: model.updater, settings: settings)
-            }
-            .formStyle(.grouped)
-            .tint(MacBeanTheme.accent)
-            .modifier(ScrollToSettingsAnchor(nav: model.nav, proxy: proxy))
-        }
-        .navigationTitle("Settings")
+        SettingsWindowView(model: model)
     }
 }
 
-/// 转写引擎（本机 SenseVoice vs 云端 OpenAI 兼容 ASR）与自定义 Webhook 自动上传配置
-private struct CloudASRAndUploadSections: View {
+/// 转写引擎（本机 vs 云端）与 Webhook 自动上传拆分为清晰的两个独立 Section
+private struct CloudASRSection: View {
     @Bindable var settings: Settings
-    let uploads: UploadService
     @State private var testingASR = false
     @State private var asrTestResult: String?
     @State private var asrTestOK = false
-    @State private var testingWebhook = false
-    @State private var webhookTestResult: String?
-    @State private var webhookTestOK = false
 
     private var asrPreset: CloudASRPreset? { CloudASRPreset.with(id: settings.cloudASRProvider) }
 
     var body: some View {
         Section {
-            Picker("Transcription engine", selection: $settings.transcriptionEngine) {
-                Text("On-device (SenseVoice)").tag(TranscriptionEngine.onDevice)
-                Text("Cloud Transcription API").tag(TranscriptionEngine.cloudAPI)
+            Picker("Engine", selection: $settings.transcriptionEngine) {
+                Text("On-device (Private)").tag(TranscriptionEngine.onDevice)
+                Text("Cloud transcription").tag(TranscriptionEngine.cloudAPI)
             }
             if settings.transcriptionEngine == .cloudAPI {
                 Picker("Provider", selection: Binding(
@@ -348,14 +532,10 @@ private struct CloudASRAndUploadSections: View {
                 }
                 if let preset = asrPreset, preset.isCustom {
                     TextField("Endpoint URL", text: $settings.cloudASREndpoint, prompt: Text("https://…/v1/audio/transcriptions"))
-                } else if let preset = asrPreset {
-                    LabeledContent("Endpoint", value: preset.endpoint)
-                        .font(.caption.monospaced())
-                        .foregroundStyle(MacBeanTheme.inkSecondary)
                 }
-                TextField("Model name", text: $settings.cloudASRModel, prompt: Text("whisper-1"))
+                TextField("Model", text: $settings.cloudASRModel, prompt: Text("whisper-1"))
                 SecureField("API key", text: $settings.cloudASRAPIKey)
-                TextField("Language hint (optional)", text: $settings.cloudASRLanguage, prompt: Text("zh / en"))
+                TextField("Language (optional)", text: $settings.cloudASRLanguage, prompt: Text("zh / en"))
                 HStack(spacing: 8) {
                     if testingASR {
                         ProgressView().controlSize(.small)
@@ -369,16 +549,50 @@ private struct CloudASRAndUploadSections: View {
                 }
             }
         } header: {
-            Text("Audio transcription")
+            Text("Speech engine")
         } footer: {
-            Text("On-device SenseVoice runs privately offline. Cloud API uses OpenAI-compatible multipart /v1/audio/transcriptions with verbose_json timestamps. API keys are kept in Keychain.")
+            Text("On-device recognition works completely offline. Cloud API keys are kept securely in Keychain.")
                 .font(.caption).foregroundStyle(.secondary)
         }
+    }
 
+    private func testASR() async {
+        testingASR = true
+        defer { testingASR = false }
+        guard let url = settings.cloudASRURL else {
+            asrTestOK = false
+            asrTestResult = String(localized: "Not a valid URL. Start with https://.")
+            return
+        }
+        #if DEMO || DEBUG
+        if Flavor.isFake {
+            asrTestOK = true
+            asrTestResult = String(localized: "Connected.")
+            return
+        }
+        #endif
+        if let problem = await AudioUploadClient.testEndpoint(url, apiKey: settings.cloudASRAPIKey, onPhone: false) {
+            asrTestOK = false
+            asrTestResult = String(localized: "Connection failed: \(String(describing: problem))")
+        } else {
+            asrTestOK = true
+            asrTestResult = String(localized: "Connected.")
+        }
+    }
+}
+
+private struct WebhookUploadSection: View {
+    @Bindable var settings: Settings
+    let uploads: UploadService
+    @State private var testingWebhook = false
+    @State private var webhookTestResult: String?
+    @State private var webhookTestOK = false
+
+    var body: some View {
         Section {
             Toggle(isOn: $settings.webhookUploadEnabled) {
                 Text("Auto-upload synced recordings")
-                Text("POST audio (.ogg) and metadata (JSON) to your personal server or webhook.")
+                Text("Sends audio and metadata to your personal server or webhook.")
             }
             if settings.webhookUploadEnabled {
                 TextField("Webhook URL", text: $settings.webhookEndpoint, prompt: Text("https://my-server.example.com/upload"))
@@ -419,32 +633,8 @@ private struct CloudASRAndUploadSections: View {
         } header: {
             Text("Personal server / Webhook")
         } footer: {
-            Text("If your server responds with JSON containing \"segments\" or \"summary\", OpenBean imports them automatically. Local audio is kept until upload completes.")
+            Text("Local audio is always kept until upload completes.")
                 .font(.caption).foregroundStyle(.secondary)
-        }
-    }
-
-    private func testASR() async {
-        testingASR = true
-        defer { testingASR = false }
-        guard let url = settings.cloudASRURL else {
-            asrTestOK = false
-            asrTestResult = problemText(.invalidAddress, model: settings.cloudASRModel)
-            return
-        }
-        #if DEMO || DEBUG
-        if Flavor.isFake {
-            asrTestOK = true
-            asrTestResult = String(localized: "Connected. Endpoint and key look ready.")
-            return
-        }
-        #endif
-        if let problem = await AudioUploadClient.testEndpoint(url, apiKey: settings.cloudASRAPIKey, onPhone: false) {
-            asrTestOK = false
-            asrTestResult = problemText(problem, model: settings.cloudASRModel)
-        } else {
-            asrTestOK = true
-            asrTestResult = String(localized: "Connected. Endpoint and key look ready.")
         }
     }
 
@@ -453,7 +643,7 @@ private struct CloudASRAndUploadSections: View {
         defer { testingWebhook = false }
         guard let url = settings.webhookURL else {
             webhookTestOK = false
-            webhookTestResult = problemText(.invalidAddress, model: "")
+            webhookTestResult = String(localized: "Not a valid URL. Start with https://.")
             return
         }
         #if DEMO || DEBUG
@@ -465,33 +655,10 @@ private struct CloudASRAndUploadSections: View {
         #endif
         if let problem = await AudioUploadClient.testEndpoint(url, apiKey: settings.webhookToken, onPhone: false) {
             webhookTestOK = false
-            webhookTestResult = problemText(problem, model: "")
+            webhookTestResult = String(localized: "Connection failed: \(String(describing: problem))")
         } else {
             webhookTestOK = true
             webhookTestResult = String(localized: "Server is reachable.")
-        }
-    }
-
-    private func problemText(_ p: LLMConnectionProblem, model: String) -> String {
-        switch p {
-        case .invalidAddress: return String(localized: "Not a valid URL. Start with https:// (or http:// on your local network).")
-        case .pointsToThisDevice: return String(localized: "Check the server address and port.")
-        case .needsHTTPS: return String(localized: "Internet services must use https://.")
-        case .badKey: return String(localized: "The service rejected the API key.")
-        case .noCredit: return String(localized: "The account has no credit or quota left.")
-        case .rateLimited: return String(localized: "Rate limited right now. Try again shortly.")
-        case let .modelNotFound(s):
-            return s.isEmpty ? String(localized: "Model “\(model)” was not found.")
-                             : String(localized: "Model “\(model)” not found. Available: \(s.joined(separator: ", ")).")
-        case .offline: return String(localized: "This Mac is offline.")
-        case .localNetwork: return String(localized: "Can't reach this local network address.")
-        case .cannotFindHost: return String(localized: "Can't find this server. Check the address.")
-        case .cannotConnect: return String(localized: "Connection refused. Check the address and port.")
-        case .timedOut: return String(localized: "The service took too long to answer.")
-        case .secureConnection: return String(localized: "A secure connection couldn't be made.")
-        case let .server(code): return String(localized: "Server error (HTTP \(code)).")
-        case let .unexpected(code): return String(localized: "Unexpected response (HTTP \(code)).")
-        case let .other(why): return why
         }
     }
 }

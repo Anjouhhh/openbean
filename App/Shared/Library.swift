@@ -81,18 +81,39 @@ final class LibraryStore {
     private var fieldNoteCache: [UInt32: [FieldNote]] = [:]
     /// 录音库的筛选（侧栏「录音」下面的二级项）：全部，和三种「要处理的」
     enum Filter: String, CaseIterable, Identifiable {
-        case all, onRecorder, untranscribed, todos
+        case all, onRecorder, untranscribed, todos, marked
         var id: String { rawValue }
-        /// 侧栏里的二级项（不含「全部」：点「录音」本身就是全部）
-        static let actionable: [Filter] = [.onRecorder, .untranscribed, .todos]
-        /// heart：心力模式开着时把设备叫「心力豆」
+        /// 过滤选项（不含「全部」：点「全部」或「记忆」本身就是全部）
+        static let actionable: [Filter] = [.onRecorder, .untranscribed, .todos, .marked]
+        /// 筛选胶囊短标签
+        func chipLabel(heart: Bool) -> LocalizedStringKey {
+            switch self {
+            case .all: return "All"
+            case .onRecorder: return "On Bean"
+            case .untranscribed: return "Waiting"
+            case .todos: return "To-Dos"
+            case .marked: return "Marked"
+            }
+        }
+        /// heart：心力模式开着时把设备叫「心力豆」（保留 iOS 兼容）
         func label(heart: Bool) -> LocalizedStringKey {
+            #if os(macOS)
+            switch self {
+            case .all: return "Memories"
+            case .onRecorder: return "On Bean"
+            case .untranscribed: return "Waiting"
+            case .todos: return "To-Dos"
+            case .marked: return "Marked"
+            }
+            #else
             switch self {
             case .all: return "Recordings"
             case .onRecorder: return DeviceWord.pick(heart, "On Heart bean", "On recorder")
             case .untranscribed: return "Not transcribed"
             case .todos: return "Has to-dos"
+            case .marked: return "Marked"
             }
+            #endif
         }
         var icon: String {
             switch self {
@@ -100,6 +121,7 @@ final class LibraryStore {
             case .onRecorder: return "arrow.down.circle"
             case .untranscribed: return "text.bubble"
             case .todos: return "checklist"
+            case .marked: return "flag.fill"
             }
         }
     }
@@ -232,6 +254,7 @@ final class LibraryStore {
         case .onRecorder: return !r.downloaded
         case .untranscribed: return r.downloaded && !r.transcribed
         case .todos: return !notes.openTodos(r.id).isEmpty
+        case .marked: return !marks(r.id).isEmpty
         }
     }
 

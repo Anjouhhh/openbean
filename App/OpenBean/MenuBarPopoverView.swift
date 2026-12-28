@@ -7,6 +7,8 @@ import SwiftUI
 struct MenuBarPopoverView: View {
     let model: AppModel
     let close: () -> Void
+    @State private var quickNote = ""
+    @State private var savedNoteStamp: String?
     @Environment(\.colorScheme) private var colorScheme
 
     private var device: DeviceController { model.device }
@@ -38,6 +40,10 @@ struct MenuBarPopoverView: View {
                 bindingNotice
             }
             quickActionsGrid
+            if isRecording {
+                quickFieldNoteRow
+            }
+            virtualMicRow
             if shouldShowSyncStrip {
                 syncStrip
             }
@@ -50,12 +56,62 @@ struct MenuBarPopoverView: View {
         .tint(MacBeanTheme.accent)
     }
 
+    // MARK: - Inline Field Note (during active recording)
+
+    private var quickFieldNoteRow: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Image(systemName: "note.text.badge.plus")
+                    .font(.caption)
+                    .foregroundStyle(MacBeanTheme.accent)
+                TextField("Add a field note…", text: $quickNote)
+                    .textFieldStyle(.plain)
+                    .font(.caption)
+                    .onSubmit { submitQuickNote() }
+                Button {
+                    submitQuickNote()
+                } label: {
+                    Image(systemName: "arrow.up.circle.fill")
+                        .font(.system(size: 16))
+                        .foregroundStyle(quickNote.trimmingCharacters(in: .whitespaces).isEmpty ? MacBeanTheme.inkTertiary : MacBeanTheme.accent)
+                }
+                .buttonStyle(.plain)
+                .disabled(quickNote.trimmingCharacters(in: .whitespaces).isEmpty || device.activeRecordingFileId == nil)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(cardFill))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(cardStroke, lineWidth: 0.5))
+
+            if let stamp = savedNoteStamp {
+                Text("Saved at \(stamp)")
+                    .font(.caption2)
+                    .foregroundStyle(MacBeanTheme.sage)
+                    .padding(.leading, 4)
+            }
+        }
+    }
+
+    private func submitQuickNote() {
+        let text = quickNote.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, let fileId = device.activeRecordingFileId else { return }
+        let elapsed = device.recordingStartedAt.map { max(0, Date().timeIntervalSince($0)) } ?? 0
+        library.addFieldNote(fileId, offset: elapsed, text: text)
+        quickNote = ""
+        let stamp = LibraryStore.clock(elapsed)
+        savedNoteStamp = stamp
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            if savedNoteStamp == stamp { savedNoteStamp = nil }
+        }
+    }
+
     // MARK: - Header
 
     private var headerSection: some View {
         Button {
             close()
-            model.nav.section = .recorder
+            model.nav.showingHardwareSheet = true
             model.openMain?()
         } label: {
             HStack(spacing: 12) {
@@ -104,7 +160,7 @@ struct MenuBarPopoverView: View {
     private var bindingNotice: some View {
         Button {
             close()
-            model.nav.section = .recorder
+            model.nav.showingHardwareSheet = true
             model.openMain?()
         } label: {
             HStack(spacing: 8) {
@@ -226,6 +282,94 @@ struct MenuBarPopoverView: View {
             .buttonStyle(.plain)
             .disabled(!device.isReady && !isDictating)
             .opacity(device.isReady || isDictating ? 1 : 0.5)
+        }
+    }
+
+    // MARK: - Virtual Microphone Row
+
+    private var virtualMicRow: some View {
+        let vm = model.virtualMic
+        let ready = vm.driverStatus.isReady
+        let active = vm.phase == .live
+
+        return HStack(spacing: 10) {
+            ZStack {
+                Circle()
+                    .fill((active ? MacBeanTheme.sage : MacBeanTheme.accent).opacity(active ? 0.16 : 0.10))
+                    .frame(width: 28, height: 28)
+                Image(systemName: active ? "waveform.and.mic" : "mic.badge.plus")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(active ? MacBeanTheme.sage : MacBeanTheme.accent)
+            }
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("OpenBean Microphone")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(MacBeanTheme.ink)
+                if active {
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(MacBeanTheme.well)
+                            Capsule()
+                                .fill(MacBeanTheme.sage)
+                                .frame(width: max(4, geo.size.width * CGFloat(min(1, max(0.03, vm.level)))))
+                                .animation(.linear(duration: 0.08), value: vm.level)
+                        }
+                    }
+                    .frame(height: 4)
+                } else {
+                    Text(virtualMicSubtitle(vm))
+                        .font(.caption2)
+                        .foregroundStyle(vm.clientListening ? MacBeanTheme.sage : MacBeanTheme.inkSecondary)
+                        .lineLimit(1)
+                }
+            }
+
+            Spacer(minLength: 4)
+
+            if ready {
+                Button {
+                    Task { await vm.toggle() }
+                } label: {
+                    Text(active ? "Stop" : (vm.phase == .starting ? "Starting…" : "Start"))
+                        .font(.caption.weight(.semibold))
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(active ? MacBeanTheme.signal : MacBeanTheme.accent)
+                .controlSize(.small)
+                .disabled((!device.isReady && !active) || vm.phase == .starting || vm.phase == .stopping)
+            } else {
+                Button("Set up") {
+                    close()
+                    model.nav.section = .dictation
+                    model.openMain?()
+                }
+                .font(.caption.weight(.semibold))
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+        }
+        .padding(.horizontal, 11)
+        .padding(.vertical, 9)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(cardFill)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(cardStroke, lineWidth: 0.5)
+        )
+    }
+
+    private func virtualMicSubtitle(_ vm: VirtualMicController) -> String {
+        switch vm.driverStatus {
+        case .notInstalled: return String(localized: "Driver not installed")
+        case .needsUpdate: return String(localized: "Driver update available")
+        case .installedPendingReload: return String(localized: "Restarting audio service…")
+        case .bundleMissing: return String(localized: "Driver unavailable")
+        case .ready:
+            if vm.clientListening { return String(localized: "In use by another app") }
+            return String(localized: "Ready for voice apps")
         }
     }
 
@@ -373,8 +517,7 @@ struct MenuBarPopoverView: View {
 
                 Button {
                     close()
-                    model.nav.open(.general(.top))
-                    model.openMain?()
+                    model.openSettings(.general(.top))
                 } label: {
                     Image(systemName: "gearshape")
                         .frame(width: 18, height: 18)
@@ -402,6 +545,7 @@ struct MenuBarPopoverView: View {
         if isDictating { return String(localized: "Voice typing") }
         switch device.state {
         case .ready:
+            if device.activity == .virtualMic { return String(localized: "Mac Mic Live") }
             if device.activity == .syncing { return String(localized: "Syncing") }
             if device.isInCase == true { return String(localized: "In case") }
             return String(localized: "Ready")
@@ -417,6 +561,7 @@ struct MenuBarPopoverView: View {
         if isDictating { return MacBeanTheme.accent }
         switch device.state {
         case .ready:
+            if device.activity == .virtualMic { return MacBeanTheme.sage }
             if device.activity == .syncing { return MacBeanTheme.accent }
             if device.isInCase == true { return MacBeanTheme.slate }
             return MacBeanTheme.sage

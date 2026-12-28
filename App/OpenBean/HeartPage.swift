@@ -3,112 +3,79 @@
 import OpenBeanLibrary
 import SwiftUI
 
-// MARK: - 心力模式页（侧栏第一项）
-//
-// 开着：今天的内容（标题「今天」、日期、前后翻天），右上角齿轮切到心力模式的设置。
-// 关着：一个空状态和「设置心力模式…」按钮（打开心力模式介绍，走完才开）；其他页面照普通模式工作。
-// 两种模式下打开主窗口都落在这一页。心力模式的开关只在介绍的最后一步和设置里最上面的开关。
+// MARK: - Today（侧栏第一项）
 
 struct HeartPage: View {
     let model: AppModel
 
     var body: some View {
-        let settings = model.settings, nav = model.nav
-        Group {
-            if nav.showsSettings(.heart) {
-                HeartSettings(settings: settings, notes: model.library.notes, nav: nav)
-                    .navigationTitle("Today")
-            } else {
-                TodayView(model: model)
+        TodayView(model: model)
+            .onChange(of: model.settings.heartMode) { _, now in
+                Log.write(now ? "打开全天候日记模式" : "关闭全天候日记模式")
+                if now {
+                    model.nav.day = nil
+                    model.library.notes.diary.catchUp()
+                }
             }
-        }
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                ModuleSettingsToggle(nav: nav, section: .heart, help: Text("Daily record settings"))
-            }
-        }
-        .onChange(of: settings.heartMode) { _, now in
-            Log.write(now ? "打开心力模式" : "关闭心力模式")
-            if now {
-                nav.day = nil
-                model.library.notes.diary.catchUp()
-            }
-        }
     }
 }
 
-/// 心力模式关着时整页一个空状态；按钮打开心力模式介绍
+/// 兼容旧预览与空状态调用
 struct HeartOffView: View {
     let setUp: () -> Void
 
     var body: some View {
         ContentUnavailableView {
-            Label("Heart mode is off", systemImage: "heart")
+            Label("All-day summary is off", systemImage: "sun.max")
         } description: {
-            Text("Wear it all day, put it back in its case, and it's sorted into today's record automatically. Recording and voice typing work as usual.")
+            Text("Wear your bean all day, put it back in its case, and everything is sorted into today’s record automatically.")
         } actions: {
-            Button("Set up Heart mode…", action: setUp)
+            Button("Turn on daily summary…", action: setUp)
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
         }
     }
 }
 
-/// 「今天」标题旁的小标识：心力模式开着
+/// 兼容旧引用
 struct HeartOnBadge: View {
     var body: some View {
-        Label("Heart mode on", systemImage: "heart.fill")
+        Label("Daily summary on", systemImage: "sparkles")
             .font(.caption.weight(.medium))
-            .foregroundStyle(Color.accentColor)
+            .foregroundStyle(MacBeanTheme.accent)
             .padding(.horizontal, 8).padding(.vertical, 2)
-            .background(Capsule().fill(Color.accentColor.opacity(0.12)))
+            .background(Capsule().fill(MacBeanTheme.accent.opacity(0.12)))
     }
 }
 
-/// 模块页工具栏右上角的齿轮：在页面内容和这个模块的设置之间切换（按下去的样子 = 正在看设置）
+/// 兼容旧引用（模块设置已统一整合进原生 Settings 窗口）
 struct ModuleSettingsToggle: View {
     let nav: Navigator
     let section: MainSection
     let help: Text
 
     var body: some View {
-        Toggle(isOn: Binding(get: { nav.showsSettings(section) },
-                             set: { _ in withAnimation(.easeOut(duration: 0.15)) { nav.toggleSettings(section) } })) {
+        Button {
+            AppModel.shared.openSettings(section == .dictation ? .voiceTyping(cleanUp: false) : .heart)
+        } label: {
             Label("Settings", systemImage: "gearshape")
         }
-        .toggleStyle(.button)
         .help(help)
     }
 }
 
-// MARK: - 语音输入页：记录，或语音输入的设置（快捷键、打字、润色、词表）
+// MARK: - Microphone Studio（侧栏第三项：虚拟麦克风 + 物理按键 + 语音输入）
 
 struct DictationPage: View {
     let model: AppModel
 
     var body: some View {
-        let nav = model.nav
-        Group {
-            if nav.showsSettings(.dictation) {
-                VoiceTypingSettings(settings: model.settings, nav: nav)
-            } else {
-                DictationHistoryView(log: model.log, settings: model.settings, library: model.library) {
-                    nav.open(.voiceTyping(cleanUp: false))
-                }
-            }
-        }
-        .navigationTitle("Voice typing")
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                ModuleSettingsToggle(nav: nav, section: .dictation, help: Text("Voice typing settings"))
-            }
-        }
+        MicrophoneStudioView(model: model)
     }
 }
 
-// MARK: - 设备的叫法
+// MARK: - 设置锚点滚动辅助
 
-/// 设置页里可以翻到的一组：出现时如果导航指定了它，就滚过去
 struct ScrollToSettingsAnchor: ViewModifier {
     let nav: Navigator
     let proxy: ScrollViewProxy
@@ -116,7 +83,6 @@ struct ScrollToSettingsAnchor: ViewModifier {
     func body(content: Content) -> some View {
         content.onChange(of: nav.settingsAnchor, initial: true) { _, anchor in
             guard let anchor else { return }
-            // 等这一页排好版再滚
             DispatchQueue.main.async {
                 withAnimation { proxy.scrollTo(anchor, anchor: .top) }
                 nav.settingsAnchor = nil

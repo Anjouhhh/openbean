@@ -22,7 +22,9 @@ final class AppModel {
     lazy var library = LibraryStore(device: device, settings: settings)
     var uploads: UploadService { library.uploads }
     lazy var liveListen = LiveListenController()
-    lazy var hud = HUDController(dictation: dictation)
+    lazy var virtualMic = VirtualMicController(device: device, library: library, settings: settings)
+    lazy var player = GlobalPlayerController()
+    lazy var hud = HUDController(dictation: dictation, virtualMic: virtualMic, device: device, settings: settings)
     lazy var autoSync = AutoSync(device: device, library: library, settings: settings)
     /// 词表变了就重新应用到已有的转写
     lazy var glossaryBackfill = GlossaryBackfill(library: library)
@@ -39,6 +41,7 @@ final class AppModel {
         models.onReady = { [weak self] in self?.dictation.loadRecognizer() }
         device.onEvent = { [weak self] e in
             self?.dictation.handle(e)
+            self?.virtualMic.handle(e)
             self?.autoSync.handle(e)
         }
         library.onListRefreshed = { [weak self] in self?.autoSync.listRefreshed() }
@@ -53,6 +56,11 @@ final class AppModel {
         }
         dictation.cleanupRunning = { [weak self] in self?.library.deletingFromRecorder != nil }
         dictation.syncBlocksDictation = { [weak self] in self?.library.dictationBlockMessage() }
+        dictation.stopVirtualMicIfNeeded = { [weak self] in
+            if let vm = self?.virtualMic, vm.isActive {
+                await vm.stop()
+            }
+        }
         dictation.onEntry = { [weak self] in self?.log.add($0) }
         Hotkey.shared.onPress = { [weak self] in
             guard let self else { return }
@@ -71,6 +79,7 @@ final class AppModel {
         // 心力模式同步结束的通知：点了打开心力模式页
         if Notifier.enabled { UNUserNotificationCenter.current().delegate = NotificationOpener.shared }
         device.start()
+        virtualMic.startMonitoring()
         uploads.startMonitoringNetwork()
         hud.start()
         glossaryBackfill.start()
@@ -93,13 +102,19 @@ final class AppModel {
 
     /// 主窗口打开回调（菜单栏菜单第一次渲染时登记，用于 openbean://open、settings）
     var openMain: (() -> Void)?
+    /// 打开统一设置窗口
+    var openSettingsWindow: (() -> Void)?
     /// 打开首次使用向导（菜单里的「设置向导…」）
     var openOnboarding: (() -> Void)?
 
-    /// 打开主窗口里的某处设置（设置不再是独立窗口：各模块的设置在各自的页面里，通用的在侧栏底部的「设置」页）
+    /// 打开统一原生 Settings 窗口并切换到对应分页（.recorder 则直接打开硬件面板）
     func openSettings(_ route: SettingsRoute = .general(.top)) {
         nav.open(route)
-        openMain?()
+        if case .recorder = route {
+            openMain?()
+        } else {
+            openSettingsWindow?()
+        }
     }
 
     func handle(_ url: URL) {
@@ -113,6 +128,12 @@ final class AppModel {
             if dictation.phase == .idle { Task { await dictation.toggle() } }
         case "dictate/stop":
             if dictation.phase != .idle { Task { await dictation.toggle() } }
+        case "mic/toggle", "mic":
+            Task { await virtualMic.toggle() }
+        case "mic/start":
+            if !virtualMic.isActive { Task { await virtualMic.start(manual: true) } }
+        case "mic/stop":
+            if virtualMic.isActive { Task { await virtualMic.stop() } }
         case "sync":
             Task { await library.syncAll() }
         case "open":
@@ -184,9 +205,14 @@ struct OpenBeanApp: App {
         .windowResizability(.contentSize)
         .defaultLaunchBehavior(model.settings.onboardingDone ? .suppressed : .presented)
 
-        // 心力模式介绍：已经用过 OpenBean 的人升级后第一次启动时出现；新装的人在首次使用向导之后出现（OnboardingView）；
-        // 心力模式页关着时也可以从那里打开
-        Window("Heart mode", id: "heart-intro") {
+        Window("Settings", id: "settings") {
+            SettingsWindowView(model: model)
+        }
+        .windowResizability(.contentSize)
+        .defaultLaunchBehavior(.suppressed)
+
+        // 保留旧链接与向导窗口 id
+        Window("Daily Summary", id: "heart-intro") {
             HeartIntroView(model: model)
         }
         .windowResizability(.contentSize)
@@ -285,7 +311,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
 /// 动态双态激活策略：有可见标准窗口（或用户开启「始终在 Dock 显示」）时切 `.regular`（Dock + ⌘Tab + 原生左上角菜单栏）；
 /// 关窗后自动退回 `.accessory`（仅在右上角状态栏安静待命）。
 @MainActor func syncActivationPolicy(ignoring closing: NSWindow? = nil) {
-    let standardIds = ["main", "onboarding", "heart-intro"]
+    let standardIds = ["main", "onboarding", "heart-intro", "settings"]
     let hasVisibleWindow = NSApp.windows.contains { w in
         guard w !== closing, w.isVisible, !w.isMiniaturized, !(w is NSPanel) else { return false }
         guard let raw = w.identifier?.rawValue else { return false }
@@ -297,7 +323,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
     }
 }
 
-/// 原生 macOS 左上角菜单栏（窗口打开切到 `.regular` 时自动显示）
+/// 原生 macOS 左上角菜单栏
 struct OpenBeanCommands: Commands {
     let model: AppModel
 
@@ -309,6 +335,13 @@ struct OpenBeanCommands: Commands {
             .keyboardShortcut(",", modifiers: .command)
         }
         CommandGroup(after: .newItem) {
+            Button("Search & Commands…") {
+                model.openMain?()
+                withAnimation(.easeOut(duration: 0.14)) {
+                    model.nav.showingCommandPalette.toggle()
+                }
+            }
+            .keyboardShortcut("k", modifiers: .command)
             Button("Sync Recordings") {
                 Task { await model.library.syncAll() }
             }
@@ -321,18 +354,18 @@ struct OpenBeanCommands: Commands {
                 model.openMain?()
             }
             .keyboardShortcut("1", modifiers: .command)
-            Button("Recordings") {
+            Button("Memories") {
                 model.nav.section = .library
                 model.openMain?()
             }
             .keyboardShortcut("2", modifiers: .command)
-            Button("Voice Typing") {
+            Button("Microphone") {
                 model.nav.section = .dictation
                 model.openMain?()
             }
             .keyboardShortcut("3", modifiers: .command)
-            Button(DeviceWord.title(heart: model.settings.mode.callsDeviceHeartBean)) {
-                model.nav.section = .recorder
+            Button("Bean Hardware") {
+                model.nav.showingHardwareSheet = true
                 model.openMain?()
             }
             .keyboardShortcut("4", modifiers: .command)
@@ -343,6 +376,30 @@ struct OpenBeanCommands: Commands {
                 model.openMain?()
             }
             .keyboardShortcut("t", modifiers: .command)
+            Button("Weekly Review") {
+                model.nav.section = .heart
+                model.nav.showingWeeklyReview = true
+                model.openMain?()
+            }
+        }
+        CommandMenu("Playback") {
+            Button(model.player.player.playing ? "Pause" : "Play") {
+                model.player.toggle()
+            }
+            .disabled(!model.player.isActive)
+            Button("Back 5 Seconds") {
+                model.player.skip(by: -5)
+            }
+            .disabled(!model.player.isActive)
+            Button("Forward 15 Seconds") {
+                model.player.skip(by: 15)
+            }
+            .disabled(!model.player.isActive)
+            Divider()
+            Button("Playback Speed: \(model.player.rateLabel)") {
+                model.player.cycleRate()
+            }
+            .disabled(!model.player.isActive)
         }
         CommandMenu("Bean") {
             let isRecording = model.device.isRecording || model.device.info?.recording == true
@@ -361,14 +418,19 @@ struct OpenBeanCommands: Commands {
             .keyboardShortcut("r", modifiers: [.command, .option])
             .disabled(!model.device.isReady)
 
+            Button(model.virtualMic.isActive ? "Stop OpenBean Microphone" : "Start OpenBean Microphone") {
+                Task { await model.virtualMic.toggle() }
+            }
+            .disabled(!model.device.isReady && !model.virtualMic.isActive)
+
             Button(model.dictation.phase == .idle ? "Start Voice Typing" : "Stop Voice Typing") {
                 Task { await model.dictation.toggle() }
             }
             .disabled(!model.device.isReady && model.dictation.phase == .idle)
 
             Divider()
-            Button("Open Hardware Studio") {
-                model.nav.section = .recorder
+            Button("Open Bean Hardware") {
+                model.nav.showingHardwareSheet = true
                 model.openMain?()
             }
         }
@@ -402,8 +464,9 @@ struct OpenWindowBinder: View {
     var body: some View {
         Color.clear.frame(width: 1, height: 1).onAppear {
             model.openMain = { openWindow(id: "main"); bringToFront("main") }
+            model.openSettingsWindow = { openWindow(id: "settings"); bringToFront("settings") }
             model.openOnboarding = { openWindow(id: "onboarding"); bringToFront("onboarding") }
-            Log.write("菜单栏图标：已登记打开主窗口的方法")
+            Log.write("菜单栏图标：已登记打开主窗口与设置窗口的方法")
         }
     }
 }

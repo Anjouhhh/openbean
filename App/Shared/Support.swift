@@ -40,7 +40,7 @@ enum AppPaths {
             try? """
             # One term per line (names, product names, jargon). OpenBean fixes same-sounding words to these; clean-up prefers them too.
             # A word it keeps mishearing: write the term, an equals sign, then what it hears, separated by commas:
-            #   Claude Code = cloud code, 克劳德 code
+            #   OpenBean = open been, 欧本豆
             # English aliases ignore case, spaces and hyphens and match whole words; Chinese ones must match exactly.
 
             """.write(to: glossary, atomically: true, encoding: .utf8)
@@ -170,6 +170,26 @@ final class Settings {
     /// 始终在 Dock 显示图标（关着时仅打开窗口期间出现在 Dock / 菜单栏，关窗后静默退回右上角状态栏）
     var alwaysShowInDock: Bool { didSet { d.set(alwaysShowInDock, forKey: "alwaysShowInDock"); onDockPolicyChange?() } }
     @ObservationIgnored var onDockPolicyChange: (() -> Void)?
+    /// 虚拟麦克风：有 App 使用 OpenBean Microphone 时自动开启录音豆推流
+    var virtualMicAutoStart: Bool { didSet { d.set(virtualMicAutoStart, forKey: "virtualMicAutoStart") } }
+    /// 虚拟麦克风：停止后自动删除本次新建的临时录音
+    var virtualMicAutoDelete: Bool { didSet { d.set(virtualMicAutoDelete, forKey: "virtualMicAutoDelete") } }
+    /// 虚拟麦克风：输入增益（1.0...3.0，默认 2.0）
+    var virtualMicGain: Double { didSet { d.set(virtualMicGain, forKey: "virtualMicGain") } }
+    /// 虚拟麦克风：有其他 App 调用时显示底部轻胶囊
+    var virtualMicShowHUD: Bool { didSet { d.set(virtualMicShowHUD, forKey: "virtualMicShowHUD") } }
+    /// 录音豆物理按键动作
+    var beanButtonAction: BeanButtonAction {
+        didSet {
+            d.set(beanButtonAction.rawValue, forKey: "beanButtonAction")
+            let dictates = (beanButtonAction == .voiceTyping)
+            if buttonDictates != dictates { buttonDictates = dictates }
+        }
+    }
+    /// 「触发 Mac 语音快捷键」模式下发送的组合键
+    var externalVoiceShortcut: ExternalVoiceShortcut {
+        didSet { d.set(externalVoiceShortcut.rawValue, forKey: "externalVoiceShortcut") }
+    }
     #endif
     var autoTranscribe: Bool { didSet { d.set(autoTranscribe, forKey: "autoTranscribe") } }
     /// 录音转写显示干净版（去语气词、口吃和重复，见 TranscriptCleaner）；复制、导出、笔记里的转写也跟着它。
@@ -269,7 +289,15 @@ final class Settings {
                               "diaryFolder": "",
                               "deleteDictationAudio": Self.deleteDictationAudioDefault])
         #if os(macOS)
-        d.register(defaults: ["hotkey": Hotkey.Preset.optionSpace.rawValue, "alwaysShowInDock": false])
+        d.register(defaults: [
+            "hotkey": Hotkey.Preset.optionSpace.rawValue,
+            "alwaysShowInDock": false,
+            "virtualMicAutoStart": true,
+            "virtualMicAutoDelete": true,
+            "virtualMicGain": 2.0,
+            "virtualMicShowHUD": true,
+            "externalVoiceShortcut": ExternalVoiceShortcut.optionSpace.rawValue,
+        ])
         #endif
         typeIntoApp = d.bool(forKey: "typeIntoApp")
         polishEnabled = d.bool(forKey: "polishEnabled")
@@ -300,6 +328,16 @@ final class Settings {
         hotkey = Hotkey.Preset(rawValue: d.string(forKey: "hotkey") ?? "") ?? .optionSpace
         hotkeyCustom = d.data(forKey: "hotkeyCustom").flatMap { try? JSONDecoder().decode(Hotkey.Combo.self, from: $0) }
         alwaysShowInDock = d.bool(forKey: "alwaysShowInDock")
+        virtualMicAutoStart = d.bool(forKey: "virtualMicAutoStart")
+        virtualMicAutoDelete = d.bool(forKey: "virtualMicAutoDelete")
+        virtualMicGain = min(3.0, max(1.0, d.double(forKey: "virtualMicGain")))
+        virtualMicShowHUD = d.bool(forKey: "virtualMicShowHUD")
+        externalVoiceShortcut = ExternalVoiceShortcut(rawValue: d.string(forKey: "externalVoiceShortcut") ?? "") ?? .optionSpace
+        if let rawAction = d.string(forKey: "beanButtonAction"), let action = BeanButtonAction(rawValue: rawAction) {
+            beanButtonAction = action
+        } else {
+            beanButtonAction = d.bool(forKey: "buttonDictates") ? .voiceTyping : .recordOnly
+        }
         #endif
         autoTranscribe = d.bool(forKey: "autoTranscribe")
         cleanTranscripts = d.bool(forKey: "cleanTranscripts")
@@ -403,3 +441,51 @@ enum Flavor {
     /// 菜单栏图标旁的小标记：开发版 D，演示版 DEMO
     static var badge: String? { isDemo ? "DEMO" : isDev ? "D" : nil }
 }
+
+#if os(macOS)
+/// What happens when the user presses the physical button on the bean.
+enum BeanButtonAction: String, CaseIterable, Identifiable {
+    case recordOnly
+    case voiceTyping
+    case macShortcut
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .recordOnly: return String(localized: "Record only")
+        case .voiceTyping: return String(localized: "Voice typing")
+        case .macShortcut: return String(localized: "Mac shortcut")
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .recordOnly: return String(localized: "Captures audio directly to your bean and syncs it later.")
+        case .voiceTyping: return String(localized: "Dictates straight into the active app using on-device speech recognition.")
+        case .macShortcut: return String(localized: "Opens OpenBean Microphone and presses your voice app’s shortcut.")
+        }
+    }
+}
+
+/// Global keyboard shortcut pressed to wake an external voice app (Doubao, WeType, macOS Dictation).
+enum ExternalVoiceShortcut: String, CaseIterable, Identifiable {
+    case optionSpace
+    case controlSpace
+    case commandShiftSpace
+    case leftOptionCommand
+    case fnKey
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .optionSpace: return "⌥ Space"
+        case .controlSpace: return "⌃ Space"
+        case .commandShiftSpace: return "⇧⌘ Space"
+        case .leftOptionCommand: return "Left ⌥ + Left ⌘"
+        case .fnKey: return "Globe / fn"
+        }
+    }
+}
+#endif

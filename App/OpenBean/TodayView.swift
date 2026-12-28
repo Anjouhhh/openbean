@@ -65,6 +65,7 @@ struct TodayView: View {
     @State private var showPicker = false
     @State private var dictationExpanded = false
     @State private var showLiveListen = false
+    @State private var copiedToday = false
 
     private var library: LibraryStore { model.library }
     private var boundary: DayBoundary { DayBoundary(startHour: model.settings.dayStartHour) }
@@ -74,54 +75,77 @@ struct TodayView: View {
         let day = model.nav.day.map { min($0, today) } ?? today
         let digest = DayDigest(day: day, boundary: boundary, library: library, log: model.log)
         let firstRun = library.recordings.allSatisfy(\.isDictation) && model.log.entries.isEmpty
-
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                header(day: day, today: today)
-                TodayWeekRibbon(
-                    selectedDay: day,
-                    today: today,
-                    boundary: boundary,
-                    library: library
-                ) { picked in
-                    go(picked, today: today)
-                }
-
-                if day == today {
-                    HeartSyncStrip(progress: library.progress) { model.nav.open(.voiceTyping(cleanUp: true)) }
-                    TodayDeviceLine(device: model.device, library: library) {
-                        model.nav.section = .recorder
-                    } openLiveListen: {
-                        showLiveListen = true
-                    }
-                }
-
-                if firstRun {
-                    GettingStarted(model: model)
-                } else if digest.recordings.isEmpty {
-                    emptyDay(day: day, today: today)
-                } else {
-                    attention(digest)
-                    TodayMarkedMomentsStrip(recordings: digest.recordings, library: library) { rid in
-                        model.nav.show(recording: rid, in: library)
-                    }
-                    TodayDiarySection(model: model, day: day, digest: digest)
-                    todos(digest)
-                    timeline(digest)
-                }
-
-                if !digest.dictation.isEmpty {
-                    dictationRow(digest.dictation)
-                }
-            }
-            .frame(maxWidth: 700, alignment: .leading)
-            .padding(.horizontal, 36)
-            .padding(.vertical, 26)
-            .frame(maxWidth: .infinity)
+        let inspectedRec = model.nav.inspectedRecordingId.flatMap { id in
+            library.recordings.first(where: { $0.id == id })
         }
-        .background(MacBeanTheme.canvas)
-        .scrollEdgeEffectStyle(.soft, for: .top)
-        .navigationTitle("Today")
+
+        HStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    header(day: day, today: today, digest: digest, hasContent: !digest.recordings.isEmpty || !digest.dictation.isEmpty)
+
+                    TodayWeekRibbon(
+                        selectedDay: day,
+                        today: today,
+                        boundary: boundary,
+                        library: library
+                    ) { picked in
+                        go(picked, today: today)
+                    }
+
+                    if day == today {
+                        HeartSyncStrip(progress: library.progress) { model.openSettings(.voiceTyping(cleanUp: true)) }
+                        TodayDeviceLine(device: model.device, library: library) {
+                            model.nav.showingHardwareSheet = true
+                        } openLiveListen: {
+                            showLiveListen = true
+                        }
+                    }
+
+                    if firstRun {
+                        GettingStarted(model: model)
+                    } else if digest.recordings.isEmpty {
+                        emptyDay(day: day, today: today)
+                    } else {
+                        attention(digest)
+                        TodayMarkedMomentsStrip(recordings: digest.recordings, library: library) { rid, offset in
+                            model.nav.inspect(rid, seek: offset)
+                        }
+                        TodayDiarySection(model: model, day: day, digest: digest)
+                        todos(digest)
+                        timeline(digest)
+                    }
+
+                    if !digest.dictation.isEmpty {
+                        dictationRow(digest.dictation)
+                    }
+                }
+                .frame(maxWidth: 740, alignment: .leading)
+                .padding(.horizontal, 36)
+                .padding(.vertical, 26)
+                .padding(.bottom, model.player.isActive ? 76 : 16)
+                .frame(maxWidth: .infinity)
+            }
+            .background(MacBeanTheme.canvas)
+            .scrollEdgeEffectStyle(.soft, for: .top)
+
+            if let rec = inspectedRec {
+                MacHairline().frame(width: 0.5).frame(maxHeight: .infinity)
+                    .background(MacBeanTheme.hairline)
+                TodayInspectorView(
+                    model: model,
+                    recording: rec,
+                    initialSeek: model.nav.inspectedSeekTime
+                ) {
+                    model.nav.closeInspector()
+                }
+                .id(rec.id)
+                .frame(width: 390)
+                .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
+        }
+        .animation(.spring(response: 0.28, dampingFraction: 0.86), value: model.nav.inspectedRecordingId)
+        .navigationTitle(day.formatted(.dateTime.year().month(.wide)))
         .toolbar { toolbar(day: day, today: today) }
         .sheet(isPresented: $showLiveListen) {
             MacLiveListenSheet(model: model)
@@ -139,16 +163,49 @@ struct TodayView: View {
         return day.formatted(.dateTime.month().day().weekday(.wide))
     }
 
-    private func header(day: Date, today: Date) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(verbatim: day.formatted(.dateTime.year().month().day().weekday(.wide)) + " · "
-                 + String(localized: "starts at \(startLabel)"))
-                .font(.callout)
-                .foregroundStyle(MacBeanTheme.inkSecondary)
-            Text(title(day: day, today: today))
-                .font(MacBeanTheme.pageTitle)
-                .foregroundStyle(MacBeanTheme.ink)
-                .accessibilityAddTraits(.isHeader)
+    private func header(day: Date, today: Date, digest: DayDigest, hasContent: Bool) -> some View {
+        HStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: day.formatted(.dateTime.year().month().day().weekday(.wide)) + " · "
+                     + String(localized: "starts at \(startLabel)"))
+                    .font(.callout)
+                    .foregroundStyle(MacBeanTheme.inkSecondary)
+                Text(title(day: day, today: today))
+                    .font(MacBeanTheme.pageTitle)
+                    .foregroundStyle(MacBeanTheme.ink)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            Spacer()
+            HStack(spacing: 8) {
+                if hasContent {
+                    Button {
+                        let md = ContextExporter.exportDay(day: day, digest: digest, library: library)
+                        ContextExporter.copy(md)
+                        withAnimation { copiedToday = true }
+                        Task {
+                            try? await Task.sleep(for: .seconds(1.8))
+                            withAnimation { copiedToday = false }
+                        }
+                    } label: {
+                        Label(copiedToday ? "Copied" : "Copy for AI", systemImage: copiedToday ? "checkmark" : "doc.on.doc")
+                            .font(.caption.weight(.medium))
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(copiedToday ? MacBeanTheme.sage : MacBeanTheme.accent)
+                    .controlSize(.small)
+                    .help("Copy today’s summary, to-dos, and transcripts as Markdown")
+                }
+
+                Button {
+                    model.nav.showingWeeklyReview = true
+                } label: {
+                    Label("This Week", systemImage: "calendar.badge.clock")
+                        .font(.caption.weight(.medium))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .help("Open 7-day summary & open to-dos")
+            }
         }
     }
 
@@ -264,13 +321,13 @@ struct TodayView: View {
                         switch b {
                         case let .recording(r):
                             TodayRecordingBlock(recording: r, library: library) {
-                                model.nav.show(recording: r.id, in: library)
+                                model.nav.inspect(r.id)
                             }
                             .padding(.horizontal, 16)
                             .padding(.vertical, 12)
                         case let .conversation(r, c):
                             TodayConversationBlock(recording: r, conversation: c) {
-                                model.nav.show(recording: r.id, in: library)
+                                model.nav.inspect(r.id, seek: c.start)
                             }
                             .padding(.horizontal, 16)
                             .padding(.vertical, 12)
@@ -333,33 +390,114 @@ struct TodayView: View {
     // MARK: 空日期
 
     private func emptyDay(day: Date, today: Date) -> some View {
-        MacPaperCard(padding: 24) {
-            VStack(alignment: .leading, spacing: 10) {
-                Text(day == today ? "No recordings yet today" : "No recordings on this day")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(MacBeanTheme.ink)
-                Text("Recordings from the bean appear here automatically by day after syncing.")
-                    .font(.callout)
-                    .foregroundStyle(MacBeanTheme.inkSecondary)
-                if let prev = DayDigest.previousDay(before: day, boundary: boundary, library: library) {
-                    Button {
-                        model.nav.day = prev
-                    } label: {
-                        Label {
-                            Text("Previous day with recordings: \(prev.formatted(.dateTime.month().day().weekday(.wide)))")
-                        } icon: {
-                            Image(systemName: "chevron.left")
+        let recent = day == today
+            ? Array(library.recordings.filter { !$0.isDictation }.prefix(3))
+            : []
+
+        return VStack(alignment: .leading, spacing: 18) {
+            MacPaperCard(padding: 24) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(day == today ? "Quiet day so far" : "No memories on this day")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(MacBeanTheme.ink)
+                    Text("Press your bean to start capturing. Everything syncs here automatically.")
+                        .font(.callout)
+                        .foregroundStyle(MacBeanTheme.inkSecondary)
+
+                    HStack(spacing: 10) {
+                        Button {
+                            model.nav.section = .dictation
+                        } label: {
+                            Label("Open Microphone", systemImage: "waveform.and.mic")
+                                .font(.caption.weight(.medium))
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+
+                        Button {
+                            model.nav.section = .library
+                        } label: {
+                            Label("Browse Memories", systemImage: "waveform")
+                                .font(.caption.weight(.medium))
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+
+                        Spacer()
+
+                        if let prev = DayDigest.previousDay(before: day, boundary: boundary, library: library) {
+                            Button {
+                                model.nav.day = prev
+                            } label: {
+                                Label {
+                                    Text("Previous day: \(prev.formatted(.dateTime.month().day().weekday(.abbreviated)))")
+                                } icon: {
+                                    Image(systemName: "chevron.left")
+                                }
+                                .font(.caption)
+                            }
+                            .buttonStyle(.link)
                         }
                     }
-                    .buttonStyle(.link)
-                    .padding(.top, 4)
+                    .padding(.top, 2)
+                }
+            }
+
+            if !recent.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    MacSectionKicker(title: "Recent memories")
+                        .padding(.horizontal, 4)
+                    MacPaperCard(padding: 0) {
+                        VStack(spacing: 0) {
+                            ForEach(Array(recent.enumerated()), id: \.element.id) { idx, r in
+                                Button {
+                                    model.nav.inspect(r.id)
+                                } label: {
+                                    HStack(spacing: 12) {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(r.displayTitle)
+                                                .font(.callout.weight(.medium))
+                                                .foregroundStyle(MacBeanTheme.ink)
+                                                .lineLimit(1)
+                                            if let snippet = library.notes.cachedSummary(r.id)?.summary ?? library.snippet(r.id),
+                                               !snippet.isEmpty {
+                                                Text(snippet)
+                                                    .font(.caption)
+                                                    .foregroundStyle(MacBeanTheme.inkSecondary)
+                                                    .lineLimit(1)
+                                            }
+                                        }
+                                        Spacer(minLength: 8)
+                                        VStack(alignment: .trailing, spacing: 2) {
+                                            Text(RelativeDate.name(r.start))
+                                                .font(.caption2)
+                                                .foregroundStyle(MacBeanTheme.inkTertiary)
+                                            Text(LibraryStore.clock(r.duration))
+                                                .font(.caption2.monospacedDigit())
+                                                .foregroundStyle(MacBeanTheme.inkTertiary)
+                                        }
+                                        Image(systemName: "chevron.right")
+                                            .font(.caption2.weight(.semibold))
+                                            .foregroundStyle(MacBeanTheme.inkTertiary)
+                                    }
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 12)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                if idx < recent.count - 1 {
+                                    MacHairline(leading: 16)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 }
 
-// MARK: - 7 天无边框横向日期带
+// MARK: - 7 天无边框横向日期带（纯数字日期，对齐卡片宽度）
 
 struct TodayWeekRibbon: View {
     let selectedDay: Date
@@ -367,9 +505,13 @@ struct TodayWeekRibbon: View {
     let boundary: DayBoundary
     let library: LibraryStore
     let select: (Date) -> Void
+    @State private var hoveredDay: Date?
 
     private var days: [Date] {
-        (-6...0).map { boundary.day(today, offsetBy: $0) }
+        let weekday = boundary.calendar.component(.weekday, from: selectedDay) // 1=Sun, 2=Mon...7=Sat
+        let offsetFromMonday = (weekday + 5) % 7
+        let monday = boundary.day(selectedDay, offsetBy: -offsetFromMonday)
+        return (0..<7).map { boundary.day(monday, offsetBy: $0) }
     }
 
     private func hasRecordings(_ day: Date) -> Bool {
@@ -378,46 +520,64 @@ struct TodayWeekRibbon: View {
     }
 
     var body: some View {
-        HStack(spacing: 6) {
-            ForEach(days, id: \.self) { d in
-                let isSelected = d == selectedDay
-                let isToday = d == today
-                let active = hasRecordings(d)
+        MacPaperCard(padding: 8, radius: 14) {
+            HStack(spacing: 4) {
+                ForEach(days, id: \.self) { d in
+                    let isSelected = d == selectedDay
+                    let isToday = d == today
+                    let isFuture = d > today
+                    let active = !isFuture && hasRecordings(d)
+                    let isHovered = !isFuture && hoveredDay == d
+                    let dayNumber = Calendar.current.component(.day, from: d)
 
-                Button {
-                    withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
-                        select(d)
-                    }
-                } label: {
-                    VStack(spacing: 5) {
-                        Text(d.formatted(.dateTime.weekday(.narrow)))
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(isSelected ? MacBeanTheme.accent : MacBeanTheme.inkTertiary)
+                    Button {
+                        withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                            select(d)
+                        }
+                    } label: {
+                        VStack(spacing: 5) {
+                            Text(d.formatted(.dateTime.weekday(.narrow)))
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(
+                                    isFuture ? MacBeanTheme.inkTertiary.opacity(0.45)
+                                    : (isSelected ? MacBeanTheme.accent : MacBeanTheme.inkTertiary)
+                                )
 
-                        Text(d.formatted(.dateTime.day()))
-                            .font(.system(size: 14, weight: isSelected || isToday ? .semibold : .regular).monospacedDigit())
-                            .foregroundStyle(isSelected ? .white : (isToday ? MacBeanTheme.accent : MacBeanTheme.ink))
-                            .frame(width: 30, height: 30)
-                            .background {
-                                if isSelected {
-                                    Circle().fill(MacBeanTheme.accent)
-                                } else if isToday {
-                                    Circle().strokeBorder(MacBeanTheme.accent.opacity(0.4), lineWidth: 1)
+                            Text(verbatim: "\(dayNumber)")
+                                .font(.system(size: 14, weight: isSelected || isToday ? .semibold : .regular).monospacedDigit())
+                                .fixedSize()
+                                .foregroundStyle(
+                                    isFuture ? MacBeanTheme.inkTertiary.opacity(0.45)
+                                    : (isSelected ? .white : (isToday ? MacBeanTheme.accent : MacBeanTheme.ink))
+                                )
+                                .frame(width: 34, height: 34)
+                                .background {
+                                    if isSelected {
+                                        Circle().fill(MacBeanTheme.accent)
+                                    } else if isToday {
+                                        Circle().strokeBorder(MacBeanTheme.accent.opacity(0.45), lineWidth: 1.2)
+                                    } else if isHovered {
+                                        Circle().fill(MacBeanTheme.well)
+                                    }
                                 }
-                            }
 
-                        Circle()
-                            .fill(active ? (isSelected ? MacBeanTheme.accent : MacBeanTheme.accent.opacity(0.55)) : Color.clear)
-                            .frame(width: 4, height: 4)
+                            Circle()
+                                .fill(active ? (isSelected ? MacBeanTheme.accent : MacBeanTheme.accent.opacity(0.55)) : Color.clear)
+                                .frame(width: 4, height: 4)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 4)
+                        .contentShape(Rectangle())
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
-                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
+                    .disabled(isFuture)
+                    .onHover { hovering in
+                        guard !isFuture else { return }
+                        hoveredDay = hovering ? d : (hoveredDay == d ? nil : hoveredDay)
+                    }
                 }
-                .buttonStyle(.plain)
             }
         }
-        .padding(.vertical, 2)
     }
 }
 
@@ -426,7 +586,7 @@ struct TodayWeekRibbon: View {
 struct TodayMarkedMomentsStrip: View {
     let recordings: [Recording]
     let library: LibraryStore
-    let open: (UInt32) -> Void
+    let open: (UInt32, Double) -> Void
 
     private struct Moment: Identifiable {
         let id: String
@@ -455,7 +615,7 @@ struct TodayMarkedMomentsStrip: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(items) { m in
-                            Button { open(m.recordingId) } label: {
+                            Button { open(m.recordingId, m.offset) } label: {
                                 HStack(spacing: 6) {
                                     Image(systemName: "flag.fill")
                                         .font(.system(size: 10, weight: .semibold))

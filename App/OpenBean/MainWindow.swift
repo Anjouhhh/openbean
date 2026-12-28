@@ -10,20 +10,22 @@ import SwiftUI
 enum MainSection: String, CaseIterable, Identifiable, Hashable {
     case heart, library, dictation, recorder, settings
     var id: String { rawValue }
-    /// 侧栏上面的模块（⌘1–⌘4）。「设置」在侧栏底部（⌘,）
-    static let pages: [MainSection] = [.heart, .library, .dictation, .recorder]
-    /// 链接里的名字：0.4 以前的「概览」、0.5 以前的「今天」现在都是心力模式页
+    /// 侧栏仅保留三个纯净的核心空间：Today（⌘1）、Memories（⌘2）、Microphone（⌘3）。
+    /// 硬件详情通过底部卡片弹窗打开（⌘4），设置通过原生 Settings 窗口打开（⌘,）。
+    static let pages: [MainSection] = [.heart, .library, .dictation]
+    /// 链接里的名字兼容旧版本
     init?(link: String) {
         if link == "overview" || link == "today" { self = .heart; return }
+        if link == "memories" { self = .library; return }
+        if link == "microphone" || link == "mic" { self = .dictation; return }
         self.init(rawValue: link)
     }
-    /// 侧栏里的名字。录音豆那一项随模式改叫法（心力模式下是「心力豆」）
     func title(heart: Bool) -> LocalizedStringKey {
         switch self {
         case .heart: return "Today"
-        case .library: return "Recordings"
-        case .dictation: return "Voice typing"
-        case .recorder: return DeviceWord.title(heart: heart)
+        case .library: return "Memories"
+        case .dictation: return "Microphone"
+        case .recorder: return "Bean"
         case .settings: return "Settings"
         }
     }
@@ -31,50 +33,114 @@ enum MainSection: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .heart: return "sun.max"
         case .library: return "waveform"
-        case .dictation: return "keyboard"
+        case .dictation: return "waveform.and.mic"
         case .recorder: return "mic"
         case .settings: return "gearshape"
         }
     }
-    /// 有自己设置的模块页：工具栏右上角一个齿轮，在页面内容和这个模块的设置之间切换
-    var hasModuleSettings: Bool { self == .heart || self == .dictation }
+    var hasModuleSettings: Bool { false }
+}
+
+/// 原生 Settings 窗口的 5 个清晰分页
+enum SettingsTab: String, CaseIterable, Identifiable, Hashable {
+    case general
+    case microphone
+    case intelligence
+    case syncPrivacy
+    case assistants
+
+    var id: String { rawValue }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .general: return "General"
+        case .microphone: return "Microphone"
+        case .intelligence: return "Intelligence"
+        case .syncPrivacy: return "Sync & Privacy"
+        case .assistants: return "Assistants"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .general: return "gearshape"
+        case .microphone: return "mic"
+        case .intelligence: return "sparkles"
+        case .syncPrivacy: return "arrow.triangle.2.circlepath"
+        case .assistants: return "terminal"
+        }
+    }
 }
 
 @MainActor @Observable
 final class Navigator {
     var section: MainSection = .heart
-    /// 心力模式页看的是哪一天（那个日历日的 0 点）；nil = 今天（跟着时间走，过了凌晨 4 点自动换天）
+    /// Today 看的是哪一天（那个日历日的 0 点）；nil = 今天
     var day: Date?
-    /// 哪些模块页这会儿显示的是设置（心力模式、语音输入）
+    /// 保留兼容性（旧预览/脚本）
     var showingSettings: Set<MainSection> = []
-    /// 设置要翻到的那一组（链接、别处的「…设置」按钮指定）；页面滚过去后清掉
+    /// Settings 窗口当前分页
+    var settingsTab: SettingsTab = .general
+    /// 设置要翻到的那一组（ScrollViewReader id）
     var settingsAnchor: String?
-    /// 刚从别处跳过来的录音：那一行亮一下，提示「你在这」
+    /// 刚从别处跳过来的录音：那一行亮一下
     var flash: UInt32?
+    /// Today 右侧滑出式检视器当前查看的录音
+    var inspectedRecordingId: UInt32?
+    var inspectedSeekTime: Double?
+    /// 底部硬件卡片弹窗（Bean Hardware Sheet）
+    var showingHardwareSheet = false
+    /// 本周回顾弹窗
+    var showingWeeklyReview = false
+    /// 全局 ⌘K 命令面板
+    var showingCommandPalette = false
 
-    /// 回到首页：始终落在「今天」
     func goHome(_ mode: ModeDefaults) {
         section = .heart
         showingSettings.remove(.heart)
         day = nil
     }
 
-    /// 打开某处的设置（openbean://settings/<名字>、⌘,、菜单「设置…」、页面里的「…设置」按钮）
+    func inspect(_ id: UInt32, seek: Double? = nil) {
+        inspectedSeekTime = seek
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+            inspectedRecordingId = id
+        }
+    }
+
+    func closeInspector() {
+        withAnimation(.easeOut(duration: 0.18)) {
+            inspectedRecordingId = nil
+            inspectedSeekTime = nil
+        }
+    }
+
+    /// 打开某处的设置（映射至统一 Settings 窗口的分页或硬件弹窗）
     func open(_ route: SettingsRoute) {
         switch route {
         case .heart:
-            section = .heart
-            showingSettings.insert(.heart)
+            settingsTab = .intelligence
             settingsAnchor = nil
         case let .voiceTyping(cleanUp):
-            section = .dictation
-            showingSettings.insert(.dictation)
-            settingsAnchor = cleanUp ? SettingsAnchor.cleanUp : nil
+            if cleanUp {
+                settingsTab = .intelligence
+                settingsAnchor = SettingsAnchor.cleanUp
+            } else {
+                settingsTab = .microphone
+                settingsAnchor = nil
+            }
         case .recorder:
-            section = .recorder
+            showingHardwareSheet = true
             settingsAnchor = SettingsAnchor.recorderSync
         case let .general(group):
-            section = .settings
+            switch group {
+            case .top, .about:
+                settingsTab = .general
+            case .library:
+                settingsTab = .intelligence
+            case .agents:
+                settingsTab = .assistants
+            }
             settingsAnchor = group == .top ? nil : group.rawValue
         }
     }
@@ -86,7 +152,6 @@ final class Navigator {
     }
 
     func show(recording id: UInt32, in library: LibraryStore) {
-        // 当前筛选里看不到这条就回到「全部」
         if let r = library.recordings.first(where: { $0.id == id }), !library.includes(r, in: library.filter) { library.filter = .all }
         library.selection = id
         section = .library
@@ -113,26 +178,56 @@ struct MainView: View {
 
     var body: some View {
         @Bindable var nav = model.nav
-        NavigationSplitView(columnVisibility: $columns) {
-            NavSidebar(model: model, section: $nav.section)
-                .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 260)
-        } detail: {
-            page(nav.section)
-                .id(nav.section)
-                .transition(.opacity)
-                // 整个窗口只有这一个同步入口：每一页的工具栏右边都是它
-                .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
-                        SyncToolbarButton(device: model.device, library: model.library)
+        ZStack {
+            NavigationSplitView(columnVisibility: $columns) {
+                NavSidebar(model: model, section: $nav.section)
+                    .navigationSplitViewColumnWidth(min: 208, ideal: 224, max: 270)
+            } detail: {
+                page(nav.section)
+                    .id(nav.section)
+                    .transition(.opacity)
+                    .overlay(alignment: .bottom) {
+                        GlobalMiniPlayerBar(model: model)
                     }
-                    // macOS 26.1 起可以加 .visibilityPriority(.high)，部署目标是 26.0，先不用
+                    .animation(.spring(response: 0.28, dampingFraction: 0.86), value: model.player.activeRecording?.id)
+                    .toolbar {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button {
+                                withAnimation(.easeOut(duration: 0.14)) {
+                                    model.nav.showingCommandPalette.toggle()
+                                }
+                            } label: {
+                                Label("Search", systemImage: "magnifyingglass")
+                            }
+                            .help("Search & Commands (⌘K)")
+                        }
+                        ToolbarItem(placement: .primaryAction) {
+                            SyncToolbarButton(device: model.device, library: model.library)
+                        }
+                    }
+            }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: nav.section)
+
+            if nav.showingCommandPalette {
+                CommandPaletteView(model: model) {
+                    withAnimation(.easeOut(duration: 0.12)) {
+                        nav.showingCommandPalette = false
+                    }
                 }
+                .transition(.opacity)
+                .zIndex(50)
+            }
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: nav.section)
+        .animation(.easeOut(duration: 0.14), value: nav.showingCommandPalette)
         .tint(MacBeanTheme.accent)
-        .frame(minWidth: 960, minHeight: 600)
+        .frame(minWidth: 960, minHeight: 620)
         .background { shortcuts }
-        // 打开窗口时顺手看一眼设备上有没有新录音：不在工具栏上转圈
+        .sheet(isPresented: $nav.showingHardwareSheet) {
+            BeanHardwareSheet(model: model)
+        }
+        .sheet(isPresented: $nav.showingWeeklyReview) {
+            WeeklyReviewSheet(model: model)
+        }
         .task { await model.library.refreshDeviceList(quiet: true) }
         .onAppear { NSApp.activate() }
     }
@@ -144,8 +239,8 @@ struct MainView: View {
         case .dictation: DictationPage(model: model)
         case .recorder:
             DeviceView(device: model.device, dictation: model.dictation, library: model.library, settings: model.settings, liveListen: model.liveListen)
-                .navigationTitle(DeviceWord.title(heart: model.settings.mode.callsDeviceHeartBean))
-        case .settings: GeneralSettingsPage(model: model)
+                .navigationTitle("Bean")
+        case .settings: SettingsWindowView(model: model)
         }
     }
 
@@ -170,53 +265,96 @@ enum SidebarTag: Hashable {
 struct NavSidebar: View {
     let model: AppModel
     @Binding var section: MainSection
-    @State private var libraryExpanded = true
 
     private var library: LibraryStore { model.library }
-    private var heart: Bool { model.settings.mode.callsDeviceHeartBean }
+    private var pendingCount: Int { library.count(.onRecorder) }
+    private var micLive: Bool {
+        model.virtualMic.phase == .live || model.dictation.phase == .listening || model.dictation.phase == .starting
+    }
 
-    private var selection: Binding<SidebarTag?> {
-        Binding(get: {
-            section == .library && library.filter != .all ? .filter(library.filter) : .page(section)
-        }, set: { tag in
-            switch tag {
-            case let .page(s): if s == .library { library.filter = .all }; section = s
-            case let .filter(f): library.filter = f; section = .library
-            case nil: break
-            }
-        })
+    private var selection: Binding<MainSection?> {
+        Binding(
+            get: { section == .recorder || section == .settings ? nil : section },
+            set: { s in if let s { section = s } }
+        )
     }
 
     var body: some View {
         List(selection: selection) {
             ForEach(MainSection.pages) { s in
-                if s == .library {
-                    DisclosureGroup(isExpanded: $libraryExpanded) {
-                        ForEach(LibraryStore.Filter.actionable) { f in
-                            Label(f.label(heart: heart), systemImage: f.icon)
-                                .badge(library.count(f))
-                                .tag(SidebarTag.filter(f))
-                        }
-                    } label: {
-                        Label(s.title(heart: heart), systemImage: s.icon).tag(SidebarTag.page(s))
+                HStack(spacing: 8) {
+                    Label(s.title(heart: true), systemImage: s.icon)
+                    Spacer(minLength: 0)
+                    if s == .library && pendingCount > 0 {
+                        Text("\(pendingCount)")
+                            .font(.caption2.monospacedDigit().weight(.semibold))
+                            .foregroundStyle(MacBeanTheme.accent)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1)
+                            .background(Capsule().fill(MacBeanTheme.accent.opacity(0.12)))
+                    } else if s == .dictation && micLive {
+                        Circle()
+                            .fill(model.virtualMic.phase == .live ? MacBeanTheme.sage : MacBeanTheme.accent)
+                            .frame(width: 7, height: 7)
                     }
-                } else {
-                    Label { Text(s.title(heart: heart)) } icon: {
-                        if s == .recorder { BeanSymbol() } else { Image(systemName: s.icon) }
-                    }
-                    .tag(SidebarTag.page(s))
                 }
+                .tag(s)
             }
         }
         .listStyle(.sidebar)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(alignment: .leading, spacing: 4) {
-                SettingsSidebarRow(selected: section == .settings) { section = .settings }
-                DeviceFooter(device: model.device, library: model.library) { section = .recorder }
+            VStack(alignment: .leading, spacing: 6) {
+                MacHairline()
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 2)
+                DeviceFooter(device: model.device, library: model.library) {
+                    model.nav.showingHardwareSheet = true
+                }
+                SettingsSidebarRow(selected: false) {
+                    model.openSettings(.general(.top))
+                }
             }
+            .padding(.top, 8)
+            .padding(.bottom, 10)
         }
-        // 「有待办」要看每条的摘要：在后台读进缓存，不在主线程上逐条读盘
-        .task(id: library.recordings.count) { library.notes.preload(library.recordings.filter { $0.transcribed && !$0.isDictation }.map(\.id)) }
+        .task(id: library.recordings.count) {
+            library.notes.preload(library.recordings.filter { $0.transcribed && !$0.isDictation }.map(\.id))
+        }
+    }
+}
+
+/// Focused modal sheet displaying the physical Bean hardware studio.
+struct BeanHardwareSheet: View {
+    let model: AppModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(model.device.deviceName)
+                    .font(.headline)
+                    .foregroundStyle(MacBeanTheme.ink)
+                Spacer()
+                Button("Done") { dismiss() }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+            }
+            .padding(.horizontal, 22)
+            .padding(.vertical, 14)
+            .background(MacBeanTheme.surface)
+
+            MacHairline()
+
+            DeviceView(
+                device: model.device,
+                dictation: model.dictation,
+                library: model.library,
+                settings: model.settings,
+                liveListen: model.liveListen
+            )
+        }
+        .frame(width: 700, height: 640)
+        .background(MacBeanTheme.canvas)
     }
 }
 
@@ -255,38 +393,42 @@ struct DeviceFooter: View {
     var body: some View {
         let mode = MacBeanHardwareGlyph.mode(device: device, library: library)
         let finish = MacBeanFinish(color: device.info?.deviceColor)
-        VStack(alignment: .leading, spacing: 2) {
-            Button(action: open) {
-                HStack(spacing: 9) {
-                    MacBeanHardwareGlyph(mode: mode, size: 28, finish: finish)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(device.deviceName)
-                            .font(.callout.weight(.medium))
-                            .foregroundStyle(MacBeanTheme.ink)
-                            .lineLimit(1)
-                        Text(DeviceFooter.status(device, library))
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(mode == .recording ? MacBeanTheme.signal : mode == .attention ? MacBeanTheme.ochre : MacBeanTheme.inkSecondary)
-                            .lineLimit(1)
-                    }
-                    Spacer(minLength: 0)
+        Button(action: open) {
+            HStack(spacing: 8) {
+                MacBeanHardwareGlyph(mode: mode, size: 28, finish: finish)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(device.deviceName)
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(MacBeanTheme.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                    Text(DeviceFooter.status(device, library))
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(mode == .recording ? MacBeanTheme.signal : mode == .attention ? MacBeanTheme.ochre : MacBeanTheme.inkSecondary)
+                        .lineLimit(1)
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
-                .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(hover ? AnyShapeStyle(.quaternary.opacity(0.8)) : AnyShapeStyle(.clear))
-                )
-                .contentShape(Rectangle())
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(MacBeanTheme.inkTertiary)
             }
-            .buttonStyle(.plain)
-            .onHover { hover = $0 }
-            .help(DeviceWord.showDetails(heart: heart))
-            .accessibilityLabel(Text("\(device.deviceName), \(DeviceFooter.status(device, library))"))
-            .accessibilityHint(Text(DeviceWord.showDetails(heart: heart)))
-            .padding(.horizontal, 6)
-            .padding(.bottom, 6)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(hover ? MacBeanTheme.well : MacBeanTheme.surface.opacity(0.85))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .strokeBorder(MacBeanTheme.hairline.opacity(0.8), lineWidth: 0.5)
+            )
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .help("Open Bean Hardware (⌘4)")
+        .accessibilityLabel(Text("\(device.deviceName), \(DeviceFooter.status(device, library))"))
+        .padding(.horizontal, 10)
     }
 
     static func status(_ device: DeviceController, _ library: LibraryStore) -> String {
@@ -300,6 +442,7 @@ struct DeviceFooter: View {
             let b = device.battery.map { "\($0)%" } ?? ""
             switch device.activity {
             case .dictating: return String(localized: "Listening") + (b.isEmpty ? "" : " · \(b)")
+            case .virtualMic: return String(localized: "Mac Mic Live") + (b.isEmpty ? "" : " · \(b)")
             case .syncing:
                 if case let .downloading(_, done, total, _, _) = library.sync {
                     return String(localized: "Syncing \(done + 1) of \(total)")
@@ -378,7 +521,7 @@ struct SyncToolbarButton: View {
                     Text(progressLine(done: done, total: total)).monospacedDigit()
                 }
             }
-            .help(heart ? Text("Syncing recordings from the Heart bean") : Text("Syncing recordings from the recorder"))
+            .help(Text("Syncing recordings from your bean"))
             .accessibilityLabel(Text("Syncing: \(progressLine(done: done, total: total))"))
             .popover(isPresented: $showDetail, arrowEdge: .bottom) {
                 SyncStatus(device: device, library: library)
@@ -424,16 +567,18 @@ struct SyncToolbarButton: View {
     private var idleHelp: String {
         if !device.isReady {
             if pending > 0 {
-                return heart ? String(localized: "\(pending) new recordings are on the Heart bean. Sync them once it connects.")
-                             : String(localized: "\(pending) new recordings are on the recorder. Sync them once it connects.")
+                return String(localized: "\(pending) new recordings are waiting on your bean. Sync them once it connects.")
             }
-            return heart ? String(localized: "The Heart bean isn't connected") : String(localized: "The recorder isn't connected")
+            return String(localized: "Your bean isn’t connected")
         }
         if device.activity == .dictating {
-            return heart ? String(localized: "Voice typing is using the Heart bean") : String(localized: "Voice typing is using the recorder")
+            return String(localized: "Voice typing is using your bean")
+        }
+        if device.activity == .virtualMic {
+            return String(localized: "OpenBean Microphone is streaming")
         }
         if let s = library.pendingSyncSeconds { return String(localized: "About \(SyncStatus.phrase(s)) over Bluetooth") }
-        return heart ? String(localized: "Check the Heart bean for new recordings") : String(localized: "Check the recorder for new recordings")
+        return String(localized: "Quietly synced · Click to check your bean")
     }
 }
 
@@ -458,12 +603,10 @@ struct LibraryPage: View {
         #if DEMO || DEBUG
         .onChange(of: DemoState.shared.query, initial: true) { _, q in query = q }
         #endif
-        .navigationTitle(library.filter.label(heart: library.settings.mode.callsDeviceHeartBean))
+        .navigationTitle("Memories")
         .onAppear {
-            // 第一次进来默认选最近一条
             if library.selection == nil { library.selection = library.visible.first?.id }
         }
-        // 换了筛选，选中的那条不在里面了：选新列表的第一条
         .onChange(of: library.filter) {
             if let id = library.selection, library.visible.contains(where: { $0.id == id }) { return }
             library.selection = library.visible.first?.id
@@ -473,35 +616,27 @@ struct LibraryPage: View {
     private var emptyLibrary: some View {
         let device = model.device
         return ContentUnavailableView {
-            Label("No recordings yet", systemImage: "waveform")
+            Label("No memories yet", systemImage: "waveform")
         } description: {
-            if model.settings.mode.callsDeviceHeartBean {
-                Text(device.isReady
-                     ? "Recordings you make on the Heart bean show up here after you sync them to this Mac with Sync in the toolbar."
-                     : "Take the Heart bean out of its case to connect. Its recordings show up here after you sync them.")
-            } else {
-                Text(device.isReady
-                     ? "Recordings you make on the recorder show up here after you sync them to this Mac with Sync in the toolbar."
-                     : "Take the recorder out of its case to connect. Its recordings show up here after you sync them.")
-            }
+            Text(device.isReady
+                 ? "Press your bean to start recording. Everything syncs and appears here automatically."
+                 : "Take your bean out of its case to connect. Recordings appear here automatically after syncing.")
         }
     }
 
     private var columns: some View {
         let library = model.library
-        // 列表栏可以拖宽（NSSplitView），也可以收起（工具栏按钮、⌥⌘L）
         return HSplitView {
             if !listHidden {
                 RecordingList(library: library, nav: model.nav,
                               selection: Binding(get: { library.selection }, set: { library.selection = $0 }),
                               query: $query)
-                    .frame(minWidth: 240, idealWidth: 300, maxWidth: 480)
+                    .frame(minWidth: 260, idealWidth: 320, maxWidth: 480)
             }
             Group {
                 if let id = library.selection, let r = library.recordings.first(where: { $0.id == id }) {
-                    RecordingDetail(recording: r, library: library, device: model.device).id(id)
+                    RecordingDetail(recording: r, library: library, device: model.device, globalPlayer: model.player).id(id)
                 } else if library.visible.isEmpty {
-                    // 筛选是空的：列表那边已经说明了，这边不再叫人「选择一条录音」
                     Color.clear
                 } else {
                     LibraryHome(device: model.device, settings: model.settings)
@@ -536,11 +671,17 @@ struct DictationHistoryView: View {
     @State private var confirmLeftover = false
     @State private var leftoverResult: String?
 
+    private var currentWeekEntries: [DictationEntry] {
+        var cal = Calendar.current
+        cal.firstWeekday = 2
+        return log.entries(in: cal.dateInterval(of: .weekOfYear, for: Date()))
+    }
+
     var body: some View {
         List {
             // 原来概览里的「语音输入」统计：本周几次、多少字
             if !log.entries.isEmpty {
-                let week = log.entries(in: Calendar.current.dateInterval(of: .weekOfYear, for: Date()))
+                let week = currentWeekEntries
                 Text("This week: \(week.count) times · \(week.reduce(0) { $0 + $1.characters }) characters")
                     .font(.callout).foregroundStyle(.secondary).monospacedDigit()
             }

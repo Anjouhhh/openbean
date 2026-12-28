@@ -139,6 +139,8 @@ final class Dictation {
     var cleanupRunning: () -> Bool = { false }
     /// 同步不肯让出连接时的提示（正在下的长录音还要 10 分钟以上、又不能续传；见 LibraryStore.dictationBlockMessage）
     var syncBlocksDictation: () -> String? = { nil }
+    /// 内置听写开始前如果虚拟麦克风占着连接，先干净停掉它
+    var stopVirtualMicIfNeeded: (() async -> Void)?
     /// 一次输入结束（有文字时），用于语音输入记录
     var onEntry: (DictationEntry) -> Void = { _ in }
     private var targetApp: String?
@@ -274,11 +276,10 @@ final class Dictation {
                 Log.write("旁听中收到新录音通知 file=\(fileId)，不理会")
                 return
             }
-            // 只录音：按键设成「只录音」，或者设备页手动开始录音。
-            // App 自己发的开始（快捷键、菜单）不算，即使按键设成了「只录音」
-            if ignoreNextStart || (!settings.buttonDictates && appStart == nil) {
+            // 只录音或外部快捷键模式：物理按键不触发内置语音输入
+            if ignoreNextStart || (settings.beanButtonAction != .voiceTyping && appStart == nil) {
                 ignoreNextStart = false
-                Log.write("只录音，不听写 file=\(fileId)")
+                Log.write("只录音/外部快捷键，不听写 file=\(fileId)")
                 recordOnly = (Date(), fileId)
                 return
             }
@@ -396,6 +397,9 @@ final class Dictation {
         }
         do {
             if DictationStartPolicy.onToggle(dictating: phase != .idle) == .checkRecorder {
+                if let stopVirtualMicIfNeeded {
+                    await stopVirtualMicIfNeeded()
+                }
                 if let why = syncBlocksDictation() {
                     lastError = why
                     notice += 1

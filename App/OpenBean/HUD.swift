@@ -12,6 +12,8 @@ final class HUDController {
         case hidden, starting, listening, finishing
         /// 上一次旁听结束后正在重连录音豆，这次语音输入等连接回来
         case reconnecting
+        /// 外部语音应用正在使用 OpenBean Microphone
+        case virtualMicLive
         case done(count: Int, clipboard: Bool)
         case error(String)
     }
@@ -23,12 +25,20 @@ final class HUDController {
     }
 
     private let dictation: Dictation
+    private let virtualMic: VirtualMicController?
+    private let device: DeviceController?
+    private let settings: Settings?
     private let state = State()
     private var panel: NSPanel?
     private var hideTask: Task<Void, Never>?
     private static let size = NSSize(width: 520, height: 72)
 
-    init(dictation: Dictation) { self.dictation = dictation }
+    init(dictation: Dictation, virtualMic: VirtualMicController? = nil, device: DeviceController? = nil, settings: Settings? = nil) {
+        self.dictation = dictation
+        self.virtualMic = virtualMic
+        self.device = device
+        self.settings = settings
+    }
 
     func start() {
         let p = NSPanel(contentRect: NSRect(origin: .zero, size: Self.size),
@@ -40,9 +50,18 @@ final class HUDController {
         p.isOpaque = false
         p.hasShadow = false
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
-        p.contentView = NSHostingView(rootView: HUDView(dictation: dictation, state: state) { [weak self] in
+        p.contentView = NSHostingView(rootView: HUDView(
+            dictation: dictation,
+            virtualMic: virtualMic,
+            device: device,
+            state: state
+        ) { [weak self] in
             guard let self else { return }
-            Task { await self.dictation.toggle() }
+            if self.state.mode == .virtualMicLive, let vm = self.virtualMic {
+                Task { await vm.stop() }
+            } else {
+                Task { await self.dictation.toggle() }
+            }
         })
         panel = p
         observe()
@@ -54,6 +73,8 @@ final class HUDController {
             _ = dictation.lastError
             _ = dictation.notice
             _ = dictation.waitingForLink
+            _ = virtualMic?.phase
+            _ = settings?.virtualMicShowHUD
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.update()
@@ -84,15 +105,18 @@ final class HUDController {
         case .listening: show(.listening)
         case .finishing: show(.finishing)
         case .idle:
-            if let e = dictation.lastError, before != .hidden {
+            if let e = dictation.lastError, before != .hidden && before != .virtualMicLive {
                 show(.error(e)); hide(after: 3)
             } else if before == .reconnecting {
-                // 等重连结束（取消了、或连上了马上就会变成「准备中」：show 会取消这次隐藏）
                 hide(after: 1)
             } else if before == .finishing || before == .listening {
                 show(.done(count: dictation.deliveredByClipboard ? dictation.finalText.count : dictation.typedCount,
                            clipboard: dictation.deliveredByClipboard))
                 hide(after: 1.6)
+            } else if virtualMic?.phase == .live, settings?.virtualMicShowHUD ?? true {
+                show(.virtualMicLive)
+            } else if before == .virtualMicLive {
+                hide(after: 0.25)
             }
         }
     }
@@ -145,6 +169,8 @@ final class HUDController {
 
 struct HUDView: View {
     let dictation: Dictation
+    var virtualMic: VirtualMicController? = nil
+    var device: DeviceController? = nil
     let state: HUDController.State
     let stop: () -> Void
 
@@ -181,7 +207,9 @@ struct HUDView: View {
         .animation(.spring(response: 0.3, dampingFraction: 0.85), value: state.mode)
     }
 
-    private var showsStop: Bool { state.mode == .listening || state.mode == .starting || state.mode == .reconnecting }
+    private var showsStop: Bool {
+        state.mode == .listening || state.mode == .starting || state.mode == .reconnecting || state.mode == .virtualMicLive
+    }
 
     @ViewBuilder private var leading: some View {
         switch state.mode {
@@ -191,6 +219,10 @@ struct HUDView: View {
             ProgressView().controlSize(.small).tint(Color(red: 0.329, green: 0.565, blue: 1.000))
         case .listening:
             MicPulse(level: dictation.level)
+        case .virtualMicLive:
+            Circle()
+                .fill(Color(red: 0.278, green: 0.729, blue: 0.569))
+                .frame(width: 9, height: 9)
         case .finishing:
             ProgressView().controlSize(.small).tint(Color(red: 0.329, green: 0.565, blue: 1.000))
         case .done:
@@ -210,11 +242,24 @@ struct HUDView: View {
         case .starting:
             label("Getting ready…", secondary: true)
         case .reconnecting:
-            label("Reconnecting to the recorder…", secondary: true)
+            label("Reconnecting to your bean…", secondary: true)
         case .listening:
-            // 说话时不显示文字：只用声波表示「正在收音」
             Waveform(level: dictation.level, bars: 15)
                 .frame(maxWidth: .infinity)
+        case .virtualMicLive:
+            HStack(spacing: 10) {
+                Text("OpenBean Mic")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.92))
+                    .lineLimit(1)
+                Waveform(level: virtualMic?.level ?? 0, bars: 9)
+                    .frame(width: 68)
+                if let b = device?.battery {
+                    Text("\(b)%")
+                        .font(.system(size: 11).monospacedDigit())
+                        .foregroundStyle(.white.opacity(0.55))
+                }
+            }
         case .finishing:
             label(dictation.polishing > 0 ? "Polishing…" : "Wrapping up…", secondary: true)
         case let .done(count, clipboard):
