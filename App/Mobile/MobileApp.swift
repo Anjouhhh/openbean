@@ -334,7 +334,7 @@ struct RootView: View {
         }
         .tabBarMinimizeBehavior(.onScrollDown)
         .modifier(LiveBottomAccessoryModifier(model: model))
-        .tint(BeanTheme.signal)
+        .tint(BeanTheme.accent)
         .sheet(isPresented: $router.showBeanSheet) {
             BeanSheetView(model: model, isPresentedAsSheet: true)
                 .presentationDragIndicator(.visible)

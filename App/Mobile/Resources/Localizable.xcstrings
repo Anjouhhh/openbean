@@ -112,6 +112,16 @@
         }
       }
     },
+    "%lld failed · Retry": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 项失败 · 重试"
+          }
+        }
+      }
+    },
     "%lld h %lld min": {
       "localizations": {
         "zh-Hans": {
@@ -138,16 +148,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "还剩 %lld 条，稍后再试"
-          }
-        }
-      }
-    },
-    "%lld marks": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 个重点标记"
           }
         }
       }
@@ -218,16 +218,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "豆上 %lld 条"
-          }
-        }
-      }
-    },
-    "%lld open to-dos": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 条待办没做"
           }
         }
       }
@@ -388,16 +378,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已转写 %lld 条"
-          }
-        }
-      }
-    },
-    "%lld upload failed · Retry": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 条上传失败 · 重试"
           }
         }
       }
@@ -1238,6 +1218,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "请尽快给录音豆充电，以便全天候佩戴记录。"
+          }
+        }
+      }
+    },
+    "Charging": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "充电中"
           }
         }
       }
@@ -4612,16 +4602,6 @@
         }
       }
     },
-    "REC": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "录音中"
-          }
-        }
-      }
-    },
     "RECORDER STORAGE": {
       "localizations": {
         "zh-Hans": {
@@ -7948,6 +7928,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "约可录 %@ 小时"
+          }
+        }
+      }
+    },
+    "~%lld h reserve": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "约 %lld 小时备用"
           }
         }
       }

@@ -279,7 +279,7 @@ struct BeanPhysicalStage: View {
 
     private var stageTint: Color {
         switch stage {
-        case .hero: return BeanTheme.signal
+        case .hero: return BeanTheme.accent
         case .wear: return BeanTheme.sage
         case .record: return BeanTheme.signal
         case .dock: return BeanTheme.slate

@@ -54,14 +54,20 @@ struct MobileSettingsTab: View {
                         Label("24/7 capture & Heart mode", systemImage: "heart.text.square")
                     }
                     Toggle("Notify when bean button starts/stops recording", isOn: $settings.notifyOnButtonRecord)
+                        .tint(BeanTheme.accent)
                     Toggle("Left-behind alert (3 min disconnect)", isOn: $settings.notifyOnLeftBehind)
+                        .tint(BeanTheme.accent)
                     Toggle("Low battery alert", isOn: $settings.notifyOnLowBattery)
+                        .tint(BeanTheme.accent)
                     Toggle("Transcribe after syncing", isOn: $settings.autoTranscribe)
+                        .tint(BeanTheme.accent)
                     Toggle("Summarise after transcribing", isOn: Binding(
                         get: { settings.summarizeRecordings && settings.llmBackend != nil },
                         set: { settings.summarizeRecordings = $0 }))
+                        .tint(BeanTheme.accent)
                         .disabled(settings.llmBackend == nil)
                     Toggle("Sync automatically", isOn: $settings.autoSync)
+                        .tint(BeanTheme.accent)
                 } header: {
                     Text("All-day capture & sync")
                 } footer: {
@@ -75,6 +81,7 @@ struct MobileSettingsTab: View {
                 // 4. 转写与词表
                 Section {
                     Toggle("Clean up filler words in transcripts", isOn: $settings.cleanTranscripts)
+                        .tint(BeanTheme.accent)
                     NavigationLink { WordListView() } label: {
                         Label("Personal word list", systemImage: "character.book.closed")
                     }
@@ -116,6 +123,7 @@ struct MobileSettingsTab: View {
             }
             .scrollContentBackground(.hidden)
             .background(BeanTheme.canvas.ignoresSafeArea())
+            .tint(BeanTheme.accent)
             .scrollEdgeEffectStyle(.soft, for: .all)
             .navigationTitle("Settings")
             .toolbar {
@@ -234,6 +242,7 @@ struct LogView: View {
                     }
                     Menu {
                         Toggle("Log every Bluetooth packet", isOn: $verbose)
+                            .tint(BeanTheme.accent)
                         Button("Reload") { reload(); proxy.scrollTo("end") }
                     } label: { Image(systemName: "ellipsis.circle") }
                 }

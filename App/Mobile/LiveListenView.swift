@@ -188,7 +188,7 @@ struct LiveListenView: View {
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(BeanTheme.canvas)
                     .frame(width: 36, height: 36)
-                    .background(draftNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? BeanTheme.inkTertiary : BeanTheme.signal, in: Circle())
+                    .background(draftNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? BeanTheme.inkTertiary : BeanTheme.accent, in: Circle())
             }
             .buttonStyle(.plain)
             .disabled(draftNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

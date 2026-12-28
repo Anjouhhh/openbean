@@ -66,7 +66,7 @@ struct SearchTab: View {
             .background(BeanTheme.canvas.ignoresSafeArea())
             .scrollEdgeEffectStyle(.soft, for: .all)
             .navigationTitle("Search")
-            .searchable(text: $query, prompt: Text("Search words, people, moments…"))
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search words, people, moments…"))
             .navigationDestination(for: LibraryRoute.self) { route in
                 switch route {
                 case let .recording(id): RecordingDetail(library: library, id: id, query: trimmed)
@@ -89,7 +89,7 @@ struct SearchTab: View {
                                count: library.recordings.filter { library.includes($0, status: .marked) }.count) {
                         quickFilter = .marked
                     }
-                    recallTile(icon: "checklist", color: BeanTheme.signal, title: "Open to-dos",
+                    recallTile(icon: "checklist", color: BeanTheme.accent, title: "Open to-dos",
                                count: library.recordings.filter { library.includes($0, status: .todos) }.count) {
                         quickFilter = .todos
                     }
@@ -107,60 +107,61 @@ struct SearchTab: View {
             if !recentPeople.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
                     SectionKicker(title: "People you talked with")
-                    EditorialCard(padding: 16) {
-                        FlowLayout(spacing: 8) {
-                            ForEach(recentPeople, id: \.self) { person in
-                                Button {
-                                    query = person
-                                } label: {
-                                    HStack(spacing: 5) {
-                                        Image(systemName: "person.fill")
-                                            .font(.caption2)
-                                            .foregroundStyle(BeanTheme.inkTertiary)
-                                        Text(verbatim: person)
-                                            .font(.subheadline.weight(.medium))
-                                            .foregroundStyle(BeanTheme.ink)
-                                    }
-                                    .padding(.horizontal, 12)
+                    FlowLayout(spacing: 8) {
+                        ForEach(recentPeople, id: \.self) { person in
+                            Button {
+                                query = person
+                            } label: {
+                                Text(verbatim: person)
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(BeanTheme.ink)
+                                    .padding(.horizontal, 13)
                                     .padding(.vertical, 7)
-                                    .background(BeanTheme.well, in: Capsule())
-                                }
-                                .buttonStyle(.plain)
+                                    .background(BeanTheme.surface, in: Capsule())
+                                    .overlay {
+                                        Capsule().strokeBorder(BeanTheme.hairline.opacity(0.75), lineWidth: 0.5)
+                                    }
                             }
+                            .buttonStyle(.plain)
                         }
                     }
                 }
             }
 
-            let marked = library.recordings.filter { !$0.isDictation && $0.downloaded && !library.marks($0.id).isEmpty }.prefix(4)
+            let marked = Array(library.recordings.filter { !$0.isDictation && $0.downloaded && !library.marks($0.id).isEmpty }.prefix(4))
             if !marked.isEmpty {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 8) {
                     SectionKicker(title: "Recently marked")
-                    VStack(spacing: 10) {
-                        ForEach(Array(marked)) { r in
-                            NavigationLink(value: LibraryRoute.recording(r.id)) {
-                                EditorialCard(padding: 15) {
+                    EditorialCard(padding: 0) {
+                        VStack(spacing: 0) {
+                            ForEach(Array(marked.enumerated()), id: \.element.id) { idx, r in
+                                if idx > 0 { BeanHairline(leading: 48) }
+                                NavigationLink(value: LibraryRoute.recording(r.id)) {
                                     HStack(spacing: 12) {
                                         Image(systemName: "flag.fill")
+                                            .font(.subheadline)
                                             .foregroundStyle(BeanTheme.ochre)
-                                            .frame(width: 24)
-                                        VStack(alignment: .leading, spacing: 3) {
+                                            .frame(width: 20)
+                                        VStack(alignment: .leading, spacing: 2) {
                                             Text(library.listTitle(r))
-                                                .font(.subheadline.weight(.semibold))
+                                                .font(.subheadline.weight(.medium))
                                                 .foregroundStyle(BeanTheme.ink)
                                                 .lineLimit(1)
                                             Text("\(r.start.formatted(date: .abbreviated, time: .shortened)) · \(library.marks(r.id).count) marks")
-                                                .font(.caption)
-                                                .foregroundStyle(BeanTheme.inkSecondary)
+                                                .font(.caption.monospacedDigit())
+                                                .foregroundStyle(BeanTheme.inkTertiary)
                                         }
                                         Spacer()
                                         Image(systemName: "chevron.right")
                                             .font(.caption2.weight(.semibold))
                                             .foregroundStyle(BeanTheme.inkTertiary)
                                     }
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 13)
+                                    .contentShape(Rectangle())
                                 }
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -170,20 +171,20 @@ struct SearchTab: View {
 
     private func recallTile(icon: String, color: Color, title: LocalizedStringKey, count: Int, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            EditorialCard(padding: 15) {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
+            EditorialCard(padding: 14) {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(alignment: .top) {
                         Image(systemName: icon)
-                            .font(.subheadline.weight(.semibold))
+                            .font(.subheadline.weight(.medium))
                             .foregroundStyle(color)
                         Spacer()
                         Text("\(count)")
-                            .font(.subheadline.monospacedDigit().weight(.semibold))
-                            .foregroundStyle(BeanTheme.inkSecondary)
+                            .font(.title3.monospacedDigit().weight(.semibold))
+                            .foregroundStyle(BeanTheme.ink)
                     }
                     Text(title)
                         .font(.subheadline.weight(.medium))
-                        .foregroundStyle(BeanTheme.ink)
+                        .foregroundStyle(BeanTheme.inkSecondary)
                         .lineLimit(1)
                 }
             }
@@ -209,7 +210,7 @@ struct SearchTab: View {
 
                     Button("Clear") { quickFilter = nil }
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(BeanTheme.signal)
+                        .foregroundStyle(BeanTheme.accent)
                     Spacer()
                     Text("\(results.count) results")
                         .font(.caption.monospacedDigit())
@@ -219,14 +220,25 @@ struct SearchTab: View {
                 SectionKicker(title: "Matches", trailing: "\(results.count)")
             }
 
-            VStack(spacing: 12) {
-                ForEach(results, id: \.recording.id) { entry in
-                    NavigationLink(value: LibraryRoute.recording(entry.recording.id)) {
-                        EditorialCard(padding: 16) {
-                            RecordingRow(library: library, recording: entry.recording, hit: entry.hit, query: trimmed, heart: heart)
+            EditorialCard(padding: 0) {
+                VStack(spacing: 0) {
+                    ForEach(Array(results.enumerated()), id: \.element.recording.id) { idx, entry in
+                        if idx > 0 { BeanHairline(leading: 16) }
+                        NavigationLink(value: LibraryRoute.recording(entry.recording.id)) {
+                            HStack(alignment: .top, spacing: 10) {
+                                RecordingRow(library: library, recording: entry.recording, hit: entry.hit, query: trimmed, heart: heart)
+                                Spacer(minLength: 4)
+                                Image(systemName: "chevron.right")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(BeanTheme.inkTertiary)
+                                    .padding(.top, 5)
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 14)
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
             }
         }

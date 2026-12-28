@@ -70,7 +70,7 @@ struct WearableStatusCard: View {
 
     @ViewBuilder
     private var topRow: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             BeanHardwareGlyph(mode: glyphMode, size: 42, finish: BeanFinish(color: device.info?.deviceColor))
 
             VStack(alignment: .leading, spacing: 3) {
@@ -80,6 +80,7 @@ struct WearableStatusCard: View {
                     .foregroundStyle(BeanTheme.inkSecondary)
                     .lineLimit(2)
             }
+            .layoutPriority(1)
 
             Spacer(minLength: 4)
 
@@ -94,15 +95,19 @@ struct WearableStatusCard: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(BeanTheme.ink)
         } else if device.isReady && device.isRecording {
-            HStack(spacing: 7) {
+            HStack(spacing: 6) {
                 Text("Recording")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(BeanTheme.signal)
+                    .lineLimit(1)
+                    .fixedSize()
                 TimelineView(.periodic(from: .now, by: 1)) { ctx in
                     let elapsed = max(0, ctx.date.timeIntervalSince(device.recordingStartedAt ?? ctx.date))
                     Text(verbatim: LibraryStore.clock(elapsed))
                         .font(.subheadline.monospacedDigit().weight(.semibold))
                         .foregroundStyle(BeanTheme.ink)
+                        .lineLimit(1)
+                        .fixedSize()
                 }
                 LiveWaveformBars(color: BeanTheme.signal, active: true, height: 11)
             }
@@ -185,7 +190,7 @@ struct WearableStatusCard: View {
                 hapticCount += 1
                 Task { await device.stopRecording() }
             } label: {
-                HStack(spacing: 5) {
+                HStack(spacing: 4) {
                     Image(systemName: "stop.fill")
                     Text("Stop")
                 }
@@ -203,7 +208,7 @@ struct WearableStatusCard: View {
                 model.connect()
             }
             .buttonStyle(.glassProminent)
-            .tint(BeanTheme.signal)
+            .tint(BeanTheme.accent)
             .controlSize(.small)
         } else if !device.isReady {
             if device.state == .searching || device.state == .connecting {
@@ -266,47 +271,43 @@ struct WearableStatusCard: View {
         } else if let p = uploads.progress.values.first {
             ProgressView(value: p).tint(BeanTheme.teal)
         } else if let p = library.transcribing.values.first {
-            ProgressView(value: p).tint(BeanTheme.signal)
+            ProgressView(value: p).tint(BeanTheme.accent)
         }
     }
 
-    // MARK: - Telemetry Strip
+    // MARK: - Quiet Single-Line Telemetry Strip (Things 3 precision)
 
     @ViewBuilder
     private var footerStrip: some View {
-        if device.isReady || uploads.failedCount > 0 || uploads.pendingCount > 0 {
-            FlowLayout(spacing: 8) {
-                if device.isReady && device.isRecording {
+        let parts = telemetryParts
+        if !parts.isEmpty || uploads.failedCount > 0 {
+            BeanHairline(leading: 0)
+            HStack(spacing: 8) {
+                if !parts.isEmpty {
+                    Text(verbatim: parts.joined(separator: "  ·  "))
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(hasLowBattery ? BeanTheme.signal : BeanTheme.inkSecondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                if uploads.failedCount > 0 {
+                    Button { uploads.retryAllFailed() } label: {
+                        Text(String(localized: "\(uploads.failedCount) failed · Retry"))
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(BeanTheme.ochre)
+                    }
+                    .buttonStyle(.plain)
+                } else if device.isReady && device.isRecording {
                     Button {
                         MobileRouter.shared.showLiveListen = true
                     } label: {
-                        metaPill(icon: "captions.bubble.fill",
-                                 text: String(localized: "Live captions"),
-                                 color: BeanTheme.signal)
-                    }
-                    .buttonStyle(.plain)
-                }
-                if let b = device.battery ?? device.info?.micBattery {
-                    metaPill(icon: device.isInCase == true ? "battery.100percent.bolt" : "battery.75percent",
-                             text: String(localized: "Bean \(b)%"),
-                             color: b <= 20 ? BeanTheme.signal : BeanTheme.inkSecondary)
-                }
-                if let cb = device.caseBattery ?? device.info?.caseBattery {
-                    metaPill(icon: device.caseCharging == true ? "bolt.fill" : "case",
-                             text: String(localized: "Case \(cb)%"),
-                             color: cb <= 20 ? BeanTheme.signal : BeanTheme.inkSecondary)
-                }
-                if pendingOnDevice > 0, !isActivelySyncing {
-                    metaPill(icon: "arrow.down.circle", text: String(localized: "\(pendingOnDevice) on bean"), color: BeanTheme.slate)
-                }
-                if uploads.pendingCount > 0 {
-                    metaPill(icon: "arrow.up.circle", text: String(localized: "\(uploads.pendingCount) uploading"), color: BeanTheme.teal)
-                }
-                if uploads.failedCount > 0 {
-                    Button { uploads.retryAllFailed() } label: {
-                        metaPill(icon: "exclamationmark.arrow.triangle.2.circlepath",
-                                 text: String(localized: "\(uploads.failedCount) upload failed · Retry"),
-                                 color: BeanTheme.ochre)
+                        HStack(spacing: 4) {
+                            Image(systemName: "captions.bubble")
+                                .imageScale(.small)
+                            Text("Live captions")
+                        }
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(BeanTheme.accent)
                     }
                     .buttonStyle(.plain)
                 }
@@ -314,15 +315,25 @@ struct WearableStatusCard: View {
         }
     }
 
-    private func metaPill(icon: String, text: String, color: Color) -> some View {
-        HStack(spacing: 4) {
-            Image(systemName: icon).imageScale(.small)
-            Text(text)
+    private var hasLowBattery: Bool {
+        if let b = device.battery ?? device.info?.micBattery, b <= 20 { return true }
+        return false
+    }
+
+    private var telemetryParts: [String] {
+        var items: [String] = []
+        if let b = device.battery ?? device.info?.micBattery {
+            items.append(String(localized: "Bean \(b)%"))
         }
-        .font(.caption2.monospacedDigit().weight(.medium))
-        .foregroundStyle(color)
-        .padding(.horizontal, 9)
-        .padding(.vertical, 4)
-        .background(BeanTheme.well, in: Capsule())
+        if let cb = device.caseBattery ?? device.info?.caseBattery {
+            items.append(String(localized: "Case \(cb)%"))
+        }
+        if pendingOnDevice > 0, !isActivelySyncing {
+            items.append(String(localized: "\(pendingOnDevice) on bean"))
+        }
+        if uploads.pendingCount > 0 {
+            items.append(String(localized: "\(uploads.pendingCount) uploading"))
+        }
+        return items
     }
 }

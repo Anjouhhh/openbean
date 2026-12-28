@@ -29,6 +29,7 @@ struct HeartSettingsView: View {
                 Toggle("Heart mode", isOn: Binding(get: { settings.heartMode }, set: { on in
                     if on { showIntro = true } else { settings.heartMode = false }
                 }))
+                .tint(BeanTheme.accent)
             } footer: {
                 Text("Wear your Heart bean all day. When it goes back in its case, OpenBean syncs the day, splits it into conversations and writes today's diary and to-dos.")
             }
@@ -64,6 +65,7 @@ struct HeartSettingsView: View {
                     Toggle(isOn: $settings.heartDeleteFromRecorder) {
                         Text("Delete the recording from the Heart bean after it's synced and transcribed")
                     }
+                    .tint(BeanTheme.accent)
                 } header: {
                     Text("Sync")
                 } footer: {
@@ -100,6 +102,7 @@ struct HeartSettingsView: View {
         }
         .scrollContentBackground(.hidden)
         .background(BeanTheme.canvas.ignoresSafeArea())
+        .tint(BeanTheme.accent)
         .navigationTitle("Heart mode")
         .sheet(isPresented: $showIntro) { HeartIntroSheet(model: model, step: 0) }
         .task(id: settings.polishEndpoint) { await check() }

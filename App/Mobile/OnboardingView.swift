@@ -103,7 +103,7 @@ struct OnboardingView: View {
             HStack(spacing: 8) {
                 ForEach(0..<Self.totalSteps, id: \.self) { i in
                     Capsule()
-                        .fill(i == step ? BeanTheme.signal : BeanTheme.hairline)
+                        .fill(i == step ? BeanTheme.accent : BeanTheme.hairline)
                         .frame(width: i == step ? 22 : 7, height: 7)
                         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: step)
                 }
@@ -120,7 +120,7 @@ struct OnboardingView: View {
                         .padding(.vertical, 8)
                 }
                 .buttonStyle(.glassProminent)
-                .tint(BeanTheme.signal)
+                .tint(BeanTheme.accent)
             } else {
                 Button {
                     hapticStep += 1
@@ -132,7 +132,7 @@ struct OnboardingView: View {
                         .padding(.vertical, 8)
                 }
                 .buttonStyle(.glassProminent)
-                .tint(BeanTheme.signal)
+                .tint(BeanTheme.accent)
             }
         }
         .padding(.horizontal, 24)
@@ -159,10 +159,11 @@ struct OnboardingView: View {
                 Text("OPENBEAN")
                     .font(BeanTheme.sectionKicker)
                     .tracking(2.4)
-                    .foregroundStyle(BeanTheme.signal)
+                    .foregroundStyle(BeanTheme.accent)
 
                 Text("Your quiet second memory.")
-                    .font(.system(size: 34, weight: .semibold, design: .serif))
+                    .font(.system(size: 32, weight: .bold))
+                    .tracking(-0.4)
                     .foregroundStyle(BeanTheme.ink)
                     .multilineTextAlignment(.center)
 
@@ -202,7 +203,7 @@ struct OnboardingView: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("Three effortless gestures")
-                    .font(.system(.title, design: .serif, weight: .semibold))
+                    .font(.system(.title, weight: .bold))
                     .foregroundStyle(BeanTheme.ink)
                 Text("Tap each step to see how your recorder works with OpenBean — no phone needed.")
                     .font(.subheadline)
@@ -285,7 +286,7 @@ struct OnboardingView: View {
 
             VStack(spacing: 8) {
                 Text(device.isReady ? "Your bean is connected" : "Pair your recorder")
-                    .font(.system(.title, design: .serif, weight: .semibold))
+                    .font(.system(.title, weight: .bold))
                     .foregroundStyle(BeanTheme.ink)
                 Text("Take your soundcore Work out of its charging case and hold it near this iPhone. OpenBean connects directly over Bluetooth.")
                     .font(.subheadline)
@@ -365,7 +366,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Where should your audio go?")
-                    .font(.system(.title, design: .serif, weight: .semibold))
+                    .font(.system(.title, weight: .bold))
                     .foregroundStyle(BeanTheme.ink)
                 Text("Once your bean syncs in its case, OpenBean turns voice into readable notes and a daily diary. You can change this anytime.")
                     .font(.subheadline)
@@ -407,7 +408,7 @@ struct OnboardingView: View {
                                 .font(.caption).foregroundStyle(BeanTheme.inkSecondary)
                         }
                     }
-                    .tint(BeanTheme.signal)
+                    .tint(BeanTheme.accent)
 
                     if enableWebhook {
                         TextField("https://my-server.example.com/openbean/upload", text: $webhookEndpoint)
@@ -428,7 +429,7 @@ struct OnboardingView: View {
                                 .font(.caption).foregroundStyle(BeanTheme.inkSecondary)
                         }
                     }
-                    .tint(BeanTheme.signal)
+                    .tint(BeanTheme.accent)
                 }
             }
 
@@ -446,7 +447,7 @@ struct OnboardingView: View {
             HStack(alignment: .top, spacing: 14) {
                 Image(systemName: icon)
                     .font(.title3)
-                    .foregroundStyle(selected ? BeanTheme.signal : BeanTheme.inkSecondary)
+                    .foregroundStyle(selected ? BeanTheme.accent : BeanTheme.inkSecondary)
                     .frame(width: 28)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 8) {
@@ -454,10 +455,10 @@ struct OnboardingView: View {
                         if let badge {
                             Text(badge)
                                 .font(.caption2.weight(.semibold))
-                                .foregroundStyle(BeanTheme.signal)
+                                .foregroundStyle(BeanTheme.accent)
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 2)
-                                .background(BeanTheme.signal.opacity(0.12), in: Capsule())
+                                .background(BeanTheme.accent.opacity(0.12), in: Capsule())
                         }
                     }
                     Text(detail)
@@ -468,7 +469,7 @@ struct OnboardingView: View {
                 Spacer(minLength: 4)
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(selected ? BeanTheme.signal : BeanTheme.hairline)
+                    .foregroundStyle(selected ? BeanTheme.accent : BeanTheme.hairline)
             }
             .padding(16)
             .background(
@@ -477,7 +478,7 @@ struct OnboardingView: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .strokeBorder(selected ? BeanTheme.signal : BeanTheme.hairline, lineWidth: selected ? 1.5 : 0.75)
+                    .strokeBorder(selected ? BeanTheme.accent : BeanTheme.hairline, lineWidth: selected ? 1.5 : 0.75)
             )
         }
         .buttonStyle(.plain)

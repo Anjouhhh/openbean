@@ -25,7 +25,7 @@ struct FindBeanView: View {
     private var radarTint: Color {
         switch band {
         case .withinArm: return BeanTheme.sage
-        case .nearby: return BeanTheme.signal
+        case .nearby: return BeanTheme.accent
         case .acrossRoom: return BeanTheme.ochre
         case .distant, .unknown: return BeanTheme.slate
         }
@@ -142,7 +142,7 @@ struct FindBeanView: View {
                             .foregroundStyle(BeanTheme.inkSecondary)
                     }
                 }
-                .tint(BeanTheme.signal)
+                .tint(BeanTheme.accent)
                 .disabled(togglingFindMy || (!device.isReady && !Flavor.isDemo))
                 .padding(.horizontal, 16)
                 .padding(.vertical, 14)

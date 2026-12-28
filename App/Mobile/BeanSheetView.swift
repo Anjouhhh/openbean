@@ -106,37 +106,38 @@ struct BeanSheetView: View {
         }
     }
 
-    // MARK: - Hero Physical Stage Card
+    // MARK: - Borderless Hero Physical Gallery (AirPods / HomePod spirit)
 
     private var heroHardwareCard: some View {
-        EditorialCard(tint: device.isReady && device.isRecording ? BeanTheme.signal : nil, padding: 20) {
-            VStack(spacing: 14) {
-                BeanPhysicalStage(stage: stage, finish: BeanFinish(color: device.info?.deviceColor))
+        VStack(spacing: 14) {
+            BeanPhysicalStage(stage: stage, finish: BeanFinish(color: device.info?.deviceColor))
 
-                VStack(spacing: 4) {
-                    Text(heroHeadline)
-                        .font(BeanTheme.editorialHeading)
-                        .foregroundStyle(BeanTheme.ink)
-                    if device.isReady && device.isRecording {
-                        TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                            let elapsed = max(0, ctx.date.timeIntervalSince(device.recordingStartedAt ?? ctx.date))
-                            Text(verbatim: LibraryStore.clock(elapsed))
-                                .font(.title2.monospacedDigit().weight(.semibold))
-                                .foregroundStyle(BeanTheme.signal)
-                        }
+            VStack(spacing: 5) {
+                Text(heroHeadline)
+                    .font(.system(size: 24, weight: .bold))
+                    .tracking(-0.3)
+                    .foregroundStyle(BeanTheme.ink)
+                if device.isReady && device.isRecording {
+                    TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                        let elapsed = max(0, ctx.date.timeIntervalSince(device.recordingStartedAt ?? ctx.date))
+                        Text(verbatim: LibraryStore.clock(elapsed))
+                            .font(.title2.monospacedDigit().weight(.semibold))
+                            .foregroundStyle(BeanTheme.signal)
                     }
-                    Text(heroSubheadline)
-                        .font(.subheadline)
-                        .foregroundStyle(BeanTheme.inkSecondary)
-                        .multilineTextAlignment(.center)
                 }
-
-                // Primary hardware action button (iOS 27 Glass Prominent)
-                primaryActionButton
-                    .padding(.top, 4)
+                Text(heroSubheadline)
+                    .font(.subheadline)
+                    .foregroundStyle(BeanTheme.inkSecondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 12)
             }
-            .frame(maxWidth: .infinity)
+
+            // Primary hardware action button (iOS 27 Glass Prominent)
+            primaryActionButton
+                .padding(.top, 6)
         }
+        .frame(maxWidth: .infinity)
+        .padding(.bottom, 6)
     }
 
     @ViewBuilder
@@ -152,7 +153,7 @@ struct BeanSheetView: View {
                     .padding(.vertical, 6)
             }
             .buttonStyle(.glassProminent)
-            .tint(BeanTheme.signal)
+            .tint(BeanTheme.accent)
         } else if device.isReady && device.isRecording {
             VStack(spacing: 10) {
                 Button {
@@ -287,6 +288,11 @@ struct BeanSheetView: View {
     private func telemetryGrid(_ info: DeviceInfo) -> some View {
         VStack(spacing: 12) {
             HStack(spacing: 12) {
+                let caseLevel = device.caseBattery ?? info.caseBattery
+                let caseIsCharging = device.caseCharging ?? info.caseCharging
+                let caseSub: String? = caseIsCharging
+                    ? String(localized: "Charging")
+                    : caseLevel.map { String(localized: "~\(Int(round(Double($0) / 100.0 * 24))) h reserve") }
                 batteryCard(
                     title: String(localized: "Bean"),
                     level: device.battery ?? info.micBattery,
@@ -297,9 +303,9 @@ struct BeanSheetView: View {
                 )
                 batteryCard(
                     title: String(localized: "Charging case"),
-                    level: device.caseBattery ?? info.caseBattery,
-                    charging: device.caseCharging ?? info.caseCharging,
-                    subtitle: nil,
+                    level: caseLevel,
+                    charging: caseIsCharging,
+                    subtitle: caseSub,
                     tint: BeanTheme.slate
                 )
             }

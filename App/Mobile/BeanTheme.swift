@@ -3,10 +3,10 @@
 import SwiftUI
 import UIKit
 
-/// OpenBean iOS 27 Visual Language:
-/// Warm archival paper meets Braun / Leica physical audio hardware.
-/// - Light mode: Warm Alabaster Paper (#F7F5F0) + Crisp Ivory Cards (#FFFFFF) + Signal Vermilion (#D94F30)
-/// - Dark mode: Deep Obsidian Ink (#0D0D0F) + Elevated Graphite (#17171B) + Luminous Vermilion (#F06A4B)
+/// OpenBean iOS 27 Visual Language (Scheme 2 · Things 3 Glacier White × Modern Cobalt Blue):
+/// - Light mode: Glacier White (#F6F7FA) + Pure White Cards (#FFFFFF) + Cobalt Blue (#2E6FE8)
+/// - Dark mode: Deep Navy-Obsidian (#0E1117) + Slate Surface (#161B22) + Luminous Cobalt (#5490FF)
+/// - Signal Vermilion (#E24A33 / #F26346) is reserved strictly for active recording & destructive cues.
 enum BeanTheme {
     /// Adaptive dynamic UIColor helper
     private static func dynamic(light: (CGFloat, CGFloat, CGFloat), dark: (CGFloat, CGFloat, CGFloat)) -> Color {
@@ -18,48 +18,50 @@ enum BeanTheme {
 
     // MARK: - Surfaces
 
-    /// Main editorial canvas (warm paper / deep obsidian)
-    static let canvas = dynamic(light: (0.969, 0.961, 0.941), dark: (0.051, 0.051, 0.059))
-    /// Elevated editorial card surface
-    static let surface = dynamic(light: (1.000, 0.998, 0.992), dark: (0.098, 0.098, 0.114))
+    /// Main canvas (glacier white / deep navy-obsidian)
+    static let canvas = dynamic(light: (0.965, 0.969, 0.980), dark: (0.055, 0.067, 0.090))
+    /// Elevated card surface
+    static let surface = dynamic(light: (1.000, 1.000, 1.000), dark: (0.086, 0.106, 0.133))
     /// Subtle nested pill / inset well
-    static let well = dynamic(light: (0.941, 0.929, 0.902), dark: (0.145, 0.145, 0.165))
+    static let well = dynamic(light: (0.925, 0.937, 0.961), dark: (0.129, 0.153, 0.200))
     /// Hairline architectural divider / card border
-    static let hairline = dynamic(light: (0.890, 0.875, 0.843), dark: (0.180, 0.180, 0.204))
+    static let hairline = dynamic(light: (0.882, 0.898, 0.933), dark: (0.169, 0.200, 0.259))
 
     // MARK: - Ink
 
-    static let ink = dynamic(light: (0.098, 0.094, 0.086), dark: (0.961, 0.953, 0.933))
-    static let inkSecondary = dynamic(light: (0.431, 0.416, 0.388), dark: (0.620, 0.604, 0.573))
-    static let inkTertiary = dynamic(light: (0.600, 0.580, 0.545), dark: (0.450, 0.435, 0.412))
+    static let ink = dynamic(light: (0.086, 0.106, 0.149), dark: (0.941, 0.957, 0.980))
+    static let inkSecondary = dynamic(light: (0.376, 0.416, 0.486), dark: (0.569, 0.612, 0.682))
+    static let inkTertiary = dynamic(light: (0.549, 0.584, 0.651), dark: (0.384, 0.431, 0.510))
 
-    // MARK: - Signal Palette (Braun / Leica inspired)
+    // MARK: - Signal Palette
 
-    /// Primary signature accent & live recording signal (Terracotta / Signal Vermilion)
-    static let signal = dynamic(light: (0.851, 0.310, 0.188), dark: (0.941, 0.416, 0.294))
-    /// Calm ready / wearing indicator (Sage Jade)
-    static let sage = dynamic(light: (0.180, 0.545, 0.388), dark: (0.286, 0.725, 0.533))
-    /// In-case / syncing quiet background tone (Slate Blue)
-    static let slate = dynamic(light: (0.275, 0.400, 0.545), dark: (0.451, 0.608, 0.788))
+    /// Primary calm UI accent (Things 3 Modern Cobalt Blue: tabs, toggles, checkboxes, standard CTAs)
+    static let accent = dynamic(light: (0.180, 0.435, 0.910), dark: (0.329, 0.565, 1.000))
+    /// Reserved exclusively for active recording, LED bloom, low-battery warnings & destructive actions
+    static let signal = dynamic(light: (0.886, 0.290, 0.200), dark: (0.949, 0.388, 0.275))
+    /// Calm ready / decision indicator (Balanced Emerald)
+    static let sage = dynamic(light: (0.165, 0.553, 0.420), dark: (0.278, 0.729, 0.569))
+    /// In-case / syncing quiet background tone (Steel Blue)
+    static let slate = dynamic(light: (0.322, 0.447, 0.600), dark: (0.435, 0.580, 0.761))
     /// Cloud / uploaded indicator (Mineral Teal)
-    static let teal = dynamic(light: (0.165, 0.549, 0.510), dark: (0.275, 0.745, 0.698))
-    /// Bookmark / attention highlight (Warm Ochre)
-    static let ochre = dynamic(light: (0.788, 0.510, 0.118), dark: (0.941, 0.678, 0.255))
+    static let teal = dynamic(light: (0.125, 0.561, 0.549), dark: (0.251, 0.749, 0.733))
+    /// Double-tap mark / attention highlight (Things 3 Warm Amber Gold)
+    static let ochre = dynamic(light: (0.898, 0.643, 0.098), dark: (0.949, 0.729, 0.227))
 
-    // MARK: - Typography
+    // MARK: - Typography (Pure Sans-Serif, Things 3 crispness)
 
-    static let editorialTitle: Font = .system(.largeTitle, design: .serif, weight: .semibold)
-    static let editorialHeading: Font = .system(.title3, design: .serif, weight: .semibold)
-    static let editorialBody: Font = .system(.body, design: .serif)
+    static let editorialTitle: Font = .system(size: 32, weight: .bold)
+    static let editorialHeading: Font = .system(.title3, weight: .semibold)
+    static let editorialBody: Font = .system(.body, weight: .regular)
     static let sectionKicker: Font = .system(.caption2, weight: .semibold)
 
     // MARK: - Radii & Spacing
 
-    static let cardRadius: CGFloat = 22
-    static let innerRadius: CGFloat = 14
+    static let cardRadius: CGFloat = 16
+    static let innerRadius: CGFloat = 12
 }
 
-/// Editorial card container with warm surface, hairline stroke, and restrained shadow.
+/// Editorial card container with warm surface, whisper-thin hairline stroke, and restrained shadow.
 struct EditorialCard<Content: View>: View {
     var tint: Color? = nil
     var padding: CGFloat = 18
@@ -72,13 +74,25 @@ struct EditorialCard<Content: View>: View {
             .padding(padding)
             .background {
                 RoundedRectangle(cornerRadius: BeanTheme.cardRadius, style: .continuous)
-                    .fill(tint.map { $0.opacity(scheme == .dark ? 0.14 : 0.07) } ?? BeanTheme.surface)
-                    .shadow(color: Color.black.opacity(scheme == .dark ? 0.22 : 0.035), radius: 12, x: 0, y: 4)
+                    .fill(tint.map { $0.opacity(scheme == .dark ? 0.14 : 0.06) } ?? BeanTheme.surface)
+                    .shadow(color: Color.black.opacity(scheme == .dark ? 0.18 : 0.025), radius: 8, x: 0, y: 2)
             }
             .overlay {
                 RoundedRectangle(cornerRadius: BeanTheme.cardRadius, style: .continuous)
-                    .strokeBorder(tint.map { $0.opacity(0.32) } ?? BeanTheme.hairline, lineWidth: 0.75)
+                    .strokeBorder(tint.map { $0.opacity(0.28) } ?? BeanTheme.hairline.opacity(scheme == .dark ? 0.85 : 0.7), lineWidth: 0.5)
             }
+    }
+}
+
+/// Crisp 0.5pt inset divider matching Things 3 list separation.
+struct BeanHairline: View {
+    var leading: CGFloat = 16
+
+    var body: some View {
+        Rectangle()
+            .fill(BeanTheme.hairline.opacity(0.7))
+            .frame(height: 0.5)
+            .padding(.leading, leading)
     }
 }
 

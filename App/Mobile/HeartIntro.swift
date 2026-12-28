@@ -128,6 +128,7 @@ struct HeartIntroSheet: View {
                 Toggle(isOn: $deleteFromRecorder) {
                     Text("Delete recordings from the Heart bean once they're synced and transcribed")
                 }
+                .tint(BeanTheme.accent)
                 Text("Deleted recordings can't be recovered. A recording is only deleted when the copy on this iPhone is complete and checked against the Heart bean.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }

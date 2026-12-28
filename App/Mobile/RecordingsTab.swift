@@ -59,11 +59,14 @@ struct RecordingsTab: View {
                     } else {
                         let sections = library.daySections(shownResults.map(\.recording))
                         ForEach(sections, id: \.day) { section in
-                            VStack(alignment: .leading, spacing: 10) {
+                            VStack(alignment: .leading, spacing: 8) {
                                 SectionKicker(title: LocalizedStringKey(library.dayTitle(section.day)), trailing: "\(section.items.count)")
-                                VStack(spacing: 11) {
-                                    ForEach(section.items) { r in
-                                        recordingCard(r, hit: hits[r.id])
+                                EditorialCard(padding: 0) {
+                                    VStack(spacing: 0) {
+                                        ForEach(Array(section.items.enumerated()), id: \.element.id) { idx, r in
+                                            if idx > 0 { BeanHairline(leading: selecting ? 48 : 16) }
+                                            recordingRowItem(r, hit: hits[r.id])
+                                        }
                                     }
                                 }
                             }
@@ -137,6 +140,7 @@ struct RecordingsTab: View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Memories")
                 .font(BeanTheme.editorialTitle)
+                .tracking(-0.5)
                 .foregroundStyle(BeanTheme.ink)
             Text(verbatim: totalHoursText)
                 .font(.subheadline)
@@ -161,13 +165,13 @@ struct RecordingsTab: View {
                             Text(f.label(heart: heart))
                         }
                         .font(.caption.weight(active ? .semibold : .medium))
-                        .foregroundStyle(active ? BeanTheme.canvas : BeanTheme.ink)
-                        .padding(.horizontal, 13)
-                        .padding(.vertical, 8)
+                        .foregroundStyle(active ? BeanTheme.canvas : BeanTheme.inkSecondary)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6.5)
                         .background(active ? BeanTheme.ink : BeanTheme.surface, in: Capsule())
                         .overlay {
                             if !active {
-                                Capsule().strokeBorder(BeanTheme.hairline, lineWidth: 0.75)
+                                Capsule().strokeBorder(BeanTheme.hairline.opacity(0.75), lineWidth: 0.5)
                             }
                         }
                     }
@@ -179,38 +183,52 @@ struct RecordingsTab: View {
         .scrollClipDisabled()
     }
 
-    // MARK: - Recording Card
+    // MARK: - Unified Paper List Row (Things 3)
 
     @ViewBuilder
-    private func recordingCard(_ r: Recording, hit: SearchHit?) -> some View {
+    private func recordingRowItem(_ r: Recording, hit: SearchHit?) -> some View {
         let isSelected = selection.contains(r.id)
         if selecting {
             Button {
                 if isSelected { selection.remove(r.id) } else { selection.insert(r.id) }
             } label: {
-                EditorialCard(tint: isSelected ? BeanTheme.signal : nil, padding: 15) {
-                    HStack(alignment: .top, spacing: 12) {
-                        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                            .font(.title3)
-                            .foregroundStyle(isSelected ? BeanTheme.signal : BeanTheme.hairline)
-                            .padding(.top, 2)
-                        RecordingRow(library: library, recording: r, hit: hit, query: query, heart: heart)
+                HStack(alignment: .top, spacing: 12) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                            .fill(isSelected ? BeanTheme.accent : Color.clear)
+                            .frame(width: 20, height: 20)
+                        RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                            .strokeBorder(isSelected ? BeanTheme.accent : BeanTheme.inkTertiary.opacity(0.6), lineWidth: 1.5)
+                            .frame(width: 20, height: 20)
+                        if isSelected {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(.white)
+                        }
                     }
+                    .padding(.top, 2)
+                    RecordingRow(library: library, recording: r, hit: hit, query: query, heart: heart)
+                    Spacer(minLength: 0)
                 }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
+                .background(isSelected ? BeanTheme.accent.opacity(0.06) : Color.clear)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         } else {
             NavigationLink(value: LibraryRoute.recording(r.id)) {
-                EditorialCard(padding: 16) {
-                    HStack(alignment: .top, spacing: 10) {
-                        RecordingRow(library: library, recording: r, hit: hit, query: query, heart: heart)
-                        Spacer(minLength: 4)
-                        Image(systemName: "chevron.right")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(BeanTheme.inkTertiary)
-                            .padding(.top, 5)
-                    }
+                HStack(alignment: .top, spacing: 10) {
+                    RecordingRow(library: library, recording: r, hit: hit, query: query, heart: heart)
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.right")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(BeanTheme.inkTertiary)
+                        .padding(.top, 5)
                 }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
+                .contentShape(Rectangle())
                 .matchedTransitionSource(id: r.id, in: zoomNamespace)
             }
             .buttonStyle(.plain)
@@ -424,7 +442,7 @@ struct RecordingRow: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if playing {
-                    LiveWaveformBars(color: BeanTheme.signal, active: true, height: 12)
+                    LiveWaveformBars(color: BeanTheme.accent, active: true, height: 12)
                 }
                 Text(searching ? Highlight.text(library.listTitle(recording), query) : AttributedString(library.listTitle(recording)))
                     .font(.headline)
@@ -467,34 +485,58 @@ struct RecordingRow: View {
     }
 
     private var meta: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        let marks = recording.downloaded ? library.marks(recording.id).count : 0
+        let todos = library.notes.openTodos(recording.id).count
+        let showActionable = isActionableStatus || isActionableUpload
+        return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 5) {
                 if recording.title?.isEmpty == false || library.notes.cachedSummary(recording.id) != nil {
                     Text(recording.start.formatted(date: .omitted, time: .shortened))
                     Text(verbatim: "·")
                 }
-                Text(LibraryStore.clock(recording.duration)).monospacedDigit()
-            }
-            .font(.caption)
-            .foregroundStyle(BeanTheme.inkSecondary)
-
-            FlowLayout(spacing: 6) {
-                StatusBadge(library: library, recording: recording, heart: heart)
-                UploadBadge(uploads: library.uploads, id: recording.id)
-                let marks = recording.downloaded ? library.marks(recording.id).count : 0
+                Text(LibraryStore.clock(recording.duration))
                 if marks > 0 {
-                    Chip(text: Text("\(marks)"), icon: "flag.fill", color: BeanTheme.ochre)
-                        .accessibilityLabel(Text("\(marks) marks"))
+                    Text(verbatim: "·")
+                    Image(systemName: "flag.fill").imageScale(.small)
+                    Text("\(marks)")
+                }
+                if todos > 0 {
+                    Text(verbatim: "·")
+                    Image(systemName: "checkmark.square").imageScale(.small)
+                    Text("\(todos)")
                 }
                 if recording.audioRemoved {
-                    Chip(text: Text("Transcript only"), icon: "waveform.slash", color: BeanTheme.inkSecondary)
-                }
-                let todos = library.notes.openTodos(recording.id).count
-                if todos > 0 {
-                    Chip(text: Text("\(todos)"), icon: "checklist", color: BeanTheme.signal)
-                        .accessibilityLabel(Text("\(todos) open to-dos"))
+                    Text(verbatim: "·")
+                    Image(systemName: "waveform.slash").imageScale(.small)
                 }
             }
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(BeanTheme.inkTertiary)
+
+            if showActionable {
+                HStack(spacing: 6) {
+                    if isActionableStatus {
+                        StatusBadge(library: library, recording: recording, heart: heart)
+                    }
+                    if isActionableUpload {
+                        UploadBadge(uploads: library.uploads, id: recording.id)
+                    }
+                }
+            }
+        }
+    }
+
+    private var isActionableStatus: Bool {
+        switch library.status(recording) {
+        case .onRecorder, .transcribing, .waiting: return true
+        case .transcribed, .summarized: return false
+        }
+    }
+
+    private var isActionableUpload: Bool {
+        switch library.uploads.status(for: recording.id) {
+        case .pending, .uploading, .failed: return true
+        case .uploaded, nil: return false
         }
     }
 }
@@ -573,7 +615,7 @@ struct StatusBadge: View {
         case .onRecorder:
             Chip(text: Text(DeviceWord.pick(heart, "On Heart bean", "On recorder")), icon: "arrow.down.circle", color: BeanTheme.slate)
         case let .transcribing(p):
-            Chip(text: Text("Transcribing \(Int(p * 100))%"), icon: "waveform.badge.ellipsis", color: BeanTheme.signal)
+            Chip(text: Text("Transcribing \(Int(p * 100))%"), icon: "waveform.badge.ellipsis", color: BeanTheme.accent)
         case .waiting:
             Chip(text: Text("Waiting for transcript"), icon: "text.bubble", color: BeanTheme.ochre)
         case .transcribed:

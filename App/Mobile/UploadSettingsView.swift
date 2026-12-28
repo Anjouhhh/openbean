@@ -109,6 +109,7 @@ struct UploadSettingsView: View {
 
             Section {
                 Toggle("Auto-upload to custom server", isOn: $settings.webhookUploadEnabled)
+                    .tint(BeanTheme.accent)
                 if settings.webhookUploadEnabled {
                     TextField("https://my-server.example.com/upload", text: $settings.webhookEndpoint)
                         .textContentType(.URL)
@@ -117,6 +118,7 @@ struct UploadSettingsView: View {
                         .autocorrectionDisabled()
                     SecureField("Bearer token (optional)", text: $settings.webhookToken)
                     Toggle("Wait for transcript before uploading", isOn: $settings.webhookIncludeTranscript)
+                        .tint(BeanTheme.accent)
                     HStack {
                         Button("Test endpoint") { Task { await testWebhook() } }.disabled(testingWebhook)
                         Spacer()
@@ -134,6 +136,7 @@ struct UploadSettingsView: View {
 
             Section {
                 Toggle("Upload over Wi‑Fi only", isOn: $settings.uploadWifiOnly)
+                    .tint(BeanTheme.accent)
                 LabeledContent("Uploaded", value: "\(uploads.uploadedCount)")
                 LabeledContent("Queued", value: "\(uploads.pendingCount)")
                 LabeledContent("Failed", value: "\(uploads.failedCount)")
@@ -152,6 +155,7 @@ struct UploadSettingsView: View {
         }
         .scrollContentBackground(.hidden)
         .background(BeanTheme.canvas.ignoresSafeArea())
+        .tint(BeanTheme.accent)
         .navigationTitle("Processing & upload")
         .navigationBarTitleDisplayMode(.inline)
     }

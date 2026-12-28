@@ -325,6 +325,7 @@ struct SpeechModelView: View {
                     EmptyView()
                 }
                 Toggle("Download over Wi‑Fi only", isOn: $settings.modelWifiOnly)
+                    .tint(BeanTheme.accent)
             } footer: {
                 Text("Download again if transcripts suddenly come out empty or garbled; the files are replaced.")
             }

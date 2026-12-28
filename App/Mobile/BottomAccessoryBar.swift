@@ -16,6 +16,11 @@ struct BottomAccessoryBar: View {
     private var isInline: Bool { placement == .inline }
 
     static func shouldShow(model: MobileModel) -> Bool {
+        // On Today tab, WearableStatusCard already displays live Recording / Syncing / Uploading status;
+        // only surface the bottom accessory bar there for active audio playback (no duplicate status noise).
+        if MobileRouter.shared.tab == .heart {
+            return Playback.shared.id != nil
+        }
         if model.device.isReady && model.device.isRecording { return true }
         if isSyncing(model.library) { return true }
         if model.library.uploads.isRunning { return true }
@@ -33,7 +38,9 @@ struct BottomAccessoryBar: View {
 
     var body: some View {
         Group {
-            if device.isReady && device.isRecording {
+            if MobileRouter.shared.tab == .heart {
+                if let id = playback.id { playbackBar(id: id) }
+            } else if device.isReady && device.isRecording {
                 recordingBar
             } else if Self.isSyncing(library) {
                 syncingBar
@@ -191,7 +198,7 @@ struct BottomAccessoryBar: View {
                 MobileRouter.shared.tab = .recordings
             } label: {
                 HStack(spacing: 8) {
-                    LiveWaveformBars(color: BeanTheme.signal, active: playback.playing, height: 13)
+                    LiveWaveformBars(color: BeanTheme.accent, active: playback.playing, height: 13)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(playback.title.isEmpty ? String(localized: "Recording") : playback.title)
                             .font(.subheadline.weight(.semibold))

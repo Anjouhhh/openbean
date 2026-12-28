@@ -158,7 +158,7 @@ struct HeartDayView: View {
                     showDatePicker = false
                 }), in: ...today, displayedComponents: .date)
                 .datePickerStyle(.graphical)
-                .tint(BeanTheme.signal)
+                .tint(BeanTheme.accent)
                 .padding()
                 .navigationTitle("Jump to day")
                 .navigationBarTitleDisplayMode(.inline)
@@ -186,6 +186,7 @@ struct HeartDayView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(title)
                     .font(BeanTheme.editorialTitle)
+                    .tracking(-0.5)
                     .foregroundStyle(BeanTheme.ink)
                 Spacer()
                 if !isToday {
@@ -212,47 +213,45 @@ struct HeartDayView: View {
         .padding(.horizontal, 2)
     }
 
-    // MARK: - 7-Day Memory Dot Strip
+    // MARK: - 7-Day Memory Dot Strip (Things 3 borderless date ribbon)
 
     private var weekStrip: some View {
         let daysWithData = Set(library.recordings.filter { !$0.isDictation }.map { boundary.day(of: $0.start) })
         let recentDays: [Date] = (-6...0).map { boundary.day(today, offsetBy: $0) }
-        return HStack(spacing: 6) {
+        return HStack(spacing: 4) {
             ForEach(recentDays, id: \.self) { d in
                 let selected = (d == day)
                 let hasMemory = daysWithData.contains(d)
                 Button {
                     dayHaptic += 1
-                    withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.84)) {
                         picked = (d >= today) ? nil : d
                     }
                 } label: {
                     VStack(spacing: 5) {
                         Text(verbatim: d.formatted(.dateTime.weekday(.narrow)))
                             .font(.caption2.weight(.medium))
-                            .foregroundStyle(selected ? BeanTheme.canvas.opacity(0.75) : BeanTheme.inkTertiary)
+                            .foregroundStyle(selected ? Color.white.opacity(0.78) : BeanTheme.inkTertiary)
                         Text(verbatim: d.formatted(.dateTime.day()))
                             .font(.subheadline.monospacedDigit().weight(selected ? .bold : .medium))
-                            .foregroundStyle(selected ? BeanTheme.canvas : BeanTheme.ink)
+                            .foregroundStyle(selected ? Color.white : BeanTheme.ink)
                         Circle()
-                            .fill(hasMemory ? (selected ? BeanTheme.signal : BeanTheme.signal) : Color.clear)
-                            .frame(width: 4.5, height: 4.5)
+                            .fill(hasMemory ? (selected ? Color.white.opacity(0.88) : BeanTheme.accent) : Color.clear)
+                            .frame(width: 3.5, height: 3.5)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 8)
                     .background {
                         if selected {
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(BeanTheme.ink)
-                        } else {
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(BeanTheme.surface.opacity(0.65))
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(BeanTheme.accent)
                         }
                     }
                 }
                 .buttonStyle(.plain)
             }
         }
+        .padding(.vertical, 2)
     }
 
     // MARK: - Toolbar (Living Bean Pill + Calendar + Settings)
@@ -299,7 +298,6 @@ struct HeartDayView: View {
     private var toolbarBeanLabel: String {
         if device.bindingRequired { return String(localized: "Key needed") }
         if !device.isReady { return String(localized: "Bean") }
-        if device.isRecording { return String(localized: "REC") }
         if let b = device.battery ?? device.info?.micBattery { return "\(b)%" }
         return String(localized: "Connected")
     }
@@ -432,7 +430,7 @@ struct HeartDayView: View {
                                 .foregroundStyle(BeanTheme.inkSecondary)
                                 .frame(width: 48, alignment: .trailing)
                             Circle()
-                                .fill(BeanTheme.signal.opacity(0.85))
+                                .fill(BeanTheme.accent.opacity(0.85))
                                 .frame(width: 6, height: 6)
                             if idx < items.count - 1 {
                                 Rectangle()
@@ -500,9 +498,9 @@ struct HeartDayView: View {
         HStack(alignment: .top, spacing: 10) {
             Text(step)
                 .font(.caption2.monospacedDigit().weight(.bold))
-                .foregroundStyle(BeanTheme.signal)
+                .foregroundStyle(BeanTheme.accent)
                 .frame(width: 20, height: 20)
-                .background(BeanTheme.signal.opacity(0.12), in: Circle())
+                .background(BeanTheme.accent.opacity(0.12), in: Circle())
             Text(text)
                 .font(.subheadline)
                 .foregroundStyle(BeanTheme.ink)
@@ -585,10 +583,10 @@ struct ConversationRow: View {
                         Text("\(n)")
                     }
                     .font(.caption2.monospacedDigit().weight(.semibold))
-                    .foregroundStyle(BeanTheme.signal)
+                    .foregroundStyle(BeanTheme.accent)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 2)
-                    .background(BeanTheme.signal.opacity(0.11), in: Capsule())
+                    .background(BeanTheme.accent.opacity(0.11), in: Capsule())
                 }
                 Spacer()
                 Image(systemName: "chevron.right")

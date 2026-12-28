@@ -89,7 +89,7 @@ struct HeartSyncSection: View {
                 if uploads.failedCount > 0 {
                     Button("Retry failed uploads") { uploads.retryAllFailed() }
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(BeanTheme.signal)
+                        .foregroundStyle(BeanTheme.accent)
                 }
             }
         }
@@ -227,23 +227,17 @@ struct DiarySections: View {
             if let file, let d = file.diary {
                 let byRef = Dictionary(file.conversations.map { ($0.ref, $0) }, uniquingKeysWith: { a, _ in a })
 
-                // Editorial Daily Diary (New York Serif + warm left accent rule)
+                // Quiet Daily Journal (pure sans-serif prose, generous breathing room — no vertical bar)
                 if let o = d.overview, !o.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
                         SectionKicker(title: "Daily journal")
                         EditorialCard(padding: 20) {
-                            HStack(alignment: .top, spacing: 14) {
-                                Capsule()
-                                    .fill(BeanTheme.signal.opacity(0.65))
-                                    .frame(width: 3)
-                                    .padding(.vertical, 3)
-                                Text(o)
-                                    .font(BeanTheme.editorialBody)
-                                    .foregroundStyle(BeanTheme.ink)
-                                    .lineSpacing(6)
-                                    .textSelection(.enabled)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
+                            Text(o)
+                                .font(BeanTheme.editorialBody)
+                                .foregroundStyle(BeanTheme.ink)
+                                .lineSpacing(6.5)
+                                .textSelection(.enabled)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
@@ -258,7 +252,7 @@ struct DiarySections: View {
                         EditorialCard(padding: 0) {
                             VStack(spacing: 0) {
                                 ForEach(Array(d.highlights.enumerated()), id: \.offset) { idx, item in
-                                    if idx > 0 { Divider().padding(.leading, 40) }
+                                    if idx > 0 { BeanHairline(leading: 35) }
                                     diaryLinkRow(item: item, dotColor: BeanTheme.ochre, byRef: byRef, showSpeaker: true)
                                 }
                             }
@@ -273,7 +267,7 @@ struct DiarySections: View {
                         EditorialCard(padding: 0) {
                             VStack(spacing: 0) {
                                 ForEach(Array(d.decisions.enumerated()), id: \.offset) { idx, item in
-                                    if idx > 0 { Divider().padding(.leading, 40) }
+                                    if idx > 0 { BeanHairline(leading: 35) }
                                     diaryLinkRow(item: item, dotColor: BeanTheme.sage, byRef: byRef, showSpeaker: false)
                                 }
                             }
@@ -281,27 +275,28 @@ struct DiarySections: View {
                     }
                 }
 
-                // People mentioned as warm editorial pills
+                // People mentioned — floating pills directly on warm canvas (zero box-in-box)
                 if !d.people.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 10) {
                         SectionKicker(title: "People mentioned")
-                        EditorialCard(padding: 16) {
-                            FlowLayout(spacing: 8) {
-                                ForEach(Array(d.people.enumerated()), id: \.offset) { _, p in
-                                    let t = p.refs.compactMap { byRef[$0].map(Self.time) }.first
-                                    HStack(spacing: 5) {
-                                        Text(verbatim: p.name)
-                                            .font(.subheadline.weight(.medium))
-                                            .foregroundStyle(BeanTheme.ink)
-                                        if let t {
-                                            Text(verbatim: t)
-                                                .font(.caption2.monospacedDigit())
-                                                .foregroundStyle(BeanTheme.inkTertiary)
-                                        }
+                        FlowLayout(spacing: 8) {
+                            ForEach(Array(d.people.enumerated()), id: \.offset) { _, p in
+                                let t = p.refs.compactMap { byRef[$0].map(Self.time) }.first
+                                HStack(spacing: 5) {
+                                    Text(verbatim: p.name)
+                                        .font(.subheadline.weight(.medium))
+                                        .foregroundStyle(BeanTheme.ink)
+                                    if let t {
+                                        Text(verbatim: t)
+                                            .font(.caption2.monospacedDigit())
+                                            .foregroundStyle(BeanTheme.inkTertiary)
                                     }
-                                    .padding(.horizontal, 11)
-                                    .padding(.vertical, 6)
-                                    .background(BeanTheme.well, in: Capsule())
+                                }
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6.5)
+                                .background(BeanTheme.surface, in: Capsule())
+                                .overlay {
+                                    Capsule().strokeBorder(BeanTheme.hairline.opacity(0.75), lineWidth: 0.5)
                                 }
                             }
                         }
@@ -385,7 +380,7 @@ struct DiarySections: View {
                 EditorialCard(padding: 0) {
                     VStack(spacing: 0) {
                         ForEach(Array(items.enumerated()), id: \.offset) { idx, t in
-                            if idx > 0 { Divider().padding(.leading, 46) }
+                            if idx > 0 { BeanHairline(leading: 48) }
                             let on = todos.isDone(t.text)
                             Button {
                                 todoHaptic += 1
@@ -395,11 +390,23 @@ struct DiarySections: View {
                                 TodoFile.write(todos, diaryService.key(day))
                             } label: {
                                 HStack(alignment: .top, spacing: 12) {
-                                    Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                                        .font(.title3)
-                                        .foregroundStyle(on ? BeanTheme.signal : BeanTheme.hairline)
-                                        .contentTransition(.symbolEffect(.replace))
-                                        .padding(.top, 1)
+                                    // Things 3 signature rounded-square checkbox
+                                    ZStack {
+                                        RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                                            .fill(on ? BeanTheme.accent : Color.clear)
+                                            .frame(width: 20, height: 20)
+                                        RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                                            .strokeBorder(on ? BeanTheme.accent : BeanTheme.inkTertiary.opacity(0.6), lineWidth: 1.5)
+                                            .frame(width: 20, height: 20)
+                                        if on {
+                                            Image(systemName: "checkmark")
+                                                .font(.system(size: 11, weight: .bold))
+                                                .foregroundStyle(.white)
+                                                .transition(.scale.combined(with: .opacity))
+                                        }
+                                    }
+                                    .padding(.top, 1)
+
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text(t.text)
                                             .font(.subheadline)
@@ -408,8 +415,8 @@ struct DiarySections: View {
                                             .fixedSize(horizontal: false, vertical: true)
                                         if let owner = t.owner, !owner.isEmpty {
                                             Text(verbatim: owner)
-                                                .font(.caption2.weight(.medium))
-                                                .foregroundStyle(BeanTheme.inkSecondary)
+                                                .font(.caption2)
+                                                .foregroundStyle(BeanTheme.inkTertiary)
                                         }
                                     }
                                     Spacer(minLength: 0)
