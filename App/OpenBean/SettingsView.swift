@@ -34,7 +34,7 @@ struct SettingsWindowView: View {
                 .tabItem { Label("Assistants", systemImage: "terminal") }
                 .tag(SettingsTab.assistants)
         }
-        .frame(width: 650, height: 560)
+        .frame(width: 620, height: 520)
         .tint(MacBeanTheme.accent)
     }
 }

@@ -228,11 +228,9 @@ struct OpenBeanApp: App {
         .windowResizability(.contentSize)
         .defaultLaunchBehavior(model.settings.onboardingDone ? .suppressed : .presented)
 
-        Window("Settings", id: "settings") {
+        SwiftUI.Settings {
             SettingsWindowView(model: model)
         }
-        .windowResizability(.contentSize)
-        .defaultLaunchBehavior(.suppressed)
 
         // 保留旧链接与向导窗口 id
         Window("Daily Summary", id: "heart-intro") {
@@ -339,6 +337,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         guard w !== closing, w.isVisible, !w.isMiniaturized, !(w is NSPanel) else { return false }
         guard let raw = w.identifier?.rawValue else { return false }
         return standardIds.contains { raw == $0 || raw.hasPrefix("\($0)-") }
+            || raw.localizedCaseInsensitiveContains("settings")
     }
     let desired: NSApplication.ActivationPolicy = (AppModel.shared.settings.alwaysShowInDock || hasVisibleWindow) ? .regular : .accessory
     if NSApp.activationPolicy() != desired {
@@ -388,7 +387,7 @@ struct OpenBeanCommands: Commands {
             }
             .keyboardShortcut("3", modifiers: .command)
             Button("Bean Hardware") {
-                model.nav.showingHardwareSheet = true
+                model.nav.section = .recorder
                 model.openMain?()
             }
             .keyboardShortcut("4", modifiers: .command)
@@ -453,7 +452,7 @@ struct OpenBeanCommands: Commands {
 
             Divider()
             Button("Open Bean Hardware") {
-                model.nav.showingHardwareSheet = true
+                model.nav.section = .recorder
                 model.openMain?()
             }
         }
@@ -484,10 +483,24 @@ struct OpenBeanCommands: Commands {
 struct OpenWindowBinder: View {
     let model: AppModel
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
     var body: some View {
         Color.clear.frame(width: 1, height: 1).onAppear {
             model.openMain = { openWindow(id: "main"); bringToFront("main") }
-            model.openSettingsWindow = { openWindow(id: "settings"); bringToFront("settings") }
+            model.openSettingsWindow = {
+                if NSApp.activationPolicy() != .regular {
+                    NSApp.setActivationPolicy(.regular)
+                }
+                openSettings()
+                DispatchQueue.main.async {
+                    NSApp.activate(ignoringOtherApps: true)
+                    if let w = NSApp.windows.first(where: { $0.identifier?.rawValue.localizedCaseInsensitiveContains("settings") == true }) {
+                        if w.isMiniaturized { w.deminiaturize(nil) }
+                        w.makeKeyAndOrderFront(nil)
+                        w.orderFrontRegardless()
+                    }
+                }
+            }
             model.openOnboarding = { openWindow(id: "onboarding"); bringToFront("onboarding") }
             Log.write("菜单栏图标：已登记打开主窗口与设置窗口的方法")
         }

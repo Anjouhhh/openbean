@@ -111,7 +111,7 @@ struct MenuBarPopoverView: View {
     private var headerSection: some View {
         Button {
             close()
-            model.nav.showingHardwareSheet = true
+            model.nav.section = .recorder
             model.openMain?()
         } label: {
             HStack(spacing: 12) {
@@ -160,7 +160,7 @@ struct MenuBarPopoverView: View {
     private var bindingNotice: some View {
         Button {
             close()
-            model.nav.showingHardwareSheet = true
+            model.nav.section = .recorder
             model.openMain?()
         } label: {
             HStack(spacing: 8) {

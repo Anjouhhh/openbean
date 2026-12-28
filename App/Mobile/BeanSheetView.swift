@@ -408,7 +408,7 @@ struct BeanSheetView: View {
                         tint: shortAutoOff ? BeanTheme.ochre : BeanTheme.sage
                     )
                     if shortAutoOff {
-                        Text("Tip: Extend auto power-off in the soundcore app so idle wearing won't disconnect.")
+                        Text("Tip: Extend auto power-off in the vendor app so idle wearing won’t disconnect.")
                             .font(.caption2)
                             .foregroundStyle(BeanTheme.ochre)
                             .frame(maxWidth: .infinity, alignment: .leading)

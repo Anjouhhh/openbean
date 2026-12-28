@@ -36,7 +36,16 @@ final class DeviceController {
     private(set) var authResult: RecorderBinding.AuthResult?
     /// 设备拒绝了文件列表（0xFF / 0xFE）：需要绑定或导入密钥
     var bindingRequired = false
-    private(set) var deviceName = "soundcore Work"
+    /// Display name shown in the UI — hides vendor advertising names so the device is always presented calmly as "Bean" / "录音豆".
+    static func cleanDisplayName(_ advertised: String?) -> String {
+        let trimmed = advertised?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if trimmed.isEmpty || trimmed.lowercased().contains("soundcore") {
+            return String(localized: "Bean")
+        }
+        return trimmed
+    }
+
+    private(set) var deviceName = DeviceController.cleanDisplayName(nil)
     private(set) var activity: Activity = .idle
     /// 最近一次连接失败的原因（state 为 .failed 时有意义），界面据此说人话
     private(set) var problem: ConnectionProblem?
@@ -243,7 +252,7 @@ final class DeviceController {
             step("连接 \(d.name)（\(d.peripheral.identifier.uuidString)）")
             try await link.connect(d.peripheral)
             step("GATT 连上，通知已打开")
-            if !d.name.isEmpty { deviceName = d.name }
+            if !d.name.isEmpty { deviceName = Self.cleanDisplayName(d.name) }
             try? d.peripheral.identifier.uuidString.write(to: lastDeviceFile, atomically: true, encoding: .utf8)
         }
     }
@@ -283,7 +292,7 @@ final class DeviceController {
             step("连接 \(d.name)（\(d.peripheral.identifier.uuidString)）")
             try await link.connect(d.peripheral)
             step("GATT 连上，通知已打开")
-            if !d.name.isEmpty { deviceName = d.name }
+            if !d.name.isEmpty { deviceName = Self.cleanDisplayName(d.name) }
             try? d.peripheral.identifier.uuidString.write(to: lastDeviceFile, atomically: true, encoding: .utf8)
         }
         #endif

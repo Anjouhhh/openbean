@@ -43,7 +43,7 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>OpenBean connects to your soundcore Work recorder to use it as a microphone and to sync recordings.</string>
+	<string>OpenBean connects to your wearable recorder over Bluetooth to use it as a microphone and sync recordings.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>OpenBean transcribes your speech on this Mac, offline.</string>
 	<key>SUEnableAutomaticChecks</key>

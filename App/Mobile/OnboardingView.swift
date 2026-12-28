@@ -301,7 +301,7 @@ struct OnboardingView: View {
                 Text(device.isReady ? "Your bean is connected" : "Pair your recorder")
                     .font(.system(.title, weight: .bold))
                     .foregroundStyle(BeanTheme.ink)
-                Text("Take your soundcore Work out of its charging case and hold it near this iPhone. OpenBean connects directly over Bluetooth.")
+                Text("Take your bean out of its charging case and hold it near this iPhone. OpenBean connects directly over Bluetooth.")
                     .font(.subheadline)
                     .foregroundStyle(BeanTheme.inkSecondary)
                     .multilineTextAlignment(.center)

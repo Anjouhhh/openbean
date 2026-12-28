@@ -9712,12 +9712,12 @@
         }
       }
     },
-    "Your all-day personal record and voice typing companion for soundcore Work — no vendor app, no cloud required.": {
+    "Your all-day personal record and voice typing companion — private, offline, and cloud-free.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的 soundcore Work 全天候个人记录与语音输入伴侣——无需官方 App，也无需依赖云端。"
+            "value": "全天候个人记录与语音输入搭档，本地私密、离线可用、无需云端。"
           }
         }
       }

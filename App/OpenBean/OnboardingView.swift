@@ -82,7 +82,7 @@ struct OnboardingView: View {
     private var welcome: some View {
         VStack(alignment: .leading, spacing: 18) {
             header("bean", "Welcome to OpenBean",
-                   "Your all-day personal record and voice typing companion for soundcore Work — no vendor app, no cloud required.")
+                   "Your all-day personal record and voice typing companion — private, offline, and cloud-free.")
             VStack(alignment: .leading, spacing: 9) {
                 Label("Take the bean out and press its button to capture notes or type at your cursor.", systemImage: "keyboard")
                 Label("Put it back in its case to sync, transcribe, and organize your day.", systemImage: "arrow.triangle.2.circlepath")

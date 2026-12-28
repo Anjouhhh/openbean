@@ -179,7 +179,7 @@ struct CommandPaletteView: View {
                 keywords: "bean hardware battery find 硬件 电量 查找",
                 shortcut: "⌘4"
             ) {
-                model.nav.showingHardwareSheet = true
+                model.nav.section = .recorder
             },
             ActionItem(
                 id: "settings",

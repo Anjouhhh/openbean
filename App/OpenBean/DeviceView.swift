@@ -57,6 +57,7 @@ struct DeviceView: View {
                 .frame(maxWidth: 720, alignment: .leading)
                 .padding(.horizontal, 36)
                 .padding(.vertical, 26)
+                .padding(.bottom, AppModel.shared.player.isActive ? 76 : 16)
                 .frame(maxWidth: .infinity)
             }
             .background(MacBeanTheme.canvas)
@@ -344,7 +345,6 @@ struct DeviceView: View {
 
     private func virtualMicCard(_ vm: VirtualMicController) -> some View {
         Button {
-            AppModel.shared.nav.showingHardwareSheet = false
             AppModel.shared.nav.section = .dictation
         } label: {
             MacPaperCard(padding: 14) {

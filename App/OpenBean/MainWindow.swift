@@ -88,8 +88,6 @@ final class Navigator {
     /// Today 右侧滑出式检视器当前查看的录音
     var inspectedRecordingId: UInt32?
     var inspectedSeekTime: Double?
-    /// 底部硬件卡片弹窗（Bean Hardware Sheet）
-    var showingHardwareSheet = false
     /// 本周回顾弹窗
     var showingWeeklyReview = false
     /// 全局 ⌘K 命令面板
@@ -130,7 +128,7 @@ final class Navigator {
                 settingsAnchor = nil
             }
         case .recorder:
-            showingHardwareSheet = true
+            section = .recorder
             settingsAnchor = SettingsAnchor.recorderSync
         case let .general(group):
             switch group {
@@ -222,9 +220,6 @@ struct MainView: View {
         .tint(MacBeanTheme.accent)
         .frame(minWidth: 960, minHeight: 620)
         .background { shortcuts }
-        .sheet(isPresented: $nav.showingHardwareSheet) {
-            BeanHardwareSheet(model: model)
-        }
         .sheet(isPresented: $nav.showingWeeklyReview) {
             WeeklyReviewSheet(model: model)
         }
@@ -303,18 +298,20 @@ struct NavSidebar: View {
         }
         .listStyle(.sidebar)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 MacHairline()
                     .padding(.horizontal, 12)
-                    .padding(.bottom, 2)
-                DeviceFooter(device: model.device, library: model.library) {
-                    model.nav.showingHardwareSheet = true
+                HStack(spacing: 6) {
+                    DeviceFooter(device: model.device, library: model.library, selected: section == .recorder) {
+                        section = .recorder
+                    }
+                    SettingsIconButton {
+                        model.openSettings(.general(.top))
+                    }
                 }
-                SettingsSidebarRow(selected: false) {
-                    model.openSettings(.general(.top))
-                }
+                .padding(.horizontal, 10)
             }
-            .padding(.top, 8)
+            .padding(.top, 6)
             .padding(.bottom, 10)
         }
         .task(id: library.recordings.count) {
@@ -323,38 +320,31 @@ struct NavSidebar: View {
     }
 }
 
-/// Focused modal sheet displaying the physical Bean hardware studio.
-struct BeanHardwareSheet: View {
-    let model: AppModel
-    @Environment(\.dismiss) private var dismiss
+/// Quiet gear button tucked beside the Bean hardware card in the sidebar footer.
+struct SettingsIconButton: View {
+    let action: () -> Void
+    @State private var hover = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text(model.device.deviceName)
-                    .font(.headline)
-                    .foregroundStyle(MacBeanTheme.ink)
-                Spacer()
-                Button("Done") { dismiss() }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
-            }
-            .padding(.horizontal, 22)
-            .padding(.vertical, 14)
-            .background(MacBeanTheme.surface)
-
-            MacHairline()
-
-            DeviceView(
-                device: model.device,
-                dictation: model.dictation,
-                library: model.library,
-                settings: model.settings,
-                liveListen: model.liveListen
-            )
+        Button(action: action) {
+            Image(systemName: "gearshape")
+                .font(.system(size: 13.5, weight: .medium))
+                .foregroundStyle(hover ? MacBeanTheme.ink : MacBeanTheme.inkSecondary)
+                .frame(width: 34, height: 44)
+                .background(
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(hover ? MacBeanTheme.well : MacBeanTheme.surface.opacity(0.85))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .strokeBorder(MacBeanTheme.hairline.opacity(0.8), lineWidth: 0.5)
+                )
+                .contentShape(Rectangle())
         }
-        .frame(width: 700, height: 640)
-        .background(MacBeanTheme.canvas)
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .help("Settings (⌘,)")
+        .accessibilityLabel(Text("Settings"))
     }
 }
 
@@ -382,10 +372,11 @@ struct SettingsSidebarRow: View {
     }
 }
 
-/// 侧栏底部：展示真实 D3200 迷你缩略图 + 连接状态/电量。点它去「录音豆」页。
+/// 侧栏底部：展示真实 D3200 迷你缩略图 + 连接状态/电量。点它切换右侧主视图到「录音豆」。
 struct DeviceFooter: View {
     let device: DeviceController
     let library: LibraryStore
+    var selected: Bool = false
     let open: () -> Void
     @State private var hover = false
     private var heart: Bool { library.settings.mode.callsDeviceHeartBean }
@@ -399,7 +390,7 @@ struct DeviceFooter: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(device.deviceName)
                         .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundStyle(MacBeanTheme.ink)
+                        .foregroundStyle(selected ? MacBeanTheme.accent : MacBeanTheme.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                     Text(DeviceFooter.status(device, library))
@@ -410,17 +401,18 @@ struct DeviceFooter: View {
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(MacBeanTheme.inkTertiary)
+                    .foregroundStyle(selected ? MacBeanTheme.accent : MacBeanTheme.inkTertiary)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 44)
             .background(
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .fill(hover ? MacBeanTheme.well : MacBeanTheme.surface.opacity(0.85))
+                    .fill(selected ? MacBeanTheme.accent.opacity(0.14) : (hover ? MacBeanTheme.well : MacBeanTheme.surface.opacity(0.85)))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .strokeBorder(MacBeanTheme.hairline.opacity(0.8), lineWidth: 0.5)
+                    .strokeBorder(selected ? MacBeanTheme.accent.opacity(0.45) : MacBeanTheme.hairline.opacity(0.8), lineWidth: selected ? 0.8 : 0.5)
             )
             .contentShape(Rectangle())
         }
@@ -428,7 +420,7 @@ struct DeviceFooter: View {
         .onHover { hover = $0 }
         .help("Open Bean Hardware (⌘4)")
         .accessibilityLabel(Text("\(device.deviceName), \(DeviceFooter.status(device, library))"))
-        .padding(.horizontal, 10)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     static func status(_ device: DeviceController, _ library: LibraryStore) -> String {

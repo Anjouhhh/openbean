@@ -71,7 +71,7 @@ struct RecorderBindingView: View {
             } header: {
                 Text("Bind from this iPhone")
             } footer: {
-                Text("Only an unbound recorder accepts binding. Unlink it in the official soundcore app first (note: unlinking in the official app erases recordings on the recorder). After tapping Bind, press the charging case button within 60 seconds.")
+                Text("Only an unbound bean accepts binding. Unlink it in the vendor app first (unlinking erases recordings on the bean). After tapping Bind, press the charging case button within 60 seconds.")
             }
 
             Section {
