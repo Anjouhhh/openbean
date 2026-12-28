@@ -95,6 +95,7 @@ final class StatusItemController: NSObject {
                 .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium)
             ]))
             button.attributedTitle = attr
+            button.toolTip = "OpenBean · \(String(localized: "Recording in progress"))"
         } else if micLive {
             let attr = NSMutableAttributedString(string: "\(prefix) ", attributes: [
                 .font: NSFont.systemFont(ofSize: 9, weight: .bold)
@@ -107,10 +108,13 @@ final class StatusItemController: NSObject {
                 .font: NSFont.systemFont(ofSize: 11, weight: .medium)
             ]))
             button.attributedTitle = attr
+            button.toolTip = "OpenBean · OpenBean Microphone"
         } else if let badge = Flavor.badge {
             button.attributedTitle = NSAttributedString(string: badge, attributes: [.font: NSFont.systemFont(ofSize: 9, weight: .bold)])
+            button.toolTip = "OpenBean"
         } else {
             button.title = ""
+            button.toolTip = "OpenBean"
         }
     }
 

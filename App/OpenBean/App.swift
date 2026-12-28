@@ -30,6 +30,7 @@ final class AppModel {
     lazy var glossaryBackfill = GlossaryBackfill(library: library)
     /// 自动更新：start() 里创建，第二份 App 退出前不会碰到它
     lazy var updater = Updater()
+    private var wakeObserver: NSObjectProtocol?
 
     func start() {
         #if DEMO
@@ -38,7 +39,17 @@ final class AppModel {
         #endif
         nav.goHome(settings.mode)
         models.check()
-        models.onReady = { [weak self] in self?.dictation.loadRecognizer() }
+        models.onReady = { [weak self] in
+            self?.dictation.loadRecognizer()
+            Task { await self?.library.transcribePendingIfNeeded() }
+        }
+        let canTranscribeNow = settings.transcriptionEngine == .cloudAPI ? settings.cloudASRURL != nil : models.state == .ready
+        if canTranscribeNow {
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(1))
+                await self?.library.transcribePendingIfNeeded()
+            }
+        }
         device.onEvent = { [weak self] e in
             self?.dictation.handle(e)
             self?.virtualMic.handle(e)
@@ -46,6 +57,18 @@ final class AppModel {
         }
         library.onListRefreshed = { [weak self] in self?.autoSync.listRefreshed() }
         device.onConnected = { [weak self] in Task { await self?.library.refreshDeviceList() } }
+        device.onRecordingEndedViaPoll = { [weak self] in Task { await self?.library.refreshDeviceList() } }
+        device.onPeriodicIdleCheck = { [weak self] in Task { await self?.library.refreshDeviceList(quiet: true) } }
+        if wakeObserver == nil {
+            wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(2))
+                    await self?.device.probeAfterWake()
+                }
+            }
+        }
         dictation.onStarted = { [weak self] id in self?.library.markDictation(id) }
         // 先删这次语音输入的设备文件（占着连接），再让暂停的同步继续
         dictation.onFinished = { [weak self] evidence in
