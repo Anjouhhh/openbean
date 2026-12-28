@@ -71,12 +71,17 @@ fi
 command -v xcodegen >/dev/null || { echo "需要 XcodeGen：brew install xcodegen"; exit 1; }
 ids=$(security find-identity -v -p codesigning)
 grep -q "\"$SIGN_ID\"" <<<"$ids" || { echo "钥匙串里没有证书：$SIGN_ID"; exit 1; }
+NOTARY_ARGS=(--keychain-profile "$PROFILE")
 if (( NOTARIZE )); then
-  xcrun notarytool history --keychain-profile "$PROFILE" >/dev/null 2>&1 || {
-    echo "没有公证凭据「$PROFILE」，先执行："
-    echo "  xcrun notarytool store-credentials $PROFILE --apple-id <Apple ID> --team-id $TEAM"
-    exit 1
-  }
+  if ! xcrun notarytool history "${NOTARY_ARGS[@]}" >/dev/null 2>&1; then
+    if xcrun notarytool history "${NOTARY_ARGS[@]}" --keychain "$HOME/Library/Keychains/login.keychain-db" >/dev/null 2>&1; then
+      NOTARY_ARGS+=(--keychain "$HOME/Library/Keychains/login.keychain-db")
+    else
+      echo "没有公证凭据「$PROFILE」，先执行："
+      echo "  xcrun notarytool store-credentials $PROFILE --apple-id <Apple ID> --team-id $TEAM --keychain ~/Library/Keychains/login.keychain-db"
+      exit 1
+    fi
+  fi
 fi
 [[ -f Vendor/sherpa-onnx/lib/libsherpa-onnx-c-api.dylib ]] || Scripts/fetch-deps.sh
 
@@ -143,10 +148,10 @@ done
 # 提交公证并等结果；不通过就打印 Apple 的日志后退出
 notarize() {
   local file=$1 log=$2
-  xcrun notarytool submit "$file" --keychain-profile "$PROFILE" --wait --timeout 30m | tee "$log"
+  xcrun notarytool submit "$file" "${NOTARY_ARGS[@]}" --wait --timeout 30m | tee "$log"
   grep -q "status: Accepted" "$log" || {
     local id=$(sed -nE 's/^ *id: ([0-9a-f-]+).*/\1/p' "$log" | head -1)
-    [[ -n "$id" ]] && xcrun notarytool log "$id" --keychain-profile "$PROFILE"
+    [[ -n "$id" ]] && xcrun notarytool log "$id" "${NOTARY_ARGS[@]}"
     exit 1
   }
 }

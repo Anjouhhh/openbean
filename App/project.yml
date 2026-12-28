@@ -10,9 +10,9 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.7.1"
+    MARKETING_VERSION: "0.7.2"
     # 构建号：Sparkle 按它比新旧。每次发布加 1（0.2.0 是 1），只增不减；bin/release 会拦下 appcast 里已有的构建号
-    CURRENT_PROJECT_VERSION: "9"
+    CURRENT_PROJECT_VERSION: "10"
     SWIFT_EMIT_LOC_STRINGS: true
     LOCALIZATION_PREFERS_STRING_CATALOGS: true
     # 本机自签名证书（Scripts/make-signing-cert.sh）：重新编译后系统权限不会失效
@@ -81,7 +81,7 @@ targets:
         LSMinimumSystemVersion: "26.0"
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.productivity
-        NSBluetoothAlwaysUsageDescription: OpenBean connects to your soundcore Work recorder to use it as a microphone and to sync recordings.
+        NSBluetoothAlwaysUsageDescription: OpenBean connects to your wearable recorder over Bluetooth to use it as a microphone and sync recordings.
         NSSpeechRecognitionUsageDescription: OpenBean transcribes your speech on this Mac, offline.
         # openbean://dictate/toggle|start|stop、openbean://sync、openbean://open（快捷指令、Raycast 可用）
         CFBundleURLTypes:
@@ -130,7 +130,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.upthos.openbean
         PRODUCT_NAME: OpenBean
         # iOS 版自己的构建号（版本号沿用上面的 MARKETING_VERSION）
-        CURRENT_PROJECT_VERSION: "6"
+        CURRENT_PROJECT_VERSION: "7"
         TARGETED_DEVICE_FAMILY: "1"
         # 真机用 UPTHOS LLC 的自动签名；模拟器不签名也能装
         CODE_SIGN_STYLE: Automatic
@@ -176,7 +176,7 @@ targets:
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIApplicationSupportsIndirectInputEvents: true
-        NSBluetoothAlwaysUsageDescription: OpenBean connects to your soundcore Work recorder to sync its recordings to this iPhone, also in the background when the recorder goes back in its case in Heart mode.
+        NSBluetoothAlwaysUsageDescription: OpenBean connects to your wearable recorder over Bluetooth to sync recordings to this iPhone, including in the background when placed back in its case.
         NSSpeechRecognitionUsageDescription: OpenBean uses Speech Recognition only when you open Live Captions to preview your active recording in real time.
         NSSupportsLiveActivities: true
         # 后台：蓝牙连接常驻（放回盒子时在后台同步）；下完以后的转写、切段、写日记放进后台处理任务。见 App/Mobile/BackgroundSync.swift
@@ -197,7 +197,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.upthos.openbean.live-activity
         PRODUCT_NAME: OpenBeanLiveActivity
-        CURRENT_PROJECT_VERSION: "6"
+        CURRENT_PROJECT_VERSION: "7"
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_IDENTITY: "Apple Development"
