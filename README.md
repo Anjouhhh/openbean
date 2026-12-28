@@ -13,11 +13,11 @@ recorder over Bluetooth LE and Wi‑Fi, decrypts its recordings and transcribes 
 
 | | |
 |---|---|
-| **Heart mode** | Wear the recorder all day. Put it back in its case and OpenBean syncs the day, transcribes it, splits it into conversations and writes that day's diary and to-dos |
-| **Voice typing** | Press the recorder's button (or a keyboard shortcut) and speak; the text is typed at your cursor in any app. Works while the recorder is recording, too |
-| **Recordings** | Automatic sync over Bluetooth (resumable) or Wi‑Fi, offline transcripts with click-to-seek, search, highlight marks, summaries, Markdown notes into a folder such as an Obsidian vault |
-| **For agents** | A read-only MCP server lets your own agent (Claude Code, Claude Desktop, Cursor…) list, read and search your recordings |
-| **Device layer** | A Swift library and a command-line tool: scan, device info, list, download, decrypt, live audio, button events |
+| **Today (all-day record)** | Opens directly into today's personal record with a 7-day date ribbon, daily diary, Things 3 to-dos, double-tap Marked Moments, and timeline |
+| **Voice typing** | Press the recorder's button (or `⌥ Space`) and speak; text is typed at your cursor in any app with a Liquid Glass floating HUD — even while recording |
+| **Recordings** | Automatic Bluetooth (resumable) or Wi‑Fi sync, offline transcripts with click-to-seek, silent-clip folding, Field Notes, search, highlight marks, optional Cloud ASR / Webhook upload, and Markdown notes |
+| **Hardware Studio** | Real soundcore Work (D3200) Obsidian Black & Pearl White imagery, dual battery rings, remaining-hour estimates, `01/01` health check, Live Captions (`1A/07`), Find My Bean radar (`10/A2`), and `03.5x/03.6x` binding-key setup |
+| **For agents & Spotlight** | Read-only MCP server for Claude Code / Claude Desktop / Cursor, plus macOS Spotlight `AppIntents` and Shortcuts |
 
 OpenBean never binds or unbinds the recorder, factory-resets it or updates its firmware. It deletes a recording from
 the recorder only when a complete, checked copy is on your Mac, and only when you ask, when Heart mode is set to clean
@@ -34,17 +34,13 @@ and **Accessibility** to type into other apps. OpenBean updates itself and asks 
 
 ## Use
 
-OpenBean lives in the menu bar. Click the bean to open the main window; right-click it for the menu.
+OpenBean sits quietly in the menu bar when closed and automatically appears in the Dock, `⌘Tab`, and native top menu bar (*Go*, *Bean*, *Settings*) whenever a window is open (toggle *Always show in Dock* in Settings). Left-click the bean for the Liquid Glass quick-control popover; right-click for the compact menu.
 
-- **Heart mode** — off until you finish a short introduction. When on, the page shows today: sync progress, the
-  diary, to-dos and the day's conversations. Synced recordings are removed from the recorder and local audio is kept
-  for 7 days by default; both are your choice, and transcripts are always kept.
-- **Recordings** — the list and the selected recording side by side: play, click a sentence to jump there, search,
-  summarise, export.
-- **Voice typing** — everything you dictated, plus its settings: shortcut (default ⌥ Space), pauses, clean-up and the
-  personal word list.
-- **Recorder** — battery, storage, firmware, sync options, and *Start recording* for meetings and notes.
-- **Settings** — library folder, notes, agents (MCP), speech models, updates.
+- **Today** — opens directly into your all-day personal record: 7-day date ribbon, sync progress, daily diary, Things 3 to-dos, double-tap Marked Moments, and conversation timeline.
+- **Recordings** — list and reading view side by side: play with click-to-seek, silent-clip folding, Field Notes, search, summarise, upload, export.
+- **Voice typing** — dictation history plus settings: shortcut (default `⌥ Space`), pauses, clean-up, and personal word list.
+- **Recorder (Hardware Studio)** — Obsidian Black / Pearl White studio photo, Bean & Case battery rings, remaining recording hours, `01/01` always-on health check, *Start recording*, Live Captions, Find My Bean RSSI radar, and `03.5x/03.6x` binding-key management.
+- **Settings** — library folder, notes, Cloud ASR & Webhook auto-upload, agents (MCP), speech models, Dock behavior, updates.
 
 Speech recognition always runs on your Mac (Apple on-device dictation for the live preview, SenseVoice-Small for the
 final text). Summaries, the diary and voice-typing clean-up are optional and use an OpenAI-compatible LLM service you
@@ -54,23 +50,17 @@ text is sent to it; audio never leaves your Mac.**
 Details — notes and templates, the word list, the diary, automation links, the MCP tools — are in the
 [user guide](docs/GUIDE.md).
 
-## What's in 0.6.0
+## What's in 0.7.0
 
-- **The diary is about you.** Turn on *Recognise my voice* (Heart mode settings, off by default) and OpenBean
-  learns your voice from two days of recordings, marks the sentences you said, and writes the diary around them:
-  highlights say who said them, and to-dos are split into yours and other people's. The voiceprint is computed and
-  kept on your device and never leaves it.
-- **Highlights** in the diary: the facts, numbers and ideas worth keeping from a long day, each linked to its
-  conversation.
-- **Clean transcripts.** Filler sounds and stutters are removed for reading by fixed rules, on device; the original
-  text is kept and one click away.
-- **Firmware 03.5x / 03.6x binding-key auth** (`0B/87`, `0B/88`, `0B/8B` with `1A/0E` list fallback) and more
-  reliable Wi‑Fi hotspot transfers.
+- **macOS 27 Liquid Glass & unified design language.** Pure sans-serif (SF Pro / PingFang SC) Things 3–inspired aesthetic across Mac and iPhone, with Glacier White / Deep Navy-Obsidian surfaces, Modern Cobalt Blue controls, recording-only Vermilion cues, Warm Amber Gold highlights, a Cobalt Blue Bean icon, and logo-free D3200 Obsidian Black & Pearl White studio photos.
+- **Liquid Glass status bar popover & floating HUD.** Left-click the menu bar icon for quick hardware status, battery, Record, Voice Typing, Sync, and Today snapshot; right-click keeps the concise menu. Voice Typing HUD uses native Liquid Glass.
+- **Dynamic Dock & native menu bar + Spotlight Actions.** Appears in Dock, `⌘Tab`, and top menu bar while a window is open (or always, via Settings); control recording, Voice Typing, sync, and Today straight from Spotlight (`⌘Space`) and Shortcuts.
+- **Zero-friction Today & Hardware Studio on macOS.** Opens straight into Today with a 7-day ribbon, Marked Moments, silent-clip folding, Field Notes, dual battery rings, remaining-hour estimates, `01/01` health check, Live Captions (`1A/07`), Find My Bean RSSI radar (`10/A2`), firmware `03.5x/03.6x` binding-key setup, and optional Cloud ASR / custom Webhook upload.
 
 ## iPhone (24/7 wearable companion)
 
-The same recordings library and Heart mode run on an iPhone (iOS 26/27): a Liquid Glass interface with real
-soundcore Work (D3200) Obsidian Black & Pearl White hardware imagery, Live Activity & Dynamic Island status,
+The same recordings library and Today view run on an iPhone (iOS 26/27) with matching pure sans-serif Modern Cobalt Blue
+design, Light / Dark / Tinted icons, logo-free soundcore Work (D3200) Obsidian Black & Pearl White hardware imagery, Live Activity & Dynamic Island status,
 Action Button & Siri Shortcuts, on-demand Live Captions & Field Notes, Find My Bean RSSI radar (`10/A2`),
 left-behind & low-battery alerts, silent-clip folding, background Bluetooth sync, Wi‑Fi transfer for long
 recordings, on-device SenseVoice or optional cloud ASR/Webhook upload, and summaries and the diary from Apple's
