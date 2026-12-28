@@ -96,7 +96,7 @@ struct TodayView: View {
                     if day == today {
                         HeartSyncStrip(progress: library.progress) { model.openSettings(.voiceTyping(cleanUp: true)) }
                         TodayDeviceLine(device: model.device, library: library) {
-                            model.nav.showingHardwareSheet = true
+                            model.nav.section = .recorder
                         } openLiveListen: {
                             showLiveListen = true
                         }
@@ -109,7 +109,9 @@ struct TodayView: View {
                     } else {
                         attention(digest)
                         TodayMarkedMomentsStrip(recordings: digest.recordings, library: library) { rid, offset in
-                            model.nav.inspect(rid, seek: offset)
+                            let spans = library.transcript(rid).map { ($0.start, $0.end) }
+                            let start = MarkPlacement.playbackStart(for: offset, spans: spans)
+                            model.nav.inspect(rid, seek: start)
                         }
                         TodayDiarySection(model: model, day: day, digest: digest)
                         todos(digest)

@@ -84,4 +84,27 @@ public enum MarkPlacement {
         let lo = max(bounds.lowerBound, i - around), hi = min(bounds.upperBound, i + around + 1)
         return texts[lo..<hi].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
     }
+
+    /// 回听双击标记时的智能预卷起点：优先对齐到「标记前约 `preRoll` 秒」所在句（或刚说完那句）的句首，
+    /// 避免反应滞后错过重点；无转写或句子过长（超过 `maxPreRoll` 秒）时回退为 `max(mark - preRoll, 0)`。
+    public static func playbackStart(
+        for mark: Double,
+        spans: [(start: Double, end: Double)],
+        preRoll: Double = 5,
+        maxPreRoll: Double = 15
+    ) -> Double {
+        let clampedMark = max(mark, 0)
+        let fallback = max(clampedMark - preRoll, 0)
+        guard !spans.isEmpty else { return fallback }
+
+        if let s = spans.first(where: { $0.start <= fallback && fallback <= max($0.end, $0.start) }) {
+            return (clampedMark - s.start <= maxPreRoll) ? max(s.start, 0) : fallback
+        }
+
+        if let s = spans.last(where: { $0.start <= clampedMark }) {
+            return (clampedMark - s.start <= maxPreRoll) ? max(s.start, 0) : fallback
+        }
+
+        return fallback
+    }
 }

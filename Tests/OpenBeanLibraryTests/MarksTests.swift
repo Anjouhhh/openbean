@@ -78,4 +78,27 @@ final class MarksTests: XCTestCase {
         try RecordingMarks(marks: [1.5]).encoded().write(to: dir.appendingPathComponent("5/marks.json"))
         XCTAssertEqual(lib.marks(5), [1.5])
     }
+
+    func testPlaybackStartSmartPreRoll() {
+        // 1. 无转写 / 开头附近：默认往前倒 5 秒，下限 0
+        XCTAssertEqual(MarkPlacement.playbackStart(for: 20, spans: []), 15)
+        XCTAssertEqual(MarkPlacement.playbackStart(for: 3, spans: []), 0)
+
+        let sentenceSpans: [(start: Double, end: Double)] = [
+            (2, 6),     // 0
+            (8, 14),    // 1
+            (18, 22),   // 2
+            (30, 60),   // 3（30 秒超长句）
+        ]
+        // 2. 反应滞后落在句子中：mark=15 -> fallback=10 落在第 1 句 (8...14) -> 对齐到句首 8
+        XCTAssertEqual(MarkPlacement.playbackStart(for: 15, spans: sentenceSpans), 8)
+        // 3. fallback 落在句间静音（mark=12 -> fallback=7）：第 1 句 (8...14) 在标记时已在说，对齐到句首 8
+        XCTAssertEqual(MarkPlacement.playbackStart(for: 12, spans: sentenceSpans), 8)
+        // 3b. 标记落在句间静音（mark=7.5 -> fallback=2.5，位于第 0 句 (2...6) 中）：对齐到刚说完的句首 2
+        XCTAssertEqual(MarkPlacement.playbackStart(for: 7.5, spans: sentenceSpans), 2)
+        // 4. 超长句（mark=55 -> fallback=50，距句首 30 超过 15 秒）：回退到 mark - 5 = 50
+        XCTAssertEqual(MarkPlacement.playbackStart(for: 55, spans: sentenceSpans), 50)
+        // 5. 标记在第一句之前：回退到 max(mark - 5, 0)
+        XCTAssertEqual(MarkPlacement.playbackStart(for: 1.5, spans: sentenceSpans), 0)
+    }
 }

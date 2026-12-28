@@ -465,7 +465,7 @@ struct RecordingDetail: View {
             if url.scheme == "openbean-seek", let i = Int(url.host ?? ""), segs.indices.contains(i) {
                 seekTo = segs[i].start
             } else if url.scheme == "openbean-mark", let c = Int(url.host ?? "") {
-                seekTo = Double(c) / 100
+                seekTo = MarkPlacement.playbackStart(for: Double(c) / 100, spans: segs.map { ($0.start, $0.end) })
             } else {
                 seekTo = nil
             }

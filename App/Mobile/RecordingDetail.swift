@@ -176,7 +176,11 @@ struct RecordingDetail: View {
         Section {
             ForEach(marks, id: \.self) { m in
                 Button {
-                    if Playback.hasAudio(r) { playback.open(r, library: library); playback.play(from: max(m - 3, 0)) }
+                    if Playback.hasAudio(r) {
+                        let start = MarkPlacement.playbackStart(for: m, spans: segs.map { ($0.start, $0.end) })
+                        playback.open(r, library: library)
+                        playback.play(from: start)
+                    }
                 } label: {
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Image(systemName: "flag.fill").foregroundStyle(.orange)
@@ -259,7 +263,8 @@ struct RecordingDetail: View {
             follow = true
             playback.play(from: segs[i].start)
         } else if url.scheme == "openbean-mark", let c = Int(url.host() ?? "") {
-            playback.play(from: max(Double(c) / 100 - 3, 0))
+            let start = MarkPlacement.playbackStart(for: Double(c) / 100, spans: segs.map { ($0.start, $0.end) })
+            playback.play(from: start)
         }
         return .handled
     }

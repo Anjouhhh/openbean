@@ -235,15 +235,21 @@ struct HeartDayView: View {
         .padding(.horizontal, 2)
     }
 
-    // MARK: - 7-Day Memory Dot Strip (Things 3 borderless date ribbon)
+    // MARK: - 7-Day Memory Dot Strip (Things 3 borderless date ribbon, Monday-first)
 
     private var weekStrip: some View {
         let daysWithData = Set(library.recordings.filter { !$0.isDictation }.map { boundary.day(of: $0.start) })
-        let recentDays: [Date] = (-6...0).map { boundary.day(today, offsetBy: $0) }
+        let weekday = boundary.calendar.component(.weekday, from: day) // 1=Sun, 2=Mon...7=Sat
+        let offsetFromMonday = (weekday + 5) % 7
+        let monday = boundary.day(day, offsetBy: -offsetFromMonday)
+        let weekDays: [Date] = (0..<7).map { boundary.day(monday, offsetBy: $0) }
         return HStack(spacing: 4) {
-            ForEach(recentDays, id: \.self) { d in
+            ForEach(weekDays, id: \.self) { d in
                 let selected = (d == day)
-                let hasMemory = daysWithData.contains(d)
+                let isToday = (d == today)
+                let isFuture = (d > today)
+                let hasMemory = !isFuture && daysWithData.contains(d)
+                let dayNumber = Calendar.current.component(.day, from: d)
                 Button {
                     dayHaptic += 1
                     withAnimation(.spring(response: 0.3, dampingFraction: 0.84)) {
@@ -253,10 +259,16 @@ struct HeartDayView: View {
                     VStack(spacing: 5) {
                         Text(verbatim: d.formatted(.dateTime.weekday(.narrow)))
                             .font(.caption2.weight(.medium))
-                            .foregroundStyle(selected ? Color.white.opacity(0.78) : BeanTheme.inkTertiary)
-                        Text(verbatim: d.formatted(.dateTime.day()))
-                            .font(.subheadline.monospacedDigit().weight(selected ? .bold : .medium))
-                            .foregroundStyle(selected ? Color.white : BeanTheme.ink)
+                            .foregroundStyle(
+                                isFuture ? BeanTheme.inkTertiary.opacity(0.42)
+                                : (selected ? Color.white.opacity(0.78) : BeanTheme.inkTertiary)
+                            )
+                        Text(verbatim: "\(dayNumber)")
+                            .font(.subheadline.monospacedDigit().weight(selected || isToday ? .bold : .medium))
+                            .foregroundStyle(
+                                isFuture ? BeanTheme.inkTertiary.opacity(0.42)
+                                : (selected ? Color.white : (isToday ? BeanTheme.accent : BeanTheme.ink))
+                            )
                         Circle()
                             .fill(hasMemory ? (selected ? Color.white.opacity(0.88) : BeanTheme.accent) : Color.clear)
                             .frame(width: 3.5, height: 3.5)
@@ -267,10 +279,14 @@ struct HeartDayView: View {
                         if selected {
                             RoundedRectangle(cornerRadius: 12, style: .continuous)
                                 .fill(BeanTheme.accent)
+                        } else if isToday {
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .strokeBorder(BeanTheme.accent.opacity(0.4), lineWidth: 1)
                         }
                     }
                 }
                 .buttonStyle(.plain)
+                .disabled(isFuture)
             }
         }
         .padding(.vertical, 2)
@@ -397,8 +413,10 @@ struct HeartDayView: View {
                     ForEach(marks) { item in
                         Button {
                             if Playback.hasAudio(item.recording) {
+                                let spans = library.transcript(item.recording.id).map { ($0.start, $0.end) }
+                                let start = MarkPlacement.playbackStart(for: item.offsetSeconds, spans: spans)
                                 Playback.shared.open(item.recording, library: library)
-                                Playback.shared.play(from: max(item.offsetSeconds - 3, 0))
+                                Playback.shared.play(from: start)
                             } else {
                                 router.openRecordingId = item.recording.id
                                 router.tab = .recordings

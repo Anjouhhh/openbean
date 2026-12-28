@@ -161,12 +161,14 @@ struct TodayInspectorView: View {
     private var marksSection: some View {
         let marks = library.marks(recording.id)
         if !marks.isEmpty {
+            let spans = library.transcript(recording.id).map { ($0.start, $0.end) }
             VStack(alignment: .leading, spacing: 6) {
                 MacSectionKicker(title: "Marked moments", trailing: "\(marks.count)")
                 FlowTagsLayout(spacing: 6) {
                     ForEach(Array(marks.enumerated()), id: \.offset) { _, offset in
                         Button {
-                            globalPlayer.play(recording: recording, from: offset, library: library)
+                            let start = MarkPlacement.playbackStart(for: offset, spans: spans)
+                            globalPlayer.play(recording: recording, from: start, library: library)
                         } label: {
                             HStack(spacing: 4) {
                                 Image(systemName: "flag.fill")
