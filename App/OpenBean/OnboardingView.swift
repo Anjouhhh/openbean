@@ -33,34 +33,34 @@ struct OnboardingView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .padding(28)
 
-            Divider()
+            MacHairline()
             HStack {
                 HStack(spacing: 6) {
                     ForEach(0..<steps, id: \.self) { i in
-                        Circle().fill(i == step ? Color.accentColor : Color.secondary.opacity(0.3)).frame(width: 7, height: 7)
+                        Circle().fill(i == step ? MacBeanTheme.accent : MacBeanTheme.inkTertiary.opacity(0.35)).frame(width: 7, height: 7)
                     }
                 }
                 Spacer()
                 if step > 0 { Button("Back") { step -= 1 } }
                 if step < steps - 1 {
                     Button(step == 0 ? "Get started" : "Continue") { step += 1 }
+                        .buttonStyle(.borderedProminent)
                         .keyboardShortcut(.defaultAction)
                 } else {
                     Button("Done") {
                         model.settings.onboardingDone = true
                         dismiss(id: "onboarding")
-                        // 新装的人：向导走完接着介绍心力模式（不和向导同时弹出）
-                        if model.settings.heartIntroPending {
-                            openWindow(id: "heart-intro")
-                            bringToFront("heart-intro")
-                        }
                     }
+                    .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
                 }
             }
             .padding(16)
+            .background(MacBeanTheme.surface)
         }
-        .frame(width: 560, height: 420)
+        .frame(width: 560, height: 430)
+        .background(MacBeanTheme.canvas)
+        .tint(MacBeanTheme.accent)
         .onReceive(tick) { _ in trusted = Typist.trusted }
         #if DEMO
         .onChange(of: DemoState.shared.onboardingStep, initial: true) { _, s in step = s; trusted = Typist.trusted }
@@ -69,27 +69,27 @@ struct OnboardingView: View {
 
     private func header(_ icon: String, _ title: LocalizedStringKey, _ text: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            // "bean" 表示录音豆自己的「声豆」徽标，其余是 SF Symbols
             if icon == "bean" {
-                BeanBadge(size: 40)
+                MacBeanHardwareGlyph(mode: model.device.isReady ? .wearing : .inCase, size: 58)
             } else {
-                Image(systemName: icon).font(.system(size: 34)).foregroundStyle(Color.accentColor)
+                Image(systemName: icon).font(.system(size: 32)).foregroundStyle(MacBeanTheme.accent)
             }
-            Text(title).font(.title.weight(.semibold))
-            Text(text).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(title).font(.title.weight(.bold)).foregroundStyle(MacBeanTheme.ink)
+            Text(text).foregroundStyle(MacBeanTheme.inkSecondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private var welcome: some View {
         VStack(alignment: .leading, spacing: 18) {
-            header("waveform.circle", "Welcome to OpenBean",
-                   "Use your soundcore Work recorder on this Mac — no vendor app, no cloud.")
-            VStack(alignment: .leading, spacing: 8) {
-                Label("Press the recorder's button and speak; the text is typed where your cursor is.", systemImage: "keyboard")
-                Label("Sync recordings to your Mac and get searchable transcripts.", systemImage: "music.note.list")
-                Label("Speech is recognised on this Mac, offline.", systemImage: "lock")
+            header("bean", "Welcome to OpenBean",
+                   "Your all-day personal record and voice typing companion for soundcore Work — no vendor app, no cloud required.")
+            VStack(alignment: .leading, spacing: 9) {
+                Label("Take the bean out and press its button to capture notes or type at your cursor.", systemImage: "keyboard")
+                Label("Put it back in its case to sync, transcribe, and organize your day.", systemImage: "arrow.triangle.2.circlepath")
+                Label("Speech recognition runs privately on this Mac, offline.", systemImage: "lock.shield")
             }
             .labelStyle(FixedIconLabel())
+            .foregroundStyle(MacBeanTheme.ink)
         }
     }
 

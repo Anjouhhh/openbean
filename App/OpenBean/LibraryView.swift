@@ -15,8 +15,16 @@ struct RecordingList: View {
     @Binding var query: String
     @State private var confirmDelete: Recording?
     @State private var deleteError: String?
+    @State private var showSilentClips = false
 
-    private var items: [Recording] { library.visible.filter { library.matches($0, query: query) } }
+    private var allMatched: [Recording] { library.visible.filter { library.matches($0, query: query) } }
+    private var shouldFoldSilent: Bool { query.isEmpty && library.filter == .all }
+    private var items: [Recording] {
+        shouldFoldSilent ? allMatched.filter { !library.isAccidentalBlank($0) } : allMatched
+    }
+    private var silentClips: [Recording] {
+        shouldFoldSilent ? allMatched.filter { library.isAccidentalBlank($0) } : []
+    }
     /// 心力模式开着：设备叫「心力豆」
     private var heart: Bool { library.settings.mode.callsDeviceHeartBean }
 
@@ -26,16 +34,49 @@ struct RecordingList: View {
                 ForEach(sections, id: \.title) { section in
                     Section(section.title) {
                         ForEach(section.items) { r in
-                            RecordingRow(recording: r, snippet: library.snippet(r.id), transcribing: library.transcribing[r.id], heart: heart)
+                            RecordingRow(
+                                recording: r,
+                                snippet: library.snippet(r.id),
+                                transcribing: library.transcribing[r.id],
+                                markCount: library.marks(r.id).count,
+                                uploadStatus: library.uploads.status(for: r.id),
+                                heart: heart
+                            )
                                 .tag(r.id)
                                 .id(r.id)
                                 // 从概览点进来的那条亮一下再退回选中色
                                 .background(RoundedRectangle(cornerRadius: 6)
-                                    .fill(Color.accentColor.opacity(nav.flash == r.id ? 0.45 : 0))
+                                    .fill(MacBeanTheme.accent.opacity(nav.flash == r.id ? 0.35 : 0))
                                     .padding(.horizontal, -6).padding(.vertical, -3))
                                 .contextMenu {
                                     RecordingMenu(recording: r, library: library) { confirmDelete = r }
                                 }
+                        }
+                    }
+                }
+                if !silentClips.isEmpty {
+                    Section {
+                        DisclosureGroup(isExpanded: $showSilentClips) {
+                            ForEach(silentClips) { r in
+                                RecordingRow(
+                                    recording: r,
+                                    snippet: library.snippet(r.id),
+                                    transcribing: library.transcribing[r.id],
+                                    markCount: 0,
+                                    uploadStatus: library.uploads.status(for: r.id),
+                                    heart: heart
+                                )
+                                .tag(r.id)
+                                .id(r.id)
+                                .opacity(0.75)
+                                .contextMenu {
+                                    RecordingMenu(recording: r, library: library) { confirmDelete = r }
+                                }
+                            }
+                        } label: {
+                            Text("\(silentClips.count) short silent clips")
+                                .font(.caption)
+                                .foregroundStyle(MacBeanTheme.inkTertiary)
                         }
                     }
                 }
@@ -150,27 +191,58 @@ struct RecordingRow: View {
     let recording: Recording
     let snippet: String?
     let transcribing: Double?
+    var markCount = 0
+    var uploadStatus: UploadTaskStatus? = nil
     /// 心力模式开着：设备叫「心力豆」
     var heart = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.body.weight(.medium)).lineLimit(1)
-                Text(subtitle).font(.callout).foregroundStyle(.secondary).lineLimit(snippet == nil ? 1 : 2)
+                Text(title)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(MacBeanTheme.ink)
+                    .lineLimit(1)
+                Text(subtitle)
+                    .font(.callout)
+                    .foregroundStyle(MacBeanTheme.inkSecondary)
+                    .lineLimit(snippet == nil ? 1 : 2)
             }
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 4) {
-                Text(LibraryStore.clock(recording.duration)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                status
+                Text(LibraryStore.clock(recording.duration))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(MacBeanTheme.inkTertiary)
+                HStack(spacing: 4) {
+                    if markCount > 0 {
+                        Image(systemName: "flag.fill")
+                            .font(.system(size: 10))
+                            .foregroundStyle(MacBeanTheme.ochre)
+                            .help("\(markCount) marked moments")
+                    }
+                    if let uploadStatus {
+                        uploadIcon(uploadStatus)
+                    }
+                    status
+                }
             }
         }
         .padding(.vertical, 3)
     }
 
+    @ViewBuilder private func uploadIcon(_ st: UploadTaskStatus) -> some View {
+        switch st {
+        case .pending, .uploading:
+            Image(systemName: "icloud.and.arrow.up").font(.system(size: 11)).foregroundStyle(MacBeanTheme.accent)
+        case .uploaded:
+            Image(systemName: "checkmark.icloud").font(.system(size: 11)).foregroundStyle(MacBeanTheme.teal)
+        case .failed:
+            Image(systemName: "exclamationmark.icloud").font(.system(size: 11)).foregroundStyle(MacBeanTheme.signal)
+        }
+    }
+
     private var title: String {
         if let t = recording.title, !t.isEmpty { return t }
-        // 列表按今天 / 昨天 / 本周 / 月分了组，组标题已经说了是哪天
         return RelativeDate.name(recording.start, grouped: true)
     }
 
@@ -184,11 +256,13 @@ struct RecordingRow: View {
 
     @ViewBuilder private var status: some View {
         if let p = transcribing {
-            ProgressView(value: p).progressViewStyle(.circular).controlSize(.mini)
+            ProgressView(value: p).progressViewStyle(.circular).controlSize(.mini).tint(MacBeanTheme.accent)
         } else if !recording.downloaded {
-            Image(systemName: "arrow.down.circle").foregroundStyle(.secondary).help(DeviceWord.pick(heart, "On your Heart bean", "On your recorder"))
+            Image(systemName: "arrow.down.circle").font(.system(size: 11)).foregroundStyle(MacBeanTheme.accent)
+                .help(DeviceWord.pick(heart, "On your Heart bean", "On your recorder"))
         } else if recording.isDictation {
-            Image(systemName: "keyboard").foregroundStyle(.secondary).help("Dictation clip")
+            Image(systemName: "keyboard").font(.system(size: 11)).foregroundStyle(MacBeanTheme.inkTertiary)
+                .help("Dictation clip")
         }
     }
 }
@@ -208,6 +282,12 @@ struct RecordingMenu: View {
             if library.notes.canSummarize(recording) {
                 Button(library.notes.summary(recording.id) != nil ? "Summarise again" : "Summarise") { library.notes.summarize(recording.id) }
                     .disabled(library.notes.summarizing[recording.id] != nil)
+            }
+            if library.settings.webhookURL != nil && !recording.audioRemoved {
+                let isFailed = library.uploads.status(for: recording.id)?.isFailed == true
+                Button(isFailed ? "Retry upload" : "Upload now") {
+                    library.uploads.enqueueIfEnabled(recording.id, force: true)
+                }
             }
             Button("Show in Finder") { library.showInFinder(recording) }
             Divider()
@@ -237,21 +317,22 @@ struct RecordingDetail: View {
     private var heart: Bool { library.settings.mode.callsDeviceHeartBean }
 
     var body: some View {
-        Group {
-            if recording.downloaded {
-                document
-            } else {
-                VStack(alignment: .leading, spacing: 16) {
-                    header
-                    Divider()
-                    notDownloaded
-                    Spacer()
+            Group {
+                if recording.downloaded {
+                    document
+                } else {
+                    VStack(alignment: .leading, spacing: 16) {
+                        header
+                        MacHairline()
+                        notDownloaded
+                        Spacer()
+                    }
+                    .frame(maxWidth: 700, alignment: .leading)
+                    .padding(.horizontal, 36).padding(.top, 24)
+                    .frame(maxWidth: .infinity)
                 }
-                .frame(maxWidth: 680, alignment: .leading)
-                .padding(.horizontal, 32).padding(.top, 20)
-                .frame(maxWidth: .infinity)
             }
-        }
+            .background(MacBeanTheme.canvas)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .toolbar { toolbar }
         .onAppear {
@@ -294,13 +375,18 @@ struct RecordingDetail: View {
                 VStack(alignment: .leading, spacing: 22) {
                     header
                     SummaryCard(recording: recording, notes: library.notes)
+                    FieldNotesCard(recording: recording, library: library) { offset in
+                        player.play(from: offset)
+                    }
                     transcript(segs, shown: shown, sections: sections, marks: marks, current: current)
                 }
-                .frame(maxWidth: 680, alignment: .leading)
-                .padding(.horizontal, 32).padding(.top, 20)
-                .padding(.bottom, 96) // 给浮动播放条留位置
+                .frame(maxWidth: 700, alignment: .leading)
+                .padding(.horizontal, 36).padding(.top, 24)
+                .padding(.bottom, 100) // 给浮动播放条留位置
                 .frame(maxWidth: .infinity)
             }
+            .scrollEdgeEffectStyle(.soft, for: .top)
+            .scrollEdgeEffectStyle(.soft, for: .bottom)
             .onChange(of: current) { _, i in
                 guard let i, let p = paras.firstIndex(where: { $0.contains(i) }) else { return }
                 withAnimation { proxy.scrollTo(p, anchor: .center) }
@@ -327,11 +413,10 @@ struct RecordingDetail: View {
                 }
             }
                 .padding(.leading, 8).padding(.trailing, 18).padding(.vertical, 8)
-                // 玻璃染上窗口底色：转写文字从下面滚过时，波形和时间也看得清（系统设置里把玻璃调到最透时也一样）
-                .glassEffect(.regular.tint(Color(nsColor: .windowBackgroundColor).opacity(0.92)), in: .capsule)
-                .shadow(color: .black.opacity(0.08), radius: 10, y: 3)
-                .frame(maxWidth: 680)
-                .padding(.horizontal, 32).padding(.bottom, 16)
+                .glassEffect(.regular.tint(MacBeanTheme.surface.opacity(0.92)), in: .capsule)
+                .shadow(color: .black.opacity(0.08), radius: 12, y: 4)
+                .frame(maxWidth: 700)
+                .padding(.horizontal, 36).padding(.bottom, 16)
         }
     }
 
@@ -376,6 +461,13 @@ struct RecordingDetail: View {
         if library.transcribing[recording.id] != nil { parts.append(String(localized: "Transcribing…")) }
         else if !recording.downloaded { parts.append(heart ? String(localized: "On your Heart bean") : String(localized: "On your recorder")) }
         else if !recording.transcribed { parts.append(String(localized: "Not transcribed")) }
+        if let st = library.uploads.status(for: recording.id) {
+            switch st {
+            case .pending, .uploading: parts.append(String(localized: "Uploading…"))
+            case .uploaded: parts.append(String(localized: "Uploaded"))
+            case .failed: parts.append(String(localized: "Upload failed"))
+            }
+        }
         return parts.joined(separator: " · ")
     }
 
@@ -422,6 +514,13 @@ struct RecordingDetail: View {
                     Button("Export transcript as Markdown…") { library.exportMarkdown(recording.id) }.disabled(!recording.transcribed)
                     Button("Export audio (Ogg Opus)…") { library.exportAudio(recording.id) }.disabled(recording.audioRemoved)
                     Button("Save note to folder") { saveNote = true }.disabled(!library.notes.canSummarize(recording))
+                    if library.settings.webhookURL != nil && !recording.audioRemoved {
+                        Divider()
+                        let isFailed = library.uploads.status(for: recording.id)?.isFailed == true
+                        Button(isFailed ? "Retry upload" : "Upload now") {
+                            library.uploads.enqueueIfEnabled(recording.id, force: true)
+                        }
+                    }
                     Divider()
                     Button("Show in Finder") { library.showInFinder(recording) }
                 } label: {
@@ -599,7 +698,7 @@ struct TranscriptParagraph: View, Equatable {
             for m in flags {
                 var flag = AttributedString("⚑\u{2009}")
                 flag.link = URL(string: "openbean-mark://\(Int((m * 100).rounded()))")
-                flag.foregroundColor = .orange
+                flag.foregroundColor = MacBeanTheme.ochre
                 out += flag
             }
             guard !text.isEmpty else { continue }
@@ -609,8 +708,8 @@ struct TranscriptParagraph: View, Equatable {
             var piece = AttributedString(text)
             piece.link = URL(string: "openbean-seek://\(first + k)")
             if first + k == current {
-                piece.foregroundColor = .accentColor
-                piece.backgroundColor = Color.accentColor.opacity(0.14)
+                piece.foregroundColor = MacBeanTheme.accent
+                piece.backgroundColor = MacBeanTheme.accent.opacity(0.14)
             }
             out += piece
         }
@@ -651,7 +750,7 @@ struct PlayerStrip: View {
                 Image(systemName: player.playing ? "pause.fill" : "play.fill")
                     .font(.system(size: 15, weight: .semibold))
                     .frame(width: 34, height: 34)
-                    .background(Circle().fill(Color.accentColor))
+                    .background(Circle().fill(MacBeanTheme.accent))
                     .foregroundStyle(.white)
             }
             .buttonStyle(.plain)
@@ -681,8 +780,8 @@ struct WaveScrubber: View {
             let n = max(Int(w / 3), 1)
             let bins = resample(n)
             ZStack(alignment: .leading) {
-                bars(bins, w: w, h: h).foregroundStyle(Color.secondary.opacity(0.35))
-                bars(bins, w: w, h: h).foregroundStyle(Color.accentColor)
+                bars(bins, w: w, h: h).foregroundStyle(MacBeanTheme.inkTertiary.opacity(0.32))
+                bars(bins, w: w, h: h).foregroundStyle(MacBeanTheme.accent)
                     .mask(alignment: .leading) { Rectangle().frame(width: w * progress) }
             }
             .contentShape(Rectangle())

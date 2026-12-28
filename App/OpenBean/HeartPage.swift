@@ -11,29 +11,20 @@ import SwiftUI
 
 struct HeartPage: View {
     let model: AppModel
-    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         let settings = model.settings, nav = model.nav
         Group {
-            if !settings.heartMode {
-                HeartOffView {
-                    openWindow(id: "heart-intro")
-                    bringToFront("heart-intro")
-                }
-                .navigationTitle("Heart mode")
-            } else if nav.showsSettings(.heart) {
+            if nav.showsSettings(.heart) {
                 HeartSettings(settings: settings, notes: model.library.notes, nav: nav)
-                    .navigationTitle("Heart mode")
+                    .navigationTitle("Today")
             } else {
                 TodayView(model: model)
             }
         }
         .toolbar {
-            if settings.heartMode {
-                ToolbarItem(placement: .primaryAction) {
-                    ModuleSettingsToggle(nav: nav, section: .heart, help: Text("Heart mode settings"))
-                }
+            ToolbarItem(placement: .primaryAction) {
+                ModuleSettingsToggle(nav: nav, section: .heart, help: Text("Daily record settings"))
             }
         }
         .onChange(of: settings.heartMode) { _, now in
@@ -41,8 +32,6 @@ struct HeartPage: View {
             if now {
                 nav.day = nil
                 model.library.notes.diary.catchUp()
-            } else {
-                nav.showingSettings.remove(.heart)
             }
         }
     }

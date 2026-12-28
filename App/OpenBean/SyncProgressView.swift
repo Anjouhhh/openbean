@@ -26,8 +26,8 @@ struct HeartSyncStrip: View {
                 }
             }
             .padding(.horizontal, 14).padding(.vertical, 12)
-            .background(RoundedRectangle(cornerRadius: 10).fill(.quaternary.opacity(0.5)))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.6)))
+            .background(RoundedRectangle(cornerRadius: MacBeanTheme.cardRadius, style: .continuous).fill(MacBeanTheme.surface))
+            .overlay(RoundedRectangle(cornerRadius: MacBeanTheme.cardRadius, style: .continuous).strokeBorder(MacBeanTheme.hairline, lineWidth: 0.5))
             .animation(.easeOut(duration: 0.2), value: progress.expanded)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text("Sync progress"))
@@ -35,20 +35,21 @@ struct HeartSyncStrip: View {
     }
 
     private func collapsedLine(_ run: SyncRun) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: run.steps.contains { $0.state == .failed } ? "exclamationmark.circle" : "checkmark.circle")
-                .foregroundStyle(run.steps.contains { $0.state == .failed } ? Color.orange : Color.green)
+        let failed = run.steps.contains { $0.state == .failed }
+        return HStack(spacing: 8) {
+            Image(systemName: failed ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
+                .foregroundStyle(failed ? MacBeanTheme.ochre : MacBeanTheme.sage)
             Text(verbatim: SyncRunText.collapsed(run))
-                .font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                .font(.callout).foregroundStyle(MacBeanTheme.inkSecondary).lineLimit(2)
             Spacer(minLength: 8)
             Button { progress.expanded.toggle() } label: {
                 if progress.expanded { Text("Hide details") } else { Text("Details") }
             }
-            .buttonStyle(.link).font(.callout)
+            .buttonStyle(.link).font(.callout).foregroundStyle(MacBeanTheme.accent)
             Button { progress.dismissed = true } label: {
                 Image(systemName: "xmark").font(.caption.weight(.semibold))
             }
-            .buttonStyle(.borderless).foregroundStyle(.secondary)
+            .buttonStyle(.borderless).foregroundStyle(MacBeanTheme.inkTertiary)
             .help("Hide")
             .accessibilityLabel(Text("Hide"))
         }
@@ -106,25 +107,25 @@ private struct StepCell: View {
 
     private var tint: Color {
         switch progress.state {
-        case .failed: return .red
-        case .skipped where progress.note == .llmUnreachable: return .orange
-        default: return .secondary
+        case .failed: return MacBeanTheme.signal
+        case .skipped where progress.note == .llmUnreachable: return MacBeanTheme.ochre
+        default: return MacBeanTheme.inkSecondary
         }
     }
 
     @ViewBuilder private var icon: some View {
         switch progress.state {
-        case .waiting: Image(systemName: "circle.dashed").foregroundStyle(.tertiary)
+        case .waiting: Image(systemName: "circle.dashed").foregroundStyle(MacBeanTheme.inkTertiary)
         case .running:
             if progress.note == .deviceBusy || progress.note == .pausedForVoiceTyping {
-                Image(systemName: "pause.circle").foregroundStyle(.secondary)
+                Image(systemName: "pause.circle").foregroundStyle(MacBeanTheme.inkSecondary)
             } else {
-                ProgressView().controlSize(.small)
+                ProgressView().controlSize(.small).tint(MacBeanTheme.accent)
             }
-        case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+        case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(MacBeanTheme.sage)
         case .skipped:
-            Image(systemName: "minus.circle").foregroundStyle(progress.note == .llmUnreachable ? Color.orange : Color.secondary)
-        case .failed: Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.red)
+            Image(systemName: "minus.circle").foregroundStyle(progress.note == .llmUnreachable ? MacBeanTheme.ochre : MacBeanTheme.inkTertiary)
+        case .failed: Image(systemName: "exclamationmark.circle.fill").foregroundStyle(MacBeanTheme.signal)
         }
     }
 }

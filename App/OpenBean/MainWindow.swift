@@ -20,7 +20,7 @@ enum MainSection: String, CaseIterable, Identifiable, Hashable {
     /// 侧栏里的名字。录音豆那一项随模式改叫法（心力模式下是「心力豆」）
     func title(heart: Bool) -> LocalizedStringKey {
         switch self {
-        case .heart: return "Heart mode"
+        case .heart: return "Today"
         case .library: return "Recordings"
         case .dictation: return "Voice typing"
         case .recorder: return DeviceWord.title(heart: heart)
@@ -29,8 +29,8 @@ enum MainSection: String, CaseIterable, Identifiable, Hashable {
     }
     var icon: String {
         switch self {
-        case .heart: return "heart"
-        case .library: return "list.bullet"
+        case .heart: return "sun.max"
+        case .library: return "waveform"
         case .dictation: return "keyboard"
         case .recorder: return "mic"
         case .settings: return "gearshape"
@@ -52,9 +52,9 @@ final class Navigator {
     /// 刚从别处跳过来的录音：那一行亮一下，提示「你在这」
     var flash: UInt32?
 
-    /// 回到首页：两种模式都落在心力模式页（开着是今天，关着是介绍心力模式的空状态；ModeDefaults.landing）
+    /// 回到首页：始终落在「今天」
     func goHome(_ mode: ModeDefaults) {
-        section = mode.landing == .today ? .heart : .library
+        section = .heart
         showingSettings.remove(.heart)
         day = nil
     }
@@ -129,6 +129,7 @@ struct MainView: View {
                 }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: nav.section)
+        .tint(MacBeanTheme.accent)
         .frame(minWidth: 960, minHeight: 600)
         .background { shortcuts }
         // 打开窗口时顺手看一眼设备上有没有新录音：不在工具栏上转圈
@@ -142,26 +143,18 @@ struct MainView: View {
         case .library: LibraryPage(model: model)
         case .dictation: DictationPage(model: model)
         case .recorder:
-            DeviceView(device: model.device, dictation: model.dictation, library: model.library, settings: model.settings)
+            DeviceView(device: model.device, dictation: model.dictation, library: model.library, settings: model.settings, liveListen: model.liveListen)
                 .navigationTitle(DeviceWord.title(heart: model.settings.mode.callsDeviceHeartBean))
         case .settings: GeneralSettingsPage(model: model)
         }
     }
 
-    /// ⌘1–⌘4 切页面，⌘, 去设置页，⌃⌘S 收起/展开侧栏（菜单栏 App 没有菜单，用隐藏按钮接快捷键）
+    /// ⌃⌘S 收起/展开侧栏（⌘1–⌘4、⌘,、⌘T 等已在原生菜单栏 OpenBeanCommands 中声明）
     private var shortcuts: some View {
-        ZStack {
-            ForEach(Array(MainSection.pages.enumerated()), id: \.offset) { i, s in
-                Button("") { model.nav.section = s }
-                    .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .command)
-            }
-            Button("") { model.nav.open(.general(.top)) }
-                .keyboardShortcut(",", modifiers: .command)
-            Button("") {
-                withAnimation { columns = columns == .detailOnly ? .all : .detailOnly }
-            }
-            .keyboardShortcut("s", modifiers: [.command, .control])
+        Button("") {
+            withAnimation { columns = columns == .detailOnly ? .all : .detailOnly }
         }
+        .keyboardShortcut("s", modifiers: [.command, .control])
         .opacity(0)
         .frame(width: 0, height: 0)
         .accessibilityHidden(true)
@@ -251,37 +244,57 @@ struct SettingsSidebarRow: View {
     }
 }
 
-/// 侧栏底部：只放录音豆状态（不放按钮；同步在工具栏）。点它去「录音豆」页。
+/// 侧栏底部：展示真实 D3200 迷你缩略图 + 连接状态/电量。点它去「录音豆」页。
 struct DeviceFooter: View {
     let device: DeviceController
     let library: LibraryStore
     let open: () -> Void
+    @State private var hover = false
     private var heart: Bool { library.settings.mode.callsDeviceHeartBean }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Divider().padding(.horizontal, -12)
+        let mode = MacBeanHardwareGlyph.mode(device: device, library: library)
+        let finish = MacBeanFinish(color: device.info?.deviceColor)
+        VStack(alignment: .leading, spacing: 2) {
             Button(action: open) {
-                HStack(spacing: 8) {
-                    Circle().fill(device.isReady ? Color.green : Color.secondary.opacity(0.5)).frame(width: 7, height: 7)
+                HStack(spacing: 9) {
+                    MacBeanHardwareGlyph(mode: mode, size: 28, finish: finish)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(device.deviceName).font(.callout.weight(.medium)).lineLimit(1)
-                        Text(DeviceFooter.status(device, library)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text(device.deviceName)
+                            .font(.callout.weight(.medium))
+                            .foregroundStyle(MacBeanTheme.ink)
+                            .lineLimit(1)
+                        Text(DeviceFooter.status(device, library))
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(mode == .recording ? MacBeanTheme.signal : mode == .attention ? MacBeanTheme.ochre : MacBeanTheme.inkSecondary)
+                            .lineLimit(1)
                     }
                     Spacer(minLength: 0)
                 }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(hover ? AnyShapeStyle(.quaternary.opacity(0.8)) : AnyShapeStyle(.clear))
+                )
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .onHover { hover = $0 }
             .help(DeviceWord.showDetails(heart: heart))
             .accessibilityLabel(Text("\(device.deviceName), \(DeviceFooter.status(device, library))"))
             .accessibilityHint(Text(DeviceWord.showDetails(heart: heart)))
+            .padding(.horizontal, 6)
+            .padding(.bottom, 6)
         }
-        .padding(.horizontal, 12)
-        .padding(.bottom, 10)
     }
 
     static func status(_ device: DeviceController, _ library: LibraryStore) -> String {
+        if device.bindingRequired { return String(localized: "Binding key needed") }
+        if device.isRecording || device.info?.recording == true {
+            let b = device.battery.map { " · \($0)%" } ?? ""
+            return String(localized: "Recording") + b
+        }
         switch device.state {
         case .ready:
             let b = device.battery.map { "\($0)%" } ?? ""
@@ -292,7 +305,11 @@ struct DeviceFooter: View {
                     return String(localized: "Syncing \(done + 1) of \(total)")
                 }
                 return String(localized: "Syncing") + (b.isEmpty ? "" : " · \(b)")
-            case .idle: return b.isEmpty ? String(localized: "Connected") : String(localized: "Connected · \(b)")
+            case .idle:
+                if device.isInCase == true {
+                    return b.isEmpty ? String(localized: "In case") : String(localized: "In case · \(b)")
+                }
+                return b.isEmpty ? String(localized: "Connected") : String(localized: "Connected · \(b)")
             }
         case .connecting: return String(localized: "Connecting…")
         case .idle, .searching: return String(localized: "Searching…")
@@ -643,15 +660,29 @@ private struct DictationRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
-                Text(entry.date.formatted(date: .omitted, time: .shortened)).monospacedDigit()
-                if let app = entry.app { Text("→ \(app)") }
-                if entry.viaClipboard { Image(systemName: "doc.on.clipboard").help("Copied to the clipboard") }
+                Text(entry.date.formatted(date: .omitted, time: .shortened))
+                    .monospacedDigit()
+                    .foregroundStyle(MacBeanTheme.inkSecondary)
+                if let app = entry.app {
+                    Text("→ \(app)")
+                        .foregroundStyle(MacBeanTheme.accent)
+                }
+                if entry.viaClipboard {
+                    Image(systemName: "doc.on.clipboard")
+                        .foregroundStyle(MacBeanTheme.inkTertiary)
+                        .help("Copied to the clipboard")
+                }
                 Spacer()
-                Text("\(entry.characters) characters · \(LibraryStore.clock(entry.duration))").monospacedDigit()
+                Text("\(entry.characters) characters · \(LibraryStore.clock(entry.duration))")
+                    .monospacedDigit()
+                    .foregroundStyle(MacBeanTheme.inkTertiary)
             }
-            .font(.caption).foregroundStyle(.secondary)
-            Text(entry.text).lineLimit(4).textSelection(.enabled)
+            .font(.caption)
+            Text(entry.text)
+                .foregroundStyle(MacBeanTheme.ink)
+                .lineLimit(4)
+                .textSelection(.enabled)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 5)
     }
 }

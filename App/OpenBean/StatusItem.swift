@@ -4,14 +4,14 @@ import AppKit
 import Observation
 import SwiftUI
 
-/// 菜单栏图标：左键直接打开主窗口，右键（或按住 Control 点）出菜单。
-/// 自己管 NSStatusItem，不用 SwiftUI 的 MenuBarExtra（它只会「点了出菜单」）。
+/// 菜单栏图标：左键弹出快捷控制面板（Popover），右键（或按住 Control 点）出简洁菜单。
 @MainActor
 final class StatusItemController: NSObject {
     static let shared = StatusItemController()
 
     private var item: NSStatusItem?
     private var model: AppModel?
+    private var popover: NSPopover?
     private var actions: [() -> Void] = []
 
     func install(model: AppModel) {
@@ -24,20 +24,26 @@ final class StatusItemController: NSObject {
             b.action = #selector(clicked)
             b.sendAction(on: [.leftMouseUp, .rightMouseUp])
             b.imagePosition = .imageLeading
-            // 开发版在图标旁加个小 D、演示版加 DEMO，和正式版一眼分得清
             if let badge = Flavor.badge {
                 b.attributedTitle = NSAttributedString(string: badge, attributes: [.font: NSFont.systemFont(ofSize: 9, weight: .bold)])
             }
-            // 拿 SwiftUI 的 openWindow：一个看不见的视图，随按钮一直在
             let binder = NSHostingView(rootView: OpenWindowBinder(model: model))
             binder.frame = NSRect(x: 0, y: 0, width: 1, height: 1)
             binder.alphaValue = 0
             b.addSubview(binder)
         }
+        let pop = NSPopover()
+        pop.behavior = .transient
+        pop.animates = true
+        pop.contentViewController = NSHostingController(
+            rootView: MenuBarPopoverView(model: model) { [weak self] in
+                self?.closePopover()
+            }
+        )
+        popover = pop
         refresh()
     }
 
-    /// 图标跟着连接 / 同步 / 语音输入的状态变
     private func refresh() {
         guard let model, let b = item?.button else { return }
         let state = withObservationTracking {
@@ -49,18 +55,39 @@ final class StatusItemController: NSObject {
     }
 
     @objc private func clicked() {
-        guard let model else { return }
         let e = NSApp.currentEvent
         let wantsMenu = e?.type == .rightMouseUp || e?.modifierFlags.contains(.control) == true
-        // 主窗口还打不开（openMain 没登记上）就出菜单，不让图标点了没反应
-        if wantsMenu || model.openMain == nil {
-            if model.openMain == nil { Log.write("菜单栏图标：openMain 还没登记，改出菜单") }
+        if wantsMenu {
+            closePopover()
             showMenu()
         } else {
-            Log.write("菜单栏图标：左键，打开主窗口")
-            model.nav.goHome(model.settings.mode)
-            model.openMain?()
+            togglePopover()
         }
+    }
+
+    func togglePopover() {
+        guard let popover, let button = item?.button else { return }
+        if popover.isShown {
+            popover.performClose(nil)
+        } else {
+            showPopover(relativeTo: button)
+        }
+    }
+
+    func showPopoverForDemo() {
+        guard let button = item?.button else { return }
+        showPopover(relativeTo: button)
+    }
+
+    private func showPopover(relativeTo button: NSStatusBarButton) {
+        guard let popover else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        popover.contentViewController?.view.window?.makeKey()
+    }
+
+    func closePopover() {
+        popover?.performClose(nil)
     }
 
     private func showMenu() {
@@ -87,13 +114,11 @@ final class StatusItemController: NSObject {
         }
         button(String(localized: "Sync recordings"), enabled: d.isReady && d.activity == .idle) { Task { await model.library.syncAll() } }
         menu.addItem(.separator())
-        // 菜单只留马上要用的：打字 / 润色的开关在「语音输入」页，检查更新在「设置」页
         button(String(localized: "Open OpenBean"), key: "o") { model.nav.goHome(s.mode); model.openMain?() }
         button(String(localized: "Settings…"), key: ",") { model.nav.open(.general(.top)); model.openMain?() }
         if !s.onboardingDone { button(String(localized: "Set up…")) { model.openOnboarding?() } }
         menu.addItem(.separator())
         button(String(localized: "Quit OpenBean"), key: "q") { NSApp.terminate(nil) }
-        // 临时挂上菜单再点一下：菜单出现在图标正下方、图标保持高亮；收起后摘掉，左键才不会又出菜单
         item.menu = menu
         statusButton.performClick(nil)
         item.menu = nil

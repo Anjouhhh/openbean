@@ -105,6 +105,9 @@ final class DemoController {
         case "menu":
             openStatusMenu()
             delay = 0.1
+        case "popover":
+            StatusItemController.shared.showPopoverForDemo()
+            delay = 0.4
         case "quit":
             NSApp.terminate(nil)
             return

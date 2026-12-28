@@ -20,6 +20,8 @@ final class AppModel {
     let nav = Navigator()
     lazy var dictation = Dictation(device: device, settings: settings)
     lazy var library = LibraryStore(device: device, settings: settings)
+    var uploads: UploadService { library.uploads }
+    lazy var liveListen = LiveListenController()
     lazy var hud = HUDController(dictation: dictation)
     lazy var autoSync = AutoSync(device: device, library: library, settings: settings)
     /// 词表变了就重新应用到已有的转写
@@ -63,9 +65,13 @@ final class AppModel {
             guard let self else { return }
             Hotkey.shared.register(self.settings.hotkeyKey)
         }
+        settings.onDockPolicyChange = {
+            syncActivationPolicy()
+        }
         // 心力模式同步结束的通知：点了打开心力模式页
         if Notifier.enabled { UNUserNotificationCenter.current().delegate = NotificationOpener.shared }
         device.start()
+        uploads.startMonitoringNetwork()
         hud.start()
         glossaryBackfill.start()
         // 「认出我的声音」：补算还没判定过的录音（开着才做）
@@ -168,6 +174,9 @@ struct OpenBeanApp: App {
         }
         .defaultSize(width: 1180, height: 760)
         .defaultLaunchBehavior(.suppressed)
+        .commands {
+            OpenBeanCommands(model: model)
+        }
 
         Window("Welcome to OpenBean", id: "onboarding") {
             OnboardingView(model: model)
@@ -181,7 +190,7 @@ struct OpenBeanApp: App {
             HeartIntroView(model: model)
         }
         .windowResizability(.contentSize)
-        .defaultLaunchBehavior(model.settings.onboardingDone && model.settings.heartIntroPending ? .presented : .suppressed)
+        .defaultLaunchBehavior(.suppressed)
 
         #if DEMO
         // 演示版：启动时开一个小窗口拿到 openWindow（菜单栏菜单没人点开就拿不到），也用来把菜单内容画成普通窗口
@@ -209,12 +218,44 @@ final class Delegate: NSObject, NSApplicationDelegate {
             NSApp.terminate(nil)
             return
         }
-        NSApp.setActivationPolicy(.accessory)
+        NSApp.setActivationPolicy(AppModel.shared.settings.alwaysShowInDock ? .regular : .accessory)
         started = true
+        installWindowPolicyObservers()
         MainActor.assumeIsolated {
             AppModel.shared.start()
             StatusItemController.shared.install(model: AppModel.shared)
+            syncActivationPolicy()
         }
+    }
+
+    private var windowObservers: [NSObjectProtocol] = []
+
+    private func installWindowPolicyObservers() {
+        let nc = NotificationCenter.default
+        let names: [Notification.Name] = [
+            NSWindow.didBecomeKeyNotification,
+            NSWindow.didMiniaturizeNotification,
+            NSWindow.didDeminiaturizeNotification,
+            NSWindow.willCloseNotification,
+        ]
+        for name in names {
+            windowObservers.append(nc.addObserver(forName: name, object: nil, queue: .main) { note in
+                let closing = (name == NSWindow.willCloseNotification) ? (note.object as? NSWindow) : nil
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated { syncActivationPolicy(ignoring: closing) }
+                }
+            })
+        }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag {
+            MainActor.assumeIsolated {
+                AppModel.shared.nav.goHome(AppModel.shared.settings.mode)
+                AppModel.shared.openMain?()
+            }
+        }
+        return true
     }
 
     /// openbean:// 链接：dictate/toggle|start|stop、sync、open
@@ -241,10 +282,104 @@ final class Delegate: NSObject, NSApplicationDelegate {
 /// macOS 14 起 NSApp.activate() 只是「请求」，菜单栏 App 在菜单还没收起时发出常被系统忽略；
 /// 窗口已经开着、只是被别的 App 盖住时，openWindow 也只在本 App 内排序。
 /// 所以等到下一轮（菜单已收起）再激活，并把窗口强制排到最前。
+/// 动态双态激活策略：有可见标准窗口（或用户开启「始终在 Dock 显示」）时切 `.regular`（Dock + ⌘Tab + 原生左上角菜单栏）；
+/// 关窗后自动退回 `.accessory`（仅在右上角状态栏安静待命）。
+@MainActor func syncActivationPolicy(ignoring closing: NSWindow? = nil) {
+    let standardIds = ["main", "onboarding", "heart-intro"]
+    let hasVisibleWindow = NSApp.windows.contains { w in
+        guard w !== closing, w.isVisible, !w.isMiniaturized, !(w is NSPanel) else { return false }
+        guard let raw = w.identifier?.rawValue else { return false }
+        return standardIds.contains { raw == $0 || raw.hasPrefix("\($0)-") }
+    }
+    let desired: NSApplication.ActivationPolicy = (AppModel.shared.settings.alwaysShowInDock || hasVisibleWindow) ? .regular : .accessory
+    if NSApp.activationPolicy() != desired {
+        NSApp.setActivationPolicy(desired)
+    }
+}
+
+/// 原生 macOS 左上角菜单栏（窗口打开切到 `.regular` 时自动显示）
+struct OpenBeanCommands: Commands {
+    let model: AppModel
+
+    var body: some Commands {
+        CommandGroup(replacing: .appSettings) {
+            Button("Settings…") {
+                model.openSettings()
+            }
+            .keyboardShortcut(",", modifiers: .command)
+        }
+        CommandGroup(after: .newItem) {
+            Button("Sync Recordings") {
+                Task { await model.library.syncAll() }
+            }
+            .keyboardShortcut("r", modifiers: [.command, .shift])
+            .disabled(!model.device.isReady || model.device.activity != .idle)
+        }
+        CommandMenu("Go") {
+            Button("Today") {
+                model.nav.section = .heart
+                model.openMain?()
+            }
+            .keyboardShortcut("1", modifiers: .command)
+            Button("Recordings") {
+                model.nav.section = .library
+                model.openMain?()
+            }
+            .keyboardShortcut("2", modifiers: .command)
+            Button("Voice Typing") {
+                model.nav.section = .dictation
+                model.openMain?()
+            }
+            .keyboardShortcut("3", modifiers: .command)
+            Button(DeviceWord.title(heart: model.settings.mode.callsDeviceHeartBean)) {
+                model.nav.section = .recorder
+                model.openMain?()
+            }
+            .keyboardShortcut("4", modifiers: .command)
+            Divider()
+            Button("Go to Today") {
+                model.nav.day = nil
+                model.nav.section = .heart
+                model.openMain?()
+            }
+            .keyboardShortcut("t", modifiers: .command)
+        }
+        CommandMenu("Bean") {
+            let isRecording = model.device.isRecording || model.device.info?.recording == true
+            Button(isRecording ? "Stop Recording" : "Start Recording") {
+                Task {
+                    if isRecording {
+                        await model.device.stopRecording()
+                        await model.device.refreshInfo()
+                    } else {
+                        model.dictation.ignoreNextStart = true
+                        await model.device.startRecording()
+                        await model.device.refreshInfo()
+                    }
+                }
+            }
+            .keyboardShortcut("r", modifiers: [.command, .option])
+            .disabled(!model.device.isReady)
+
+            Button(model.dictation.phase == .idle ? "Start Voice Typing" : "Stop Voice Typing") {
+                Task { await model.dictation.toggle() }
+            }
+            .disabled(!model.device.isReady && model.dictation.phase == .idle)
+
+            Divider()
+            Button("Open Hardware Studio") {
+                model.nav.section = .recorder
+                model.openMain?()
+            }
+        }
+    }
+}
+
 @MainActor func bringToFront(_ id: String) {
     DispatchQueue.main.async {
-        // NSApp.activate()（合作式激活）从菜单栏图标点过来时常被系统忽略，窗口开了却压在别的 App 下面：
-        // 明确要求抢到前台（用户刚点了我们的图标或链接，这是他要的）
+        if NSApp.activationPolicy() != .regular {
+            NSApp.setActivationPolicy(.regular)
+        }
         NSApp.activate(ignoringOtherApps: true)
         let w = NSApp.windows.first { $0.identifier?.rawValue == id || $0.identifier?.rawValue.hasPrefix("\(id)-") == true }
         guard let w else { Log.write("没找到窗口 \(id)"); return }

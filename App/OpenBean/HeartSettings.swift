@@ -97,6 +97,7 @@ struct HeartSettings: View {
             .disabled(!on)
         }
         .formStyle(.grouped)
+        .tint(MacBeanTheme.accent)
     }
 }
 

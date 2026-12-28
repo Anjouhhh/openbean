@@ -7,7 +7,7 @@ import SwiftUI
 
 // MARK: - 界面
 
-/// 详情页标题下面的摘要：摘要做导语，接着是能勾选的待办和要点（按文档排，不再放在灰底卡片里）
+/// 详情页标题下面的摘要：Things 3 纸面卡片 + 纯无衬线导语 + 圆角方框待办
 struct SummaryCard: View {
     let recording: Recording
     let notes: NoteService
@@ -17,71 +17,185 @@ struct SummaryCard: View {
         let s = notes.summary(recording.id)
         let error = notes.errors[recording.id]
         if progress != nil || s != nil || error != nil {
-            VStack(alignment: .leading, spacing: 16) {
-                if let progress {
-                    HStack(spacing: 10) {
-                        // 0 = 还在队列里等（前面有别的摘要或日记在写），轮到了才有进度
-                        if progress > 0 {
-                            ProgressView(value: progress).frame(width: 120)
-                            Text("Summarising…").foregroundStyle(.secondary)
-                        } else {
-                            ProgressView().controlSize(.small)
-                            Text("Waiting for other summaries to finish…").foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                if let s {
-                    Text(s.summary)
-                        .font(.system(size: 17)).lineSpacing(5)
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if !s.actionItems.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Action items").font(.headline)
-                            ForEach(Array(s.actionItems.enumerated()), id: \.offset) { _, t in
-                                TodoRow(text: t, done: Binding(get: { notes.isDone(recording.id, t) },
-                                                               set: { notes.setDone(recording.id, t, $0) }))
+            MacPaperCard(padding: 18) {
+                VStack(alignment: .leading, spacing: 14) {
+                    if let progress {
+                        HStack(spacing: 10) {
+                            if progress > 0 {
+                                ProgressView(value: progress).frame(width: 120).tint(MacBeanTheme.accent)
+                                Text("Summarising…").foregroundStyle(MacBeanTheme.inkSecondary)
+                            } else {
+                                ProgressView().controlSize(.small).tint(MacBeanTheme.accent)
+                                Text("Waiting for other summaries to finish…").foregroundStyle(MacBeanTheme.inkSecondary)
                             }
                         }
                     }
-                    if !s.keyPoints.isEmpty {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text("Key points").font(.headline)
-                            ForEach(Array(s.keyPoints.enumerated()), id: \.offset) { _, t in
-                                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                    Text(verbatim: "•").foregroundStyle(.secondary)
-                                    Text(t).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                    if let s {
+                        Text(s.summary)
+                            .font(MacBeanTheme.bodyLead)
+                            .foregroundStyle(MacBeanTheme.ink)
+                            .lineSpacing(4)
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if !s.actionItems.isEmpty {
+                            MacHairline()
+                            VStack(alignment: .leading, spacing: 8) {
+                                MacSectionKicker(title: "Action items")
+                                ForEach(Array(s.actionItems.enumerated()), id: \.offset) { _, t in
+                                    TodoRow(text: t, done: Binding(get: { notes.isDone(recording.id, t) },
+                                                                   set: { notes.setDone(recording.id, t, $0) }))
+                                }
+                            }
+                        }
+                        if !s.keyPoints.isEmpty {
+                            MacHairline()
+                            VStack(alignment: .leading, spacing: 6) {
+                                MacSectionKicker(title: "Key points")
+                                ForEach(Array(s.keyPoints.enumerated()), id: \.offset) { _, t in
+                                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                        Circle()
+                                            .fill(MacBeanTheme.accent)
+                                            .frame(width: 5, height: 5)
+                                            .offset(y: -2)
+                                        Text(t)
+                                            .font(.callout)
+                                            .foregroundStyle(MacBeanTheme.ink)
+                                            .textSelection(.enabled)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
                                 }
                             }
                         }
                     }
-                }
-                if let error {
-                    Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).font(.callout)
+                    if let error {
+                        Label(error, systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(MacBeanTheme.ochre)
+                            .font(.callout)
+                    }
                 }
             }
-            .frame(maxWidth: 680, alignment: .leading)
         }
     }
 }
 
-/// 一条能勾选的待办（详情页和「今天」共用）。勾掉的划线变灰，状态存在本机
+/// 详情页里的现场速记卡片（带时间戳跳转和新增输入框）
+struct FieldNotesCard: View {
+    let recording: Recording
+    let library: LibraryStore
+    let seek: (Double) -> Void
+    @State private var draft = ""
+    @State private var showComposer = false
+
+    var body: some View {
+        let notes = library.fieldNotes(recording.id)
+        if !notes.isEmpty || showComposer {
+            MacPaperCard(padding: 16) {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        MacSectionKicker(title: "Field notes", trailing: notes.isEmpty ? nil : "\(notes.count)")
+                        Button(showComposer ? "Cancel" : "Add note") {
+                            withAnimation(.easeOut(duration: 0.15)) { showComposer.toggle() }
+                        }
+                        .buttonStyle(.link)
+                        .font(.caption)
+                    }
+                    ForEach(notes) { n in
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Button { seek(n.offsetSeconds) } label: {
+                                Text(LibraryStore.clock(n.offsetSeconds))
+                                    .font(.caption.monospacedDigit().weight(.medium))
+                                    .foregroundStyle(MacBeanTheme.accent)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Capsule().fill(MacBeanTheme.accent.opacity(0.10)))
+                            }
+                            .buttonStyle(.plain)
+                            Text(n.text)
+                                .font(.callout)
+                                .foregroundStyle(MacBeanTheme.ink)
+                                .textSelection(.enabled)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 4)
+                            Button {
+                                library.deleteFieldNote(recording.id, noteId: n.id)
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .font(.caption2)
+                                    .foregroundStyle(MacBeanTheme.inkTertiary)
+                            }
+                            .buttonStyle(.plain)
+                            .help("Delete note")
+                        }
+                    }
+                    if showComposer {
+                        HStack(spacing: 8) {
+                            TextField("Write a field note…", text: $draft)
+                                .textFieldStyle(.roundedBorder)
+                                .onSubmit { addNote() }
+                            Button("Add") { addNote() }
+                                .buttonStyle(.borderedProminent)
+                                .controlSize(.small)
+                                .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        }
+                    }
+                }
+            }
+        } else {
+            HStack {
+                Spacer()
+                Button {
+                    withAnimation(.easeOut(duration: 0.15)) { showComposer = true }
+                } label: {
+                    Label("Add field note", systemImage: "note.text.badge.plus")
+                        .font(.caption)
+                        .foregroundStyle(MacBeanTheme.inkTertiary)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func addNote() {
+        let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        library.addFieldNote(recording.id, offset: 0, text: trimmed)
+        draft = ""
+        showComposer = false
+    }
+}
+
+/// 一条能勾选的待办（Things 3 圆角方框复选框，详情页和「今天」共用）。
 struct TodoRow: View {
     let text: String
     @Binding var done: Bool
     var source: String? = nil
 
     var body: some View {
-        Toggle(isOn: $done) {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            MacCheckBox(isOn: $done)
+                .alignmentGuide(.firstTextBaseline) { d in d[.bottom] - 2 }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(text)
+                    .font(.callout)
                     .strikethrough(done)
-                    .foregroundStyle(done ? .secondary : .primary)
+                    .foregroundStyle(done ? MacBeanTheme.inkSecondary : MacBeanTheme.ink)
                     .fixedSize(horizontal: false, vertical: true)
-                if let source { Text(verbatim: "— \(source)").foregroundStyle(.secondary).lineLimit(1) }
+                if let source {
+                    Text(verbatim: source)
+                        .font(.caption)
+                        .foregroundStyle(MacBeanTheme.inkTertiary)
+                        .lineLimit(1)
+                }
             }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                withAnimation(.spring(response: 0.24, dampingFraction: 0.68)) {
+                    done.toggle()
+                }
+            }
+            Spacer(minLength: 0)
         }
-        .toggleStyle(.checkbox)
+        .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(text))
         .accessibilityValue(Text(done ? "Done" : "Not done"))
     }

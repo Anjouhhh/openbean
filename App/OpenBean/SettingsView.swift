@@ -115,10 +115,10 @@ private struct PauseTimeline: View {
             let total = phrase + comma + period + tail
             let w = geo.size.width / total
             HStack(spacing: 0) {
-                segment(Text("\(phrase, specifier: "%.1f") s · phrase"), width: phrase * w, color: Color(red: 0.478, green: 0.525, blue: 0.722))
-                segment(Text("comma"), width: comma * w, color: Color(red: 0.616, green: 0.667, blue: 1))
-                segment(Text("full stop"), width: period * w, color: Color(red: 0.725, green: 0.769, blue: 0.925))
-                segment(Text("\(paragraph, specifier: "%.1f") s · new paragraph"), width: tail * w, color: .accentColor, emphasis: true)
+                segment(Text("\(phrase, specifier: "%.1f") s · phrase"), width: phrase * w, color: MacBeanTheme.slate.opacity(0.55))
+                segment(Text("comma"), width: comma * w, color: MacBeanTheme.accent.opacity(0.55))
+                segment(Text("full stop"), width: period * w, color: MacBeanTheme.accent.opacity(0.78))
+                segment(Text("\(paragraph, specifier: "%.1f") s · new paragraph"), width: tail * w, color: MacBeanTheme.accent, emphasis: true)
             }
         }
         .frame(height: 30)
@@ -301,24 +301,205 @@ struct GeneralSettingsPage: View {
                 }
                 .id(GeneralSettingsGroup.library.rawValue)
                 NoteSettingsSections(settings: settings, notes: model.library.notes)
+                CloudASRAndUploadSections(settings: settings, uploads: model.uploads)
                 AgentSettingsSection()
                     .id(GeneralSettingsGroup.agents.rawValue)
                 Section("Speech models") {
                     ModelStatusRow(models: model.models)
                 }
                 .id(GeneralSettingsGroup.about.rawValue)
-                AboutSection(updater: model.updater)
+                AboutSection(updater: model.updater, settings: settings)
             }
             .formStyle(.grouped)
+            .tint(MacBeanTheme.accent)
             .modifier(ScrollToSettingsAnchor(nav: model.nav, proxy: proxy))
         }
         .navigationTitle("Settings")
     }
 }
 
+/// 转写引擎（本机 SenseVoice vs 云端 OpenAI 兼容 ASR）与自定义 Webhook 自动上传配置
+private struct CloudASRAndUploadSections: View {
+    @Bindable var settings: Settings
+    let uploads: UploadService
+    @State private var testingASR = false
+    @State private var asrTestResult: String?
+    @State private var asrTestOK = false
+    @State private var testingWebhook = false
+    @State private var webhookTestResult: String?
+    @State private var webhookTestOK = false
+
+    private var asrPreset: CloudASRPreset? { CloudASRPreset.with(id: settings.cloudASRProvider) }
+
+    var body: some View {
+        Section {
+            Picker("Transcription engine", selection: $settings.transcriptionEngine) {
+                Text("On-device (SenseVoice)").tag(TranscriptionEngine.onDevice)
+                Text("Cloud Transcription API").tag(TranscriptionEngine.cloudAPI)
+            }
+            if settings.transcriptionEngine == .cloudAPI {
+                Picker("Provider", selection: Binding(
+                    get: { settings.cloudASRProvider },
+                    set: { asrTestResult = nil; settings.selectCloudASRProvider($0) }
+                )) {
+                    ForEach(CloudASRPreset.all) { preset in
+                        Text(preset.isCustom ? String(localized: "Custom endpoint") : preset.name).tag(preset.id)
+                    }
+                }
+                if let preset = asrPreset, preset.isCustom {
+                    TextField("Endpoint URL", text: $settings.cloudASREndpoint, prompt: Text("https://…/v1/audio/transcriptions"))
+                } else if let preset = asrPreset {
+                    LabeledContent("Endpoint", value: preset.endpoint)
+                        .font(.caption.monospaced())
+                        .foregroundStyle(MacBeanTheme.inkSecondary)
+                }
+                TextField("Model name", text: $settings.cloudASRModel, prompt: Text("whisper-1"))
+                SecureField("API key", text: $settings.cloudASRAPIKey)
+                TextField("Language hint (optional)", text: $settings.cloudASRLanguage, prompt: Text("zh / en"))
+                HStack(spacing: 8) {
+                    if testingASR {
+                        ProgressView().controlSize(.small)
+                    } else if let asrTestResult {
+                        Circle().fill(asrTestOK ? MacBeanTheme.sage : MacBeanTheme.signal).frame(width: 8, height: 8)
+                        Text(asrTestResult).font(.caption).foregroundStyle(asrTestOK ? MacBeanTheme.inkSecondary : MacBeanTheme.signal)
+                    }
+                    Spacer()
+                    Button("Test connection") { Task { await testASR() } }
+                        .disabled(testingASR)
+                }
+            }
+        } header: {
+            Text("Audio transcription")
+        } footer: {
+            Text("On-device SenseVoice runs privately offline. Cloud API uses OpenAI-compatible multipart /v1/audio/transcriptions with verbose_json timestamps. API keys are kept in Keychain.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+
+        Section {
+            Toggle(isOn: $settings.webhookUploadEnabled) {
+                Text("Auto-upload synced recordings")
+                Text("POST audio (.ogg) and metadata (JSON) to your personal server or webhook.")
+            }
+            if settings.webhookUploadEnabled {
+                TextField("Webhook URL", text: $settings.webhookEndpoint, prompt: Text("https://my-server.example.com/upload"))
+                SecureField("Bearer token (optional)", text: $settings.webhookToken)
+                Toggle("Wait for transcript before uploading", isOn: $settings.webhookIncludeTranscript)
+                HStack(spacing: 8) {
+                    if testingWebhook {
+                        ProgressView().controlSize(.small)
+                    } else if let webhookTestResult {
+                        Circle().fill(webhookTestOK ? MacBeanTheme.sage : MacBeanTheme.signal).frame(width: 8, height: 8)
+                        Text(webhookTestResult).font(.caption).foregroundStyle(webhookTestOK ? MacBeanTheme.inkSecondary : MacBeanTheme.signal)
+                    }
+                    Spacer()
+                    Button("Test endpoint") { Task { await testWebhook() } }
+                        .disabled(testingWebhook)
+                }
+            }
+            if uploads.uploadedCount > 0 || uploads.pendingCount > 0 || uploads.failedCount > 0 {
+                HStack(spacing: 14) {
+                    Text("Uploaded: \(uploads.uploadedCount)").monospacedDigit()
+                    Text("Queued: \(uploads.pendingCount)").monospacedDigit()
+                    if uploads.failedCount > 0 {
+                        Text("Failed: \(uploads.failedCount)").monospacedDigit().foregroundStyle(MacBeanTheme.signal)
+                    }
+                    Spacer()
+                    if uploads.failedCount > 0 {
+                        Button("Retry failed") { uploads.retryAllFailed() }
+                            .controlSize(.small)
+                    } else if uploads.pendingCount > 0 {
+                        Button("Upload now") { uploads.scheduleDrain() }
+                            .controlSize(.small)
+                            .disabled(uploads.isRunning)
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(MacBeanTheme.inkSecondary)
+            }
+        } header: {
+            Text("Personal server / Webhook")
+        } footer: {
+            Text("If your server responds with JSON containing \"segments\" or \"summary\", OpenBean imports them automatically. Local audio is kept until upload completes.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func testASR() async {
+        testingASR = true
+        defer { testingASR = false }
+        guard let url = settings.cloudASRURL else {
+            asrTestOK = false
+            asrTestResult = problemText(.invalidAddress, model: settings.cloudASRModel)
+            return
+        }
+        #if DEMO || DEBUG
+        if Flavor.isFake {
+            asrTestOK = true
+            asrTestResult = String(localized: "Connected. Endpoint and key look ready.")
+            return
+        }
+        #endif
+        if let problem = await AudioUploadClient.testEndpoint(url, apiKey: settings.cloudASRAPIKey, onPhone: false) {
+            asrTestOK = false
+            asrTestResult = problemText(problem, model: settings.cloudASRModel)
+        } else {
+            asrTestOK = true
+            asrTestResult = String(localized: "Connected. Endpoint and key look ready.")
+        }
+    }
+
+    private func testWebhook() async {
+        testingWebhook = true
+        defer { testingWebhook = false }
+        guard let url = settings.webhookURL else {
+            webhookTestOK = false
+            webhookTestResult = problemText(.invalidAddress, model: "")
+            return
+        }
+        #if DEMO || DEBUG
+        if Flavor.isFake {
+            webhookTestOK = true
+            webhookTestResult = String(localized: "Server is reachable.")
+            return
+        }
+        #endif
+        if let problem = await AudioUploadClient.testEndpoint(url, apiKey: settings.webhookToken, onPhone: false) {
+            webhookTestOK = false
+            webhookTestResult = problemText(problem, model: "")
+        } else {
+            webhookTestOK = true
+            webhookTestResult = String(localized: "Server is reachable.")
+        }
+    }
+
+    private func problemText(_ p: LLMConnectionProblem, model: String) -> String {
+        switch p {
+        case .invalidAddress: return String(localized: "Not a valid URL. Start with https:// (or http:// on your local network).")
+        case .pointsToThisDevice: return String(localized: "Check the server address and port.")
+        case .needsHTTPS: return String(localized: "Internet services must use https://.")
+        case .badKey: return String(localized: "The service rejected the API key.")
+        case .noCredit: return String(localized: "The account has no credit or quota left.")
+        case .rateLimited: return String(localized: "Rate limited right now. Try again shortly.")
+        case let .modelNotFound(s):
+            return s.isEmpty ? String(localized: "Model “\(model)” was not found.")
+                             : String(localized: "Model “\(model)” not found. Available: \(s.joined(separator: ", ")).")
+        case .offline: return String(localized: "This Mac is offline.")
+        case .localNetwork: return String(localized: "Can't reach this local network address.")
+        case .cannotFindHost: return String(localized: "Can't find this server. Check the address.")
+        case .cannotConnect: return String(localized: "Connection refused. Check the address and port.")
+        case .timedOut: return String(localized: "The service took too long to answer.")
+        case .secureConnection: return String(localized: "A secure connection couldn't be made.")
+        case let .server(code): return String(localized: "Server error (HTTP \(code)).")
+        case let .unexpected(code): return String(localized: "Unexpected response (HTTP \(code)).")
+        case let .other(why): return why
+        }
+    }
+}
+
 /// 版本、更新、源代码、日志
 private struct AboutSection: View {
     @Bindable var updater: Updater
+    @Bindable var settings: Settings
 
     private var version: String {
         let info = Bundle.main.infoDictionary ?? [:]
@@ -338,6 +519,10 @@ private struct AboutSection: View {
             }
             Toggle("Automatically check for updates", isOn: $updater.automaticallyChecks)
                 .disabled(!Flavor.updates)
+            Toggle(isOn: $settings.alwaysShowInDock) {
+                Text("Always show in Dock")
+                Text("When off, OpenBean appears in the Dock and menu bar only while its window is open, and stays quietly in the status bar when closed.")
+            }
             HStack(spacing: 16) {
                 Link("Source code and protocol notes", destination: URL(string: "https://github.com/imraywang/openbean")!)
                 Button("Open log") { NSWorkspace.shared.open(AppPaths.log) }

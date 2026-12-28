@@ -48,15 +48,28 @@ struct AgentSettingsSection: View {
                           systemImage: "exclamationmark.triangle")
                         .font(.callout).foregroundStyle(.orange)
                 }
-                HStack(spacing: 12) {
+                HStack(spacing: 10) {
                     Button("Copy configuration") { copy(MCPHelper.configJSON, as: "config") }
+                        .buttonStyle(.borderedProminent)
                     Button("Copy Claude Code command") { copy(MCPHelper.claudeCommand, as: "command") }
+                        .buttonStyle(.bordered)
                     if copied != nil {
-                        Text("Copied").foregroundStyle(.secondary).transition(.opacity)
+                        Label("Copied", systemImage: "checkmark.circle.fill")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(MacBeanTheme.sage)
+                            .transition(.opacity)
                     }
                 }
                 Text(MCPHelper.claudeCommand)
-                    .font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
+                    .font(.caption.monospaced())
+                    .foregroundStyle(MacBeanTheme.inkSecondary)
+                    .textSelection(.enabled)
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(MacBeanTheme.well)
+                    )
             } else {
                 Label("This build doesn't include openbean-mcp. Build the app with bin/build-app.", systemImage: "questionmark.circle")
                     .foregroundStyle(.secondary)

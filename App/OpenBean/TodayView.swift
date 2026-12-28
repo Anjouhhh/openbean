@@ -6,7 +6,6 @@ import SwiftUI
 
 // MARK: - 一天的内容（只读：现有的录音、缓存里的摘要和待办勾选状态、语音输入记录）
 
-/// 「今天」页上的一块：一条录音，或者（切成了多段的录音）其中一段对话。顶上另有当天的日记（TodayDiarySection）
 enum TodayBlock: Identifiable {
     case recording(Recording)
     case conversation(Recording, Conversation)
@@ -26,12 +25,9 @@ enum TodayBlock: Identifiable {
     }
 }
 
-/// 某一天要显示的东西
 @MainActor
 struct DayDigest {
     let day: Date
-    /// 这天的录音（不含语音输入片段），按开始时间先后。只有一段对话的录音按开始时刻归天；
-    /// 切成多段的录音按段的开始时刻归天（跨过一天分界的长录音两天都有），每段一块
     let recordings: [Recording]
     let blocks: [TodayBlock]
     let dictation: [DictationEntry]
@@ -40,11 +36,8 @@ struct DayDigest {
         self.day = day
         let interval = boundary.interval(of: day)
         var recs: [Recording] = [], blocks: [TodayBlock] = []
-        // 录音最早可以从前一天开始（段落在这一天里）
         for r in library.recordings where !r.isDictation && r.start < interval.end && r.start >= interval.start.addingTimeInterval(-86_400) {
             let convs = r.transcribed ? library.conversations.conversations(r.id) : []
-            // 只有一段、但这段有段摘要（心力模式写日记前生成的）：也按对话段显示，用段的标题和概述，
-            // 不然心力模式下录音没有标题，只剩「未命名录音」加第一句
             if convs.count > 1 || convs.first?.summary?.title.isEmpty == false {
                 let mine = convs.filter { boundary.day(of: $0.wallStart) == day }
                 if !mine.isEmpty { recs.append(r); blocks += mine.map { .conversation(r, $0) } }
@@ -60,21 +53,18 @@ struct DayDigest {
 
     var untranscribed: [Recording] { recordings.filter { $0.downloaded && !$0.transcribed } }
 
-    /// 往前最近一个有录音的日子（没有录音的一天里给链接用）
     static func previousDay(before day: Date, boundary: DayBoundary, library: LibraryStore) -> Date? {
         library.recordings.lazy.filter { !$0.isDictation }.map { boundary.day(of: $0.start) }.filter { $0 < day }.max()
     }
 }
 
-// MARK: - 页面
+// MARK: - 「今天」主视图（Scheme 2 × Things 3 纯无衬线）
 
-/// 「今天」：心力模式页开着时的内容（HeartPage），心力模式下打开 OpenBean 就落在这一页。这一页只在心力模式里出现，设备都叫「心力豆」。
-/// 今天录了什么、每段在说什么、要做什么、还有什么没处理；可以前后翻天。
-/// 一天从凌晨 4 点算（设置里可改），和以后的每日日记共用 OpenBeanLibrary 的 DayBoundary。
 struct TodayView: View {
     let model: AppModel
     @State private var showPicker = false
     @State private var dictationExpanded = false
+    @State private var showLiveListen = false
 
     private var library: LibraryStore { model.library }
     private var boundary: DayBoundary { DayBoundary(startHour: model.settings.dayStartHour) }
@@ -84,40 +74,64 @@ struct TodayView: View {
         let day = model.nav.day.map { min($0, today) } ?? today
         let digest = DayDigest(day: day, boundary: boundary, library: library, log: model.log)
         let firstRun = library.recordings.allSatisfy(\.isDictation) && model.log.entries.isEmpty
+
         ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
+            VStack(alignment: .leading, spacing: 20) {
                 header(day: day, today: today)
-                // 设备状态和同步进度是「现在」的事：只在看今天时显示
+                TodayWeekRibbon(
+                    selectedDay: day,
+                    today: today,
+                    boundary: boundary,
+                    library: library
+                ) { picked in
+                    go(picked, today: today)
+                }
+
                 if day == today {
                     HeartSyncStrip(progress: library.progress) { model.nav.open(.voiceTyping(cleanUp: true)) }
-                    TodayDeviceLine(device: model.device, library: library) { model.nav.section = .recorder }
+                    TodayDeviceLine(device: model.device, library: library) {
+                        model.nav.section = .recorder
+                    } openLiveListen: {
+                        showLiveListen = true
+                    }
                 }
+
                 if firstRun {
                     GettingStarted(model: model)
                 } else if digest.recordings.isEmpty {
                     emptyDay(day: day, today: today)
                 } else {
                     attention(digest)
+                    TodayMarkedMomentsStrip(recordings: digest.recordings, library: library) { rid in
+                        model.nav.show(recording: rid, in: library)
+                    }
                     TodayDiarySection(model: model, day: day, digest: digest)
                     todos(digest)
                     timeline(digest)
                 }
-                if !digest.dictation.isEmpty { dictationRow(digest.dictation) }
+
+                if !digest.dictation.isEmpty {
+                    dictationRow(digest.dictation)
+                }
             }
-            .frame(maxWidth: 680, alignment: .leading)
-            .padding(.horizontal, 32).padding(.vertical, 24)
+            .frame(maxWidth: 700, alignment: .leading)
+            .padding(.horizontal, 36)
+            .padding(.vertical, 26)
             .frame(maxWidth: .infinity)
         }
-        // 页面大标题已经写了是哪一天；工具栏标题写模块名，不再重复「今天」
-        .navigationTitle("Heart mode")
+        .background(MacBeanTheme.canvas)
+        .scrollEdgeEffectStyle(.soft, for: .top)
+        .navigationTitle("Today")
         .toolbar { toolbar(day: day, today: today) }
-        // 这天各条录音的摘要和待办状态在后台读进缓存（不在主线程上逐条读盘）
+        .sheet(isPresented: $showLiveListen) {
+            MacLiveListenSheet(model: model)
+        }
         .task(id: digest.recordings.map(\.id)) {
             library.notes.preload(digest.recordings.filter(\.transcribed).map(\.id))
         }
     }
 
-    // MARK: 标题和翻天
+    // MARK: 标题与翻天
 
     private func title(day: Date, today: Date) -> String {
         if day == today { return String(localized: "Today") }
@@ -126,15 +140,14 @@ struct TodayView: View {
     }
 
     private func header(day: Date, today: Date) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 10) {
-                Text(verbatim: day.formatted(.dateTime.year().month().day().weekday(.wide)) + " · "
-                     + String(localized: "starts at \(startLabel)"))
-                    .font(.callout).foregroundStyle(.secondary)
-                HeartOnBadge()
-            }
+        VStack(alignment: .leading, spacing: 3) {
+            Text(verbatim: day.formatted(.dateTime.year().month().day().weekday(.wide)) + " · "
+                 + String(localized: "starts at \(startLabel)"))
+                .font(.callout)
+                .foregroundStyle(MacBeanTheme.inkSecondary)
             Text(title(day: day, today: today))
-                .font(.system(size: 28, weight: .bold))
+                .font(MacBeanTheme.pageTitle)
+                .foregroundStyle(MacBeanTheme.ink)
                 .accessibilityAddTraits(.isHeader)
         }
     }
@@ -181,29 +194,30 @@ struct TodayView: View {
         model.nav.day = day >= today ? nil : day
     }
 
-    // MARK: 块
+    // MARK: 内容区块
 
-    /// 要处理的事：这天还没转写的录音（录音豆上的新录音在设备那一行）
     @ViewBuilder private func attention(_ d: DayDigest) -> some View {
         let n = d.untranscribed.count
         if n > 0 {
-            TodayCallout(icon: "text.bubble", tint: .orange) {
+            TodayCallout(icon: "text.bubble", tint: MacBeanTheme.ochre) {
                 Text("\(n) recordings from this day aren't transcribed yet")
+                    .font(.callout)
+                    .foregroundStyle(MacBeanTheme.ink)
             } action: {
                 Button("Show") { model.nav.section = .library; library.filter = .untranscribed }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
             }
         }
     }
 
-    /// 这天所有录音的待办汇总，能勾选；标出来自哪条录音（有段摘要的多段录音：来自哪段对话）。
-    /// 「认出我的声音」标出了佩戴者自己的待办时分两组：我的在前，别人的在后（没有就不显示这一组）
     @ViewBuilder private func todos(_ d: DayDigest) -> some View {
         let items = TodayTodos.items(d, library: library)
         let mine = library.speakers.showsMarks ? items.filter(\.mine) : []
         if mine.isEmpty {
             todoGroup("To-dos", items)
         } else {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 14) {
                 todoGroup("My to-dos", mine)
                 todoGroup("Other people's to-dos", items.filter { !$0.mine })
             }
@@ -213,141 +227,361 @@ struct TodayView: View {
     @ViewBuilder private func todoGroup(_ title: LocalizedStringKey, _ items: [TodayTodos.Item]) -> some View {
         if !items.isEmpty {
             let done = items.filter { library.notes.isDone($0.recording.id, $0.text) }.count
-            VStack(alignment: .leading, spacing: 7) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(title).font(.headline)
-                    Text("\(done) of \(items.count) done").font(.callout).foregroundStyle(.secondary).monospacedDigit()
-                }
-                ForEach(Array(items.enumerated()), id: \.offset) { _, it in
-                    let r = it.recording, t = it.text
-                    TodoRow(text: t, done: Binding(get: { library.notes.isDone(r.id, t) },
-                                                   set: { library.notes.setDone(r.id, t, $0) }),
-                            source: it.source)
+            VStack(alignment: .leading, spacing: 8) {
+                MacSectionKicker(title: title, trailing: "\(done)/\(items.count)")
+                    .padding(.horizontal, 4)
+                MacPaperCard(padding: 0) {
+                    VStack(spacing: 0) {
+                        ForEach(Array(items.enumerated()), id: \.offset) { idx, it in
+                            let r = it.recording, t = it.text
+                            TodoRow(
+                                text: t,
+                                done: Binding(
+                                    get: { library.notes.isDone(r.id, t) },
+                                    set: { library.notes.setDone(r.id, t, $0) }
+                                ),
+                                source: it.source
+                            )
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 10)
+                            if idx < items.count - 1 {
+                                MacHairline(leading: 42)
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 
     private func timeline(_ d: DayDigest) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Timeline").font(.headline)
-                Text(summaryLine(d)).font(.callout).foregroundStyle(.secondary).monospacedDigit()
-            }
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(d.blocks) { b in
-                    switch b {
-                    case let .recording(r):
-                        TodayRecordingBlock(recording: r, library: library) { model.nav.show(recording: r.id, in: library) }
-                    case let .conversation(r, c):
-                        TodayConversationBlock(recording: r, conversation: c) { model.nav.show(recording: r.id, in: library) }
+        VStack(alignment: .leading, spacing: 8) {
+            MacSectionKicker(title: "Timeline", trailing: summaryLine(d))
+                .padding(.horizontal, 4)
+            MacPaperCard(padding: 0) {
+                VStack(spacing: 0) {
+                    ForEach(Array(d.blocks.enumerated()), id: \.element.id) { idx, b in
+                        switch b {
+                        case let .recording(r):
+                            TodayRecordingBlock(recording: r, library: library) {
+                                model.nav.show(recording: r.id, in: library)
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 12)
+                        case let .conversation(r, c):
+                            TodayConversationBlock(recording: r, conversation: c) {
+                                model.nav.show(recording: r.id, in: library)
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 12)
+                        }
+                        if idx < d.blocks.count - 1 {
+                            MacHairline(leading: 98)
+                        }
                     }
                 }
             }
         }
     }
 
-    /// 「5 条 · 1 小时 3 分钟」
     private func summaryLine(_ d: DayDigest) -> String {
         let secs = d.recordings.reduce(0) { $0 + $1.duration }
         let units: Set<Duration.UnitsFormatStyle.Unit> = secs >= 3600 ? [.hours, .minutes] : [.minutes]
         return String(localized: "\(d.recordings.count) recordings · \(Duration.seconds(secs).formatted(.units(allowed: units, width: .wide)))")
     }
 
-    /// 语音输入折叠成一行，展开才看每条
     private func dictationRow(_ entries: [DictationEntry]) -> some View {
         let chars = entries.reduce(0) { $0 + $1.characters }
-        return DisclosureGroup(isExpanded: $dictationExpanded) {
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(entries) { e in
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Text(e.date.formatted(date: .omitted, time: .shortened))
-                            .font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 64, alignment: .trailing)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(e.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                            if let app = e.app { Text("→ \(app)").font(.caption).foregroundStyle(.secondary) }
+        return MacPaperCard(padding: 14) {
+            DisclosureGroup(isExpanded: $dictationExpanded) {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(entries) { e in
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            Text(e.date.formatted(date: .omitted, time: .shortened))
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(MacBeanTheme.inkTertiary)
+                                .frame(width: 58, alignment: .trailing)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(e.text)
+                                    .font(.callout)
+                                    .foregroundStyle(MacBeanTheme.ink)
+                                    .textSelection(.enabled)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                if let app = e.app {
+                                    Text("→ \(app)")
+                                        .font(.caption)
+                                        .foregroundStyle(MacBeanTheme.inkTertiary)
+                                }
+                            }
                         }
                     }
                 }
+                .padding(.top, 10)
+            } label: {
+                Label {
+                    Text("Voice typing \(entries.count) times · \(chars) characters")
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(MacBeanTheme.inkSecondary)
+                } icon: {
+                    Image(systemName: "keyboard")
+                        .foregroundStyle(MacBeanTheme.accent)
+                }
             }
-            .padding(.top, 8)
-        } label: {
-            Label { Text("Voice typing \(entries.count) times · \(chars) characters") } icon: { Image(systemName: "keyboard") }
-                .foregroundStyle(.secondary)
         }
     }
 
-    // MARK: 没有录音的一天
+    // MARK: 空日期
 
     private func emptyDay(day: Date, today: Date) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(day == today ? "No recordings yet today" : "No recordings on this day").font(.title3.weight(.semibold))
-            Text("Recordings from the Heart bean show up here by day after you sync them.")
-                .foregroundStyle(.secondary)
-            if let prev = DayDigest.previousDay(before: day, boundary: boundary, library: library) {
-                Button {
-                    model.nav.day = prev
-                } label: {
-                    Label { Text("Previous day with recordings: \(prev.formatted(.dateTime.month().day().weekday(.wide)))") }
-                        icon: { Image(systemName: "chevron.left") }
+        MacPaperCard(padding: 24) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(day == today ? "No recordings yet today" : "No recordings on this day")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(MacBeanTheme.ink)
+                Text("Recordings from the bean appear here automatically by day after syncing.")
+                    .font(.callout)
+                    .foregroundStyle(MacBeanTheme.inkSecondary)
+                if let prev = DayDigest.previousDay(before: day, boundary: boundary, library: library) {
+                    Button {
+                        model.nav.day = prev
+                    } label: {
+                        Label {
+                            Text("Previous day with recordings: \(prev.formatted(.dateTime.month().day().weekday(.wide)))")
+                        } icon: {
+                            Image(systemName: "chevron.left")
+                        }
+                    }
+                    .buttonStyle(.link)
+                    .padding(.top, 4)
                 }
-                .buttonStyle(.link)
-                .padding(.top, 4)
             }
         }
-        .padding(.vertical, 24)
+    }
+}
+
+// MARK: - 7 天无边框横向日期带
+
+struct TodayWeekRibbon: View {
+    let selectedDay: Date
+    let today: Date
+    let boundary: DayBoundary
+    let library: LibraryStore
+    let select: (Date) -> Void
+
+    private var days: [Date] {
+        (-6...0).map { boundary.day(today, offsetBy: $0) }
+    }
+
+    private func hasRecordings(_ day: Date) -> Bool {
+        let interval = boundary.interval(of: day)
+        return library.recordings.contains { !$0.isDictation && $0.start >= interval.start && $0.start < interval.end }
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(days, id: \.self) { d in
+                let isSelected = d == selectedDay
+                let isToday = d == today
+                let active = hasRecordings(d)
+
+                Button {
+                    withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                        select(d)
+                    }
+                } label: {
+                    VStack(spacing: 5) {
+                        Text(d.formatted(.dateTime.weekday(.narrow)))
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(isSelected ? MacBeanTheme.accent : MacBeanTheme.inkTertiary)
+
+                        Text(d.formatted(.dateTime.day()))
+                            .font(.system(size: 14, weight: isSelected || isToday ? .semibold : .regular).monospacedDigit())
+                            .foregroundStyle(isSelected ? .white : (isToday ? MacBeanTheme.accent : MacBeanTheme.ink))
+                            .frame(width: 30, height: 30)
+                            .background {
+                                if isSelected {
+                                    Circle().fill(MacBeanTheme.accent)
+                                } else if isToday {
+                                    Circle().strokeBorder(MacBeanTheme.accent.opacity(0.4), lineWidth: 1)
+                                }
+                            }
+
+                        Circle()
+                            .fill(active ? (isSelected ? MacBeanTheme.accent : MacBeanTheme.accent.opacity(0.55)) : Color.clear)
+                            .frame(width: 4, height: 4)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+// MARK: - 双击标记时刻横向条（琥珀金）
+
+struct TodayMarkedMomentsStrip: View {
+    let recordings: [Recording]
+    let library: LibraryStore
+    let open: (UInt32) -> Void
+
+    private struct Moment: Identifiable {
+        let id: String
+        let recordingId: UInt32
+        let offset: Double
+        let title: String
+    }
+
+    private var moments: [Moment] {
+        var list: [Moment] = []
+        for r in recordings {
+            let marks = library.marks(r.id)
+            for (i, m) in marks.enumerated() {
+                list.append(Moment(id: "\(r.id)-\(i)", recordingId: r.id, offset: m, title: r.displayTitle))
+            }
+        }
+        return list
+    }
+
+    var body: some View {
+        let items = moments
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                MacSectionKicker(title: "Marked moments", trailing: "\(items.count)")
+                    .padding(.horizontal, 4)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(items) { m in
+                            Button { open(m.recordingId) } label: {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "flag.fill")
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .foregroundStyle(MacBeanTheme.ochre)
+                                    Text(LibraryStore.clock(m.offset))
+                                        .font(.caption.monospacedDigit().weight(.semibold))
+                                        .foregroundStyle(MacBeanTheme.ink)
+                                    Text(m.title)
+                                        .font(.caption)
+                                        .foregroundStyle(MacBeanTheme.inkSecondary)
+                                        .lineLimit(1)
+                                }
+                                .padding(.horizontal, 11)
+                                .padding(.vertical, 7)
+                                .background(
+                                    Capsule()
+                                        .fill(MacBeanTheme.surface)
+                                )
+                                .overlay(
+                                    Capsule()
+                                        .strokeBorder(MacBeanTheme.ochre.opacity(0.35), lineWidth: 0.7)
+                                )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 1)
+                }
+            }
+        }
     }
 }
 
 // MARK: - 一条录音一块
 
-/// 时间线上的一条录音：时间、时长、标题、摘要的导语（没有就是转写的第一句或状态）、还有几条没勾的待办。点了去录音库看这一条
 struct TodayRecordingBlock: View {
     let recording: Recording
     let library: LibraryStore
     let open: () -> Void
+    @State private var hover = false
 
     var body: some View {
         let s = library.notes.cachedSummary(recording.id)
-        let open = library.notes.openTodos(recording.id).count
+        let openCount = library.notes.openTodos(recording.id).count
+        let markCount = library.marks(recording.id).count
+        let uploadStatus = library.uploads.status(for: recording.id)
+
         Button(action: self.open) {
             HStack(alignment: .top, spacing: 14) {
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(recording.start.formatted(date: .omitted, time: .shortened)).font(.callout.monospacedDigit())
-                    Text(LibraryStore.clock(recording.duration)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    Text(recording.start.formatted(date: .omitted, time: .shortened))
+                        .font(.callout.monospacedDigit())
+                        .foregroundStyle(MacBeanTheme.ink)
+                    Text(LibraryStore.clock(recording.duration))
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(MacBeanTheme.inkTertiary)
                     if let until = endsNextDay {
-                        Text(until).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
+                        Text(until)
+                            .font(.caption2)
+                            .foregroundStyle(MacBeanTheme.inkTertiary)
+                            .multilineTextAlignment(.trailing)
                     }
                 }
-                .frame(width: 80, alignment: .trailing)
+                .frame(width: 68, alignment: .trailing)
+
                 VStack(alignment: .leading, spacing: 4) {
-                    // 没有标题的录音：左边已经写了时间，这里不再重复日期
                     Text(recording.title?.isEmpty == false ? recording.title! : String(localized: "Untitled recording"))
-                        .font(.headline).multilineTextAlignment(.leading)
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(MacBeanTheme.ink)
+                        .multilineTextAlignment(.leading)
+
                     if let lead = s?.summary {
-                        Text(lead).lineLimit(4).fixedSize(horizontal: false, vertical: true)
+                        Text(lead)
+                            .font(.callout)
+                            .foregroundStyle(MacBeanTheme.inkSecondary)
+                            .lineLimit(3)
+                            .fixedSize(horizontal: false, vertical: true)
                     } else {
-                        Text(status).foregroundStyle(library.transcribing[recording.id] != nil ? Color.accentColor : .secondary)
+                        Text(status)
+                            .font(.callout)
+                            .foregroundStyle(library.transcribing[recording.id] != nil ? MacBeanTheme.accent : MacBeanTheme.inkSecondary)
                             .lineLimit(2)
                     }
-                    if open > 0 {
-                        Label { Text("\(open) open to-dos") } icon: { Image(systemName: "checklist") }
-                            .font(.caption).foregroundStyle(.secondary)
+
+                    if openCount > 0 || markCount > 0 || uploadStatus != nil {
+                        HStack(spacing: 10) {
+                            if openCount > 0 {
+                                Label("\(openCount) open to-dos", systemImage: "checklist")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(MacBeanTheme.accent)
+                            }
+                            if markCount > 0 {
+                                Label("\(markCount)", systemImage: "flag.fill")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(MacBeanTheme.ochre)
+                            }
+                            if let st = uploadStatus {
+                                uploadBadge(st)
+                            }
+                        }
+                        .padding(.top, 2)
                     }
                 }
-                .padding(.leading, 14)
-                .overlay(alignment: .leading) { Rectangle().fill(.separator).frame(width: 2) }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.vertical, 8)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .background(hover ? MacBeanTheme.well.opacity(0.45) : Color.clear)
         .help("Open in Library")
         .accessibilityHint(Text("Open in Library"))
     }
 
-    /// 跨午夜的录音：「到次日 1:20」
+    @ViewBuilder
+    private func uploadBadge(_ st: UploadTaskStatus) -> some View {
+        switch st {
+        case .pending, .uploading:
+            Image(systemName: "icloud.and.arrow.up").font(.caption).foregroundStyle(MacBeanTheme.accent)
+        case .uploaded:
+            Image(systemName: "checkmark.icloud").font(.caption).foregroundStyle(MacBeanTheme.teal)
+        case .failed:
+            Image(systemName: "exclamationmark.icloud").font(.caption).foregroundStyle(MacBeanTheme.signal)
+        }
+    }
+
     private var endsNextDay: String? {
         let end = recording.start.addingTimeInterval(recording.duration)
         guard !Calendar.current.isDate(end, inSameDayAs: recording.start) else { return nil }
@@ -356,72 +590,144 @@ struct TodayRecordingBlock: View {
 
     private var status: String {
         if let p = library.transcribing[recording.id] { return String(localized: "Transcribing \(Int(p * 100))%") }
-        if !recording.downloaded { return String(localized: "Still on the Heart bean. It's transcribed after you sync it.") }
+        if !recording.downloaded { return String(localized: "Still on the bean. It's transcribed after syncing.") }
         if !recording.transcribed { return String(localized: "Not transcribed") }
         return library.snippet(recording.id) ?? String(localized: "No speech")
     }
 }
 
-// MARK: - 设备一行
+// MARK: - 设备状态一行（仅在需要关注时出现）
 
-/// 「今天」顶上的设备一行（心力模式里，叫心力豆）：平时很淡（名字 · 电量）；有事（没连上、电量低、录音豆上有新录音、正在同步）才变成提示
 struct TodayDeviceLine: View {
     let device: DeviceController
     let library: LibraryStore
     let openRecorder: () -> Void
+    var openLiveListen: () -> Void = {}
 
     private var pending: [Recording] { library.recordings.filter { $0.onDevice && !$0.downloaded && !$0.isDictation } }
 
     var body: some View {
-        if case let .downloading(_, done, total, f, _) = library.sync {
-            TodayCallout(icon: "arrow.triangle.2.circlepath", tint: .accentColor) {
+        if device.isRecording || device.info?.recording == true {
+            MacPaperCard(tint: MacBeanTheme.signal, padding: 14) {
+                HStack(spacing: 12) {
+                    MacBeanHardwareGlyph(mode: .recording, size: 36, finish: MacBeanFinish(color: device.info?.deviceColor))
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 8) {
+                            Text("Recording in progress")
+                                .font(.callout.weight(.semibold))
+                                .foregroundStyle(MacBeanTheme.ink)
+                            if let since = device.recordingStartedAt {
+                                TimelineView(.periodic(from: since, by: 1)) { ctx in
+                                    Text(LibraryStore.clock(max(0, ctx.date.timeIntervalSince(since))))
+                                        .font(.caption.monospacedDigit().weight(.semibold))
+                                        .foregroundStyle(MacBeanTheme.signal)
+                                }
+                            }
+                        }
+                        Text("Press the bean button or Stop when you're finished.")
+                            .font(.caption)
+                            .foregroundStyle(MacBeanTheme.inkSecondary)
+                    }
+                    Spacer()
+                    Button("Live captions", action: openLiveListen)
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    Button("Stop") {
+                        Task { await device.stopRecording(); await device.refreshInfo() }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(MacBeanTheme.signal)
+                    .controlSize(.small)
+                }
+            }
+        } else if device.bindingRequired {
+            TodayCallout(icon: "key.fill", tint: MacBeanTheme.ochre) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Binding key required")
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(MacBeanTheme.ink)
+                    Text("This firmware needs a binding key before OpenBean can sync recordings.")
+                        .font(.caption)
+                        .foregroundStyle(MacBeanTheme.inkSecondary)
+                }
+            } action: {
+                Button("Set up binding key", action: openRecorder)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+            }
+        } else if case let .downloading(_, done, total, f, _) = library.sync {
+            TodayCallout(icon: "arrow.triangle.2.circlepath", tint: MacBeanTheme.accent) {
                 VStack(alignment: .leading, spacing: 6) {
                     if let left = library.syncSecondsLeft {
                         Text("Syncing \(done + 1) of \(total) — about \(SyncStatus.phrase(left)) left")
+                            .font(.callout.weight(.medium))
+                            .foregroundStyle(MacBeanTheme.ink)
                     } else {
                         Text("Syncing \(done + 1) of \(total)")
+                            .font(.callout.weight(.medium))
+                            .foregroundStyle(MacBeanTheme.ink)
                     }
-                    ProgressView(value: f).controlSize(.small)
+                    ProgressView(value: f).controlSize(.small).tint(MacBeanTheme.accent)
                     WifiSuggestion(device: device, library: library)
                 }
             } action: { EmptyView() }
         } else if !device.isReady {
             let p = device.problem
-            TodayCallout(icon: p?.symbol ?? "antenna.radiowaves.left.and.right.slash", tint: .orange) {
+            TodayCallout(icon: p?.symbol ?? "antenna.radiowaves.left.and.right.slash", tint: MacBeanTheme.ochre) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(p?.title ?? String(localized: "The Heart bean isn't connected")).fontWeight(.medium)
-                    Text(p?.advice ?? String(localized: "Take the Heart bean out of its case to connect."))
-                        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(p?.title ?? String(localized: "The bean isn't connected"))
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(MacBeanTheme.ink)
+                    Text(p?.advice ?? String(localized: "Take the bean out of its case to connect."))
+                        .font(.caption)
+                        .foregroundStyle(MacBeanTheme.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     if !pending.isEmpty {
-                        Text("\(pending.count) new recordings are on the Heart bean. Sync them once it connects.")
-                            .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        Text("\(pending.count) new recordings are waiting on the bean.")
+                            .font(.caption)
+                            .foregroundStyle(MacBeanTheme.inkSecondary)
                     }
                 }
             } action: {
-                Button("Heart bean details", action: openRecorder)
+                Button("Details", action: openRecorder)
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
             }
         } else if !pending.isEmpty {
-            TodayCallout(icon: "arrow.down.circle", tint: .accentColor) {
+            TodayCallout(icon: "arrow.down.circle.fill", tint: MacBeanTheme.accent) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(pending.count) new recordings on the Heart bean").fontWeight(.medium)
+                    Text("\(pending.count) new recordings on the bean")
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(MacBeanTheme.ink)
                     if let s = library.pendingSyncSeconds {
-                        Text("About \(SyncStatus.phrase(s)) over Bluetooth. Use Sync in the toolbar.").foregroundStyle(.secondary)
+                        Text("About \(SyncStatus.phrase(s)) over Bluetooth.")
+                            .font(.caption)
+                            .foregroundStyle(MacBeanTheme.inkSecondary)
                     }
                     WifiSuggestion(device: device, library: library)
                 }
-            } action: { EmptyView() }
+            } action: {
+                Button("Sync") { Task { await library.syncAll() } }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .disabled(device.activity != .idle)
+            }
         } else if let b = device.battery, b <= 20 {
-            TodayCallout(icon: "battery.25percent", tint: .orange) {
+            TodayCallout(icon: "battery.25percent", tint: MacBeanTheme.signal) {
                 Text("\(device.deviceName) battery is low (\(b)%). Put it back in its case to charge.")
-            } action: { Button("Heart bean details", action: openRecorder) }
+                    .font(.callout)
+                    .foregroundStyle(MacBeanTheme.ink)
+            } action: {
+                Button("Details", action: openRecorder)
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+            }
         } else {
-            // 没事：不显示（连接状态和电量在侧栏左下角）
             EmptyView()
         }
     }
 }
 
-/// 「今天」里带图标、说明和按钮的提示
 struct TodayCallout<Content: View, Action: View>: View {
     let icon: String
     let tint: Color
@@ -429,45 +735,60 @@ struct TodayCallout<Content: View, Action: View>: View {
     @ViewBuilder var action: Action
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            Image(systemName: icon).font(.title3).foregroundStyle(tint).frame(width: 24)
-            content.frame(maxWidth: .infinity, alignment: .leading)
-            action
+        MacPaperCard(tint: tint, padding: 14) {
+            HStack(alignment: .center, spacing: 12) {
+                Image(systemName: icon)
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(tint)
+                    .frame(width: 24)
+                content.frame(maxWidth: .infinity, alignment: .leading)
+                action
+            }
         }
-        .padding(.horizontal, 14).padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.quaternary.opacity(0.6)))
         .accessibilityElement(children: .contain)
     }
 }
 
-// MARK: - 第一次用
+// MARK: - 首次使用入门
 
-/// 还没有录音、也没用过语音输入时：三步入门（原来在概览里）
 struct GettingStarted: View {
     let model: AppModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Getting started").font(.headline)
-            step(done: model.device.isReady, number: 1, title: "Connect your Heart bean",
-                 detail: "Take it out of its case. OpenBean finds it over Bluetooth.")
-            step(done: !model.log.entries.isEmpty, number: 2, title: "Try voice typing",
-                 detail: "Press the Heart bean's button, speak, then press it again. The text goes where your cursor is.")
-            step(done: !model.library.recordings.allSatisfy(\.isDictation), number: 3, title: "Sync your first recording",
-                 detail: "Recordings made on the Heart bean come to this Mac and are transcribed here.")
+        MacPaperCard(padding: 20) {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 14) {
+                    MacBeanHardwareGlyph(mode: model.device.isReady ? .wearing : .searching, size: 48)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Getting started")
+                            .font(.headline)
+                            .foregroundStyle(MacBeanTheme.ink)
+                        Text("Three quick steps to start your all-day personal record.")
+                            .font(.caption)
+                            .foregroundStyle(MacBeanTheme.inkSecondary)
+                    }
+                }
+                MacHairline()
+                step(done: model.device.isReady, number: 1, title: "Connect your bean",
+                     detail: "Take it out of its case. OpenBean finds it over Bluetooth.")
+                step(done: !model.log.entries.isEmpty, number: 2, title: "Try voice typing",
+                     detail: "Press the bean's button, speak, then press it again. Text lands at your cursor.")
+                step(done: !model.library.recordings.allSatisfy(\.isDictation), number: 3, title: "Sync your first recording",
+                     detail: "Put the bean back in its case to sync and transcribe automatically.")
+            }
         }
     }
 
     private func step(done: Bool, number: Int, title: LocalizedStringKey, detail: LocalizedStringKey) -> some View {
-        Label {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).fontWeight(.medium)
-                Text(detail).font(.callout).foregroundStyle(.secondary)
-            }
-        } icon: {
+        HStack(alignment: .top, spacing: 12) {
             Image(systemName: done ? "checkmark.circle.fill" : "\(number).circle")
-                .foregroundStyle(done ? Color.green : Color.secondary)
-                .font(.title3)
+                .foregroundStyle(done ? MacBeanTheme.sage : MacBeanTheme.accent)
+                .font(.system(size: 18))
+                .frame(width: 22)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.callout.weight(.semibold)).foregroundStyle(MacBeanTheme.ink)
+                Text(detail).font(.caption).foregroundStyle(MacBeanTheme.inkSecondary)
+            }
         }
     }
 }

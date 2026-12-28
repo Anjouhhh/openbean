@@ -151,10 +151,12 @@ struct HUDView: View {
     var body: some View {
         VStack {
             Spacer(minLength: 0)
-            capsule
-                .scaleEffect(state.visible ? 1 : 0.92)
-                .opacity(state.visible ? 1 : 0)
-                .offset(y: state.visible ? 0 : 8)
+            GlassEffectContainer(spacing: 12) {
+                capsule
+            }
+            .scaleEffect(state.visible ? 1 : 0.92)
+            .opacity(state.visible ? 1 : 0)
+            .offset(y: state.visible ? 0 : 8)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .environment(\.colorScheme, .dark)
@@ -171,10 +173,11 @@ struct HUDView: View {
         .frame(height: 44)
         // 正在听时固定宽度；其他状态按内容收缩
         .modifier(CapsuleWidth(fixed: state.mode == .listening ? 236 : nil))
-        .background(Capsule().fill(.ultraThinMaterial))
-        .background(Capsule().fill(Color.black.opacity(0.72)))
-        .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
-        .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
+        .glassEffect(
+            .regular.tint(Color(red: 0.055, green: 0.067, blue: 0.090).opacity(0.68)).interactive(),
+            in: .capsule
+        )
+        .shadow(color: .black.opacity(0.32), radius: 16, y: 7)
         .animation(.spring(response: 0.3, dampingFraction: 0.85), value: state.mode)
     }
 
@@ -185,16 +188,18 @@ struct HUDView: View {
         case .starting:
             BreathingDots()
         case .reconnecting:
-            ProgressView().controlSize(.small).tint(.white)
+            ProgressView().controlSize(.small).tint(Color(red: 0.329, green: 0.565, blue: 1.000))
         case .listening:
             MicPulse(level: dictation.level)
         case .finishing:
-            ProgressView().controlSize(.small).tint(.white)
+            ProgressView().controlSize(.small).tint(Color(red: 0.329, green: 0.565, blue: 1.000))
         case .done:
-            Image(systemName: "checkmark.circle.fill").font(.system(size: 18)).foregroundStyle(.green)
+            Image(systemName: "checkmark.circle.fill").font(.system(size: 18))
+                .foregroundStyle(Color(red: 0.278, green: 0.729, blue: 0.569))
                 .transition(.scale.combined(with: .opacity))
         case .error:
-            Image(systemName: "exclamationmark.circle.fill").font(.system(size: 18)).foregroundStyle(.orange)
+            Image(systemName: "exclamationmark.circle.fill").font(.system(size: 18))
+                .foregroundStyle(Color(red: 0.949, green: 0.729, blue: 0.227))
         case .hidden:
             EmptyView()
         }
@@ -290,14 +295,15 @@ struct Waveform: View {
     }
 }
 
-/// 正在收音：麦克风，外圈随音量扩散
+/// 正在收音：麦克风，外圈随音量扩散（Scheme 2 朱红）
 struct MicPulse: View {
     let level: Float
+    private let vermilion = Color(red: 0.949, green: 0.388, blue: 0.275)
     var body: some View {
         ZStack {
-            Circle().fill(Color.red.opacity(0.35))
+            Circle().fill(vermilion.opacity(0.35))
                 .scaleEffect(1 + CGFloat(level) * 0.55)
-            Circle().fill(Color.red)
+            Circle().fill(vermilion)
             Image(systemName: "mic.fill").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
         }
         .frame(width: 24, height: 24)
@@ -305,16 +311,17 @@ struct MicPulse: View {
     }
 }
 
-/// 准备中：三个呼吸的点
+/// 准备中：三个呼吸的点（Scheme 2 钴蓝）
 struct BreathingDots: View {
+    private let cobalt = Color(red: 0.329, green: 0.565, blue: 1.000)
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30)) { ctx in
             let t = ctx.date.timeIntervalSinceReferenceDate
             HStack(spacing: 4) {
                 ForEach(0..<3, id: \.self) { i in
-                    Circle().fill(Color.white)
+                    Circle().fill(cobalt)
                         .frame(width: 5, height: 5)
-                        .opacity(0.3 + 0.7 * (0.5 + 0.5 * sin(t * 5 - Double(i) * 0.9)))
+                        .opacity(0.35 + 0.65 * (0.5 + 0.5 * sin(t * 5 - Double(i) * 0.9)))
                 }
             }
         }

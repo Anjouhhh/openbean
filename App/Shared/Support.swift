@@ -167,6 +167,9 @@ final class Settings {
     var hotkeyLabel: String {
         hotkey == .custom ? (hotkeyCustom?.label ?? String(localized: "None")) : hotkey.label
     }
+    /// 始终在 Dock 显示图标（关着时仅打开窗口期间出现在 Dock / 菜单栏，关窗后静默退回右上角状态栏）
+    var alwaysShowInDock: Bool { didSet { d.set(alwaysShowInDock, forKey: "alwaysShowInDock"); onDockPolicyChange?() } }
+    @ObservationIgnored var onDockPolicyChange: (() -> Void)?
     #endif
     var autoTranscribe: Bool { didSet { d.set(autoTranscribe, forKey: "autoTranscribe") } }
     /// 录音转写显示干净版（去语气词、口吃和重复，见 TranscriptCleaner）；复制、导出、笔记里的转写也跟着它。
@@ -248,10 +251,8 @@ final class Settings {
         case .seen: break
         }
         d.register(defaults: ModeDefaults.registeredDefaults)
-        #if os(iOS)
-        // iOS 迭代为 24/7 全天候个人记录设备：首次安装默认直接进入全天候自动同步与日记模式（通过 iOS 专属引导页开启）
+        // 24/7 全天候个人记录设备：首次安装默认直接进入全天候自动同步与「今天」模式
         d.register(defaults: [ModeKeys.heartMode: true, ModeKeys.heartIntroSeen: true])
-        #endif
         d.register(defaults: ["typeIntoApp": true, "polishEnabled": false,
                               "polishEndpoint": Self.defaultEndpoint, "polishModel": "local",
                               "llmBackend": "", "cloudProvider": "", "cloudConfirmed": false, "modelWifiOnly": true,
@@ -268,7 +269,7 @@ final class Settings {
                               "diaryFolder": "",
                               "deleteDictationAudio": Self.deleteDictationAudioDefault])
         #if os(macOS)
-        d.register(defaults: ["hotkey": Hotkey.Preset.optionSpace.rawValue])
+        d.register(defaults: ["hotkey": Hotkey.Preset.optionSpace.rawValue, "alwaysShowInDock": false])
         #endif
         typeIntoApp = d.bool(forKey: "typeIntoApp")
         polishEnabled = d.bool(forKey: "polishEnabled")
@@ -298,6 +299,7 @@ final class Settings {
         #if os(macOS)
         hotkey = Hotkey.Preset(rawValue: d.string(forKey: "hotkey") ?? "") ?? .optionSpace
         hotkeyCustom = d.data(forKey: "hotkeyCustom").flatMap { try? JSONDecoder().decode(Hotkey.Combo.self, from: $0) }
+        alwaysShowInDock = d.bool(forKey: "alwaysShowInDock")
         #endif
         autoTranscribe = d.bool(forKey: "autoTranscribe")
         cleanTranscripts = d.bool(forKey: "cleanTranscripts")

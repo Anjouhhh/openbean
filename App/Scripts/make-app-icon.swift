@@ -50,14 +50,14 @@ func render(px: Int) -> CGImage {
     ctx.saveGState()
     ctx.setShadow(offset: CGSize(width: 0, height: -n * 10 / 1024), blur: n * 20 / 1024,
                   color: CGColor(red: 0, green: 0, blue: 0, alpha: 0.28))
-    ctx.addPath(shape); ctx.setFillColor(CGColor(red: 0.18, green: 0.29, blue: 0.94, alpha: 1)); ctx.fillPath()
+    ctx.addPath(shape); ctx.setFillColor(CGColor(red: 0x25 / 255, green: 0x63 / 255, blue: 0xEB / 255, alpha: 1)); ctx.fillPath()
     ctx.restoreGState()
 
     ctx.saveGState()
     ctx.addPath(shape); ctx.clip()
     let grad = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB),
-                          colors: [CGColor(red: 0x4A / 255, green: 0x66 / 255, blue: 1, alpha: 1),
-                                   CGColor(red: 0x2D / 255, green: 0x4B / 255, blue: 0xF0 / 255, alpha: 1)] as CFArray,
+                          colors: [CGColor(red: 0x4D / 255, green: 0x86 / 255, blue: 1, alpha: 1),
+                                   CGColor(red: 0x25 / 255, green: 0x63 / 255, blue: 0xEB / 255, alpha: 1)] as CFArray,
                           locations: [0, 1])!
     ctx.drawLinearGradient(grad, start: CGPoint(x: 0, y: body.minY), end: CGPoint(x: 0, y: body.maxY), options: [])
 
@@ -70,7 +70,7 @@ func render(px: Int) -> CGImage {
     let bars: [CGRect] = small
         ? [CGRect(x: 31, y: 40, width: 10, height: 20), CGRect(x: 45, y: 31, width: 10, height: 38), CGRect(x: 59, y: 37, width: 10, height: 26)]
         : [CGRect(x: 35, y: 42, width: 7, height: 16), CGRect(x: 46.5, y: 32, width: 7, height: 36), CGRect(x: 58, y: 39, width: 7, height: 22)]
-    ctx.setFillColor(CGColor(red: 0x2D / 255, green: 0x4B / 255, blue: 0xF0 / 255, alpha: 1))
+    ctx.setFillColor(CGColor(red: 0x25 / 255, green: 0x63 / 255, blue: 0xEB / 255, alpha: 1))
     for b in bars {
         ctx.addPath(CGPath(roundedRect: b, cornerWidth: b.width / 2, cornerHeight: b.width / 2, transform: nil))
     }
