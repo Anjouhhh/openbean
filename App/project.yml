@@ -10,9 +10,9 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.7.0"
+    MARKETING_VERSION: "0.7.1"
     # 构建号：Sparkle 按它比新旧。每次发布加 1（0.2.0 是 1），只增不减；bin/release 会拦下 appcast 里已有的构建号
-    CURRENT_PROJECT_VERSION: "8"
+    CURRENT_PROJECT_VERSION: "9"
     SWIFT_EMIT_LOC_STRINGS: true
     LOCALIZATION_PREFERS_STRING_CATALOGS: true
     # 本机自签名证书（Scripts/make-signing-cert.sh）：重新编译后系统权限不会失效
@@ -53,12 +53,23 @@ targets:
         product: OpenBeanLibrary
       # 二进制 xcframework，Xcode 自动拷进 Frameworks 并签名（写 embed: true 反而找不到 Sparkle-product）
       - package: Sparkle
+      - target: OpenBeanMicDriver
+        embed: false
+        link: false
       - framework: ../Vendor/sherpa-onnx/lib/libsherpa-onnx-c-api.dylib
         embed: true
         codeSign: true
       - framework: ../Vendor/sherpa-onnx/lib/libonnxruntime.dylib
         embed: true
         codeSign: true
+    postBuildScripts:
+      - name: Embed OpenBeanMic.driver
+        script: |
+          DEST="${TARGET_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/Library/Audio"
+          mkdir -p "$DEST"
+          rm -rf "$DEST/OpenBeanMic.driver"
+          ditto "${BUILT_PRODUCTS_DIR}/OpenBeanMic.driver" "$DEST/OpenBeanMic.driver"
+        basedOnDependencyAnalysis: false
     info:
       path: OpenBean/Info.plist
       properties:
@@ -84,6 +95,30 @@ targets:
         SUEnableAutomaticChecks: true
         SUScheduledCheckInterval: 86400
 
+  # 原生虚拟麦克风驱动（CoreAudio AudioServerPlugIn）：纯 C 编出 OpenBeanMic.driver，
+  # 放进 OpenBean.app/Contents/Library/Audio/，用户按需一键安装到 /Library/Audio/Plug-Ins/HAL/。
+  OpenBeanMicDriver:
+    type: bundle
+    platform: macOS
+    settings:
+      base:
+        PRODUCT_NAME: OpenBeanMicDriver
+        WRAPPER_NAME: OpenBeanMic.driver
+        WRAPPER_EXTENSION: driver
+        PRODUCT_BUNDLE_IDENTIFIER: dev.openbean.mic.driver
+        INFOPLIST_FILE: OpenBeanMicDriver/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
+        CLANG_ENABLE_MODULES: NO
+        GCC_C_LANGUAGE_STANDARD: c11
+        GCC_WARN_ABOUT_RETURN_TYPE: YES
+        ARCHS: arm64
+        ENABLE_HARDENED_RUNTIME: NO
+    sources:
+      - path: OpenBeanMicDriver/OpenBeanMicDriver.c
+    dependencies:
+      - sdk: CoreFoundation.framework
+
   # iOS 版（OpenBean for iPhone）：录音库、心力模式、录音豆连接和同步、摘要。没有语音输入、MCP、自动更新、菜单栏。
   # 编译：bin/build-ios（模拟器）、bin/build-ios device（真机）
   OpenBeanMobile:
@@ -95,7 +130,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.upthos.openbean
         PRODUCT_NAME: OpenBean
         # iOS 版自己的构建号（版本号沿用上面的 MARKETING_VERSION）
-        CURRENT_PROJECT_VERSION: "5"
+        CURRENT_PROJECT_VERSION: "6"
         TARGETED_DEVICE_FAMILY: "1"
         # 真机用 UPTHOS LLC 的自动签名；模拟器不签名也能装
         CODE_SIGN_STYLE: Automatic
@@ -162,7 +197,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.upthos.openbean.live-activity
         PRODUCT_NAME: OpenBeanLiveActivity
-        CURRENT_PROJECT_VERSION: "5"
+        CURRENT_PROJECT_VERSION: "6"
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_IDENTITY: "Apple Development"
