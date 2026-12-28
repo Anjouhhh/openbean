@@ -6,6 +6,43 @@
     <description>OpenBean updates</description>
     <language>en</language>
     <item>
+      <title>OpenBean 0.7.0</title>
+      <link>https://github.com/imraywang/openbean/releases/tag/v0.7.0</link>
+      <pubDate>Mon, 28 Dec 2026 10:06:24 GMT</pubDate>
+      <sparkle:version>8</sparkle:version>
+      <sparkle:shortVersionString>0.7.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description sparkle:format="markdown" xml:lang="en"><![CDATA[
+### New
+
+- **macOS 27 Liquid Glass & unified design language.** Both macOS and iOS now share a calm, pure sans-serif (SF Pro / PingFang SC) Things 3–inspired aesthetic with Glacier White / Deep Navy-Obsidian surfaces, Modern Cobalt Blue controls, recording-only Vermilion cues, Warm Amber Gold highlights, a Cobalt Blue Bean app icon, and logo-free soundcore Work (D3200) Obsidian Black & Pearl White studio imagery.
+- **Liquid Glass menu bar popover & floating HUD.** Left-clicking the status bar icon opens a translucent Liquid Glass quick-control popover (live hardware photo, Bean & Case battery, 1-click Record, Voice Typing, Sync, and Today snapshot); right-click keeps the concise menu. The floating Voice Typing capsule now uses native Liquid Glass.
+- **Dynamic Dock & native macOS menu bar.** OpenBean automatically appears in the Dock, `⌘Tab`, and displays a full native menu bar (*Go*, *Bean*, *Settings*) whenever a window is open, then quietly returns to the status bar when closed. An optional *Always show in Dock* switch is available in Settings.
+- **Spotlight Actions (`AppIntents`).** Start or stop recording, toggle Voice Typing, sync recordings, or jump straight to Today from macOS Spotlight (`⌘Space`) and Shortcuts.
+- **Zero-friction Today & Hardware Studio on macOS.** Opens directly into Today with a 7-day interactive date ribbon, double-tap Marked Moments, and Things 3 rounded-square checkboxes. The redesigned Hardware Studio adds dual battery rings, remaining recording-hour estimates, `01/01` always-on health checks, on-demand Live Captions & Field Notes (`1A/07`), Find My Bean RSSI radar (`10/A2`), firmware `03.5x/03.6x` binding-key management, silent-clip folding, and optional Cloud ASR / custom Webhook auto-upload.
+
+### Improved
+
+- Soft scroll-edge feathering beneath floating glass toolbars and the playback bar, plus refined MCP agent configuration copy controls and onboarding with real D3200 hardware visuals.
+- iOS aesthetic polish with Modern Cobalt Blue Light / Dark / Tinted icons, pure sans-serif typography, and logo-free charging case imagery.
+]]></description>
+      <description sparkle:format="markdown" xml:lang="zh-Hans"><![CDATA[
+### 新功能
+
+- **macOS 27 Liquid Glass 与双端统一设计语言。** macOS 与 iOS 全面采用 Things 3 气质的纯无衬线字体（SF Pro / PingFang SC）、冰川白 / 深海墨底色、现代钴蓝交互色、录音专属朱红与琥珀金标记，搭配全新钴蓝豆子图标和去 Logo 的 soundcore Work（D3200）曜石黑 / 珍珠白实拍硬件图。
+- **Liquid Glass 状态栏控制面板与悬浮 HUD。** 左键点击右上角状态栏图标即可弹出半透明液态玻璃控制面板（实时硬件状态、豆/仓电量、一键录音、语音输入、同步进度、今日快照），右键保留简洁菜单；语音输入悬浮胶囊升级为原生 Liquid Glass。
+- **动态双态 Dock 与原生左上角菜单栏。** 打开主窗口时自动出现在 Dock、`⌘Tab` 并展示完整原生菜单栏（前往、录音豆、设置），关窗后安静退回状态栏；设置中新增「始终在 Dock 显示」开关。
+- **Spotlight 快捷操作（`AppIntents`）。** 无需开窗，直接通过聚焦搜索（`⌘Space`）或快捷指令开始/停止录音、切换语音输入、同步录音或直达「今天」。
+- **零门槛「今天」首页与硬件中枢。** 启动直达「今天」，新增 7 天无边框日期带、双击标记时刻与 Things 3 圆角方框待办；硬件中枢集齐双环形电量与剩余可录时长估算、`01/01` 常开健康检查、按需实时字幕与现场速记（`1A/07`）、寻找录音豆 RSSI 雷达（`10/A2`）、`03.5x/03.6x` 固件绑定密钥管理、短静音误触折叠，以及可选云端 ASR / 自定义 Webhook 自动上传。
+
+### 改进
+
+- 浮动玻璃工具栏与播放条底部增加柔和的滚动边缘羽化，优化 MCP Agent 配置拷贝卡片与引导页真机视觉。
+- iOS 端同步打磨现代钴蓝浅色 / 深色 / 着色图标、纯无衬线排版与去 Logo 充电仓实拍素材。
+]]></description>
+      <enclosure url="https://github.com/imraywang/openbean/releases/download/v0.7.0/OpenBean-0.7.0.dmg" length="17164279" type="application/octet-stream" sparkle:edSignature="5eExhnz3gBRnwABsjF/Cxkofu/cbmqIHG0f+99llycUwBzAu7wuaGAWjPH/SL4mO2CpHHwkcQskiN6ss+juoBg=="/>
+    </item>
+    <item>
       <title>OpenBean 0.6.0</title>
       <link>https://github.com/imraywang/openbean/releases/tag/v0.6.0</link>
       <pubDate>Sun, 27 Dec 2026 19:12:54 GMT</pubDate>
