@@ -63,7 +63,7 @@
         A quiet companion for everything you hear, say, and think — private by design, effortless from morning to night.
       </p>
       <div class="hero-ctas">
-        <a class="btn btn-primary" href="https://github.com/imraywang/openbean/releases/download/v0.7.3/OpenBean-0.7.3.dmg">
+        <a class="btn btn-primary" href="https://github.com/imraywang/openbean/releases/download/v0.7.4/OpenBean-0.7.4.dmg">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
           <span data-i18n="hero_cta_mac">Download for Mac</span>
         </a>
@@ -243,7 +243,7 @@
           <div>
             <span class="card-badge sage" data-i18n="b5_badge">Private Intelligence</span>
             <h3 data-i18n="b5_title">Understands you. On your device.</h3>
-            <p data-i18n="b5_desc">Offline transcription, optional recognition of your own voice, readable notes, and instant search — all without leaving home.</p>
+            <p data-i18n="b5_desc">Switchable on-device speech models, offline speaker separation, AI polished drafts, and summaries powered by Apple Intelligence or your local LLM — all private by default.</p>
           </div>
           <div class="bento-well">
             <div class="ai-meta-bar">
@@ -255,9 +255,9 @@
               <p class="ai-quote" data-i18n="ai_quote">“Keep the blue calm, and save the red only for recording.”</p>
             </div>
             <div class="mini-chips">
-              <span class="chip" data-i18n="ch_1">Offline transcript</span>
-              <span class="chip" data-i18n="ch_4">Daily notes</span>
-              <span class="chip" data-i18n="ch_5">Instant search</span>
+              <span class="chip" data-i18n="ch_1">3 offline speech models</span>
+              <span class="chip" data-i18n="ch_4">Speaker separation</span>
+              <span class="chip" data-i18n="ch_5">AI polished draft</span>
               <span class="chip" data-i18n="ch_6">Live captions</span>
             </div>
           </div>
@@ -409,20 +409,20 @@
 
       <div class="macos-strip reveal">
         <div class="macos-mini">
-          <h4 data-i18n="m1_t">Right in the menu bar</h4>
-          <p data-i18n="m1_d">One click reveals battery, recording status, voice typing, and instant sync.</p>
+          <h4 data-i18n="m1_t">Quiet in the menu bar</h4>
+          <p data-i18n="m1_d">One click shows battery, connection, and sync status. Recording controls appear only while you’re actually recording — staying completely quiet when used as a Mac mic.</p>
         </div>
         <div class="macos-mini">
-          <h4 data-i18n="m2_t">There when you need it</h4>
-          <p data-i18n="m2_d">Lives alongside your open apps when open; steps quietly back to the corner when you close the window.</p>
+          <h4 data-i18n="m2_t">Dedicated Record workspace</h4>
+          <p data-i18n="m2_d">A calm space for starting recordings, turning on on-demand word-by-word offline captions, and dropping timestamped field notes.</p>
         </div>
         <div class="macos-mini">
-          <h4 data-i18n="m3_t">Read along with your voice</h4>
-          <p data-i18n="m3_d">Tap any line to jump straight to that moment, tuck away silences, add notes, and share clean text.</p>
+          <h4 data-i18n="m3_t">Read, polish, and name speakers</h4>
+          <p data-i18n="m3_d">Tap any line to play with smart pre-roll, separate and rename speakers offline, and turn raw transcripts into a clean AI polished draft.</p>
         </div>
         <div class="macos-mini">
-          <h4 data-i18n="m4_t">Always a shortcut away</h4>
-          <p data-i18n="m4_d">Start recording, dictate text, sync, or open Today from search or your favorite keyboard shortcut.</p>
+          <h4 data-i18n="m4_t">Always-ready Mac microphone</h4>
+          <p data-i18n="m4_d">Select OpenBean Microphone in Doubao, WeType, Zoom, or any voice app. Always ready, zero manual toggles, and temporary clips clean up automatically.</p>
         </div>
       </div>
     </div>
@@ -471,7 +471,7 @@
           </div>
           <div>
             <h3 data-i18n="pp3_t">You hold the keys.</h3>
-            <p data-i18n="pp3_d">Prefer your own summary assistant or personal server? Every connection outside your device stays off until you turn it on.</p>
+            <p data-i18n="pp3_d">Use Apple Intelligence out of the box, auto-detected local models like Ollama or LM Studio, or your own cloud API — every outside connection stays off until you turn it on.</p>
           </div>
         </div>
       </div>
@@ -557,6 +557,10 @@
           <summary data-i18n="q7">Can I use it as a microphone for Mac voice apps?</summary>
           <p data-i18n="a7">Yes. Once you install the built-in OpenBean Microphone driver on Mac, simply select OpenBean Microphone in System Settings or inside Doubao, WeType, Zoom, or any voice app. It starts streaming automatically when an app listens and cleans up temporary clips without saving them to Today or Memories.</p>
         </details>
+        <details>
+          <summary data-i18n="q8">Can I switch speech models for accents, languages, or multi-speaker meetings?</summary>
+          <p data-i18n="a8">Yes. OpenBean includes fast SenseVoice by default, plus optional FireRedASR2-CTC for accented Mandarin and noisy rooms and Whisper Large-v3-Turbo for 99 languages — all running offline on your device. Turn on speaker separation to tag Me, Speaker 1, Speaker 2, rename anyone with a click, and generate AI polished drafts or long-recording summaries with Apple Intelligence or local models like Ollama and LM Studio.</p>
+        </details>
       </div>
     </div>
   </section>
@@ -593,13 +597,13 @@
           <div>
             <span class="card-badge" style="margin-bottom:14px;" data-i18n="dl_mac_badge">Mac</span>
             <h3 data-i18n="dl_mac_t">OpenBean for Mac</h3>
-            <p data-i18n="dl_mac_d">A quiet menu bar companion with effortless voice typing, a calm reading room for your recordings, instant search, and read-only assistant access.</p>
+            <p data-i18n="dl_mac_d">A quiet menu bar companion with switchable offline speech models, speaker separation, AI polished drafts, a system Mac microphone, and read-only assistant access.</p>
           </div>
           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;">
-            <a class="btn btn-primary" href="https://github.com/imraywang/openbean/releases/download/v0.7.3/OpenBean-0.7.3.dmg">
+            <a class="btn btn-primary" href="https://github.com/imraywang/openbean/releases/download/v0.7.4/OpenBean-0.7.4.dmg">
               <span data-i18n="dl_mac_btn">Download for Mac</span>
             </a>
-            <span class="dl-meta" data-i18n="dl_mac_meta">Apple silicon · Free</span>
+            <span class="dl-meta" data-i18n="dl_mac_meta">v0.7.4 · Apple silicon · Free</span>
           </div>
         </div>
 
