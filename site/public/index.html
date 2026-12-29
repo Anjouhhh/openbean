@@ -63,7 +63,7 @@
         A quiet companion for everything you hear, say, and think — private by design, effortless from morning to night.
       </p>
       <div class="hero-ctas">
-        <a class="btn btn-primary" href="https://github.com/imraywang/openbean/releases/download/v0.7.0/OpenBean-0.7.0.dmg">
+        <a class="btn btn-primary" href="https://github.com/imraywang/openbean/releases/download/v0.7.3/OpenBean-0.7.3.dmg">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
           <span data-i18n="hero_cta_mac">Download for Mac</span>
         </a>
@@ -150,24 +150,37 @@
           </div>
         </article>
 
-        <!-- Card 2: Voice Typing -->
+        <!-- Card 2: OpenBean Microphone -->
         <article class="bento-card col-5 reveal">
           <div>
-            <span class="card-badge signal" data-i18n="b2_badge">Mac</span>
-            <h3 data-i18n="b2_title">Press once. Speak anywhere.</h3>
-            <p data-i18n="b2_desc">Turn your voice into text right at your cursor with a floating whisper of a bar — even while you’re already recording.</p>
+            <span class="card-badge" data-i18n="b2_badge">Mac Microphone</span>
+            <h3 data-i18n="b2_title">A quiet microphone for every Mac app.</h3>
+            <p data-i18n="b2_desc">Select OpenBean Microphone in Doubao, WeType, Zoom, or System Settings. It streams automatically whenever an app listens — and never clutters your recordings.</p>
           </div>
-          <div class="hud-demo-wrap">
-            <div class="hud-capsule" id="hudDemo" role="button" tabindex="0" aria-label="Toggle live waveform preview">
-              <span class="hud-mic">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v5a3 3 0 0 0 3 3Z"/><path d="M19 11a1 1 0 1 0-2 0 5 5 0 0 1-10 0 1 1 0 1 0-2 0 7 7 0 0 0 6 6.92V21H9a1 1 0 1 0 0 2h6a1 1 0 1 0 0-2h-2v-3.08A7 7 0 0 0 19 11Z"/></svg>
-              </span>
-              <span class="hud-waves" aria-hidden="true">
-                <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-              </span>
-              <span class="hud-time" id="hudTime">0:23</span>
+          <div class="mic-demo-card">
+            <div class="mic-demo-top">
+              <div class="mic-demo-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/></svg>
+              </div>
+              <div class="mic-demo-meta">
+                <div class="mic-demo-title-row">
+                  <strong data-i18n="mic_name">OpenBean Microphone</strong>
+                  <span class="mic-demo-pill"><span class="seg-dot sage" aria-hidden="true"></span><span data-i18n="mic_ready">Ready</span></span>
+                </div>
+                <span class="mic-demo-sub" data-i18n="mic_sub">Always ready · Auto-streams on demand</span>
+              </div>
             </div>
-            <span class="hud-hint" data-i18n="b2_hint">Click to preview listening</span>
+            <div class="mic-demo-gain">
+              <label for="micGainSlider" data-i18n="mic_gain">Gain</label>
+              <input id="micGainSlider" type="range" min="1.0" max="3.0" step="0.1" value="2.0" aria-label="Microphone gain">
+              <span id="micGainVal">2.0×</span>
+            </div>
+            <div class="mic-demo-apps">
+              <span class="mic-demo-chip" data-i18n="mic_app_1">Doubao</span>
+              <span class="mic-demo-chip" data-i18n="mic_app_2">WeType</span>
+              <span class="mic-demo-chip" data-i18n="mic_app_3">Zoom</span>
+              <span class="mic-demo-chip" data-i18n="mic_app_4">System Input</span>
+            </div>
           </div>
         </article>
 
@@ -245,7 +258,7 @@
               <span class="chip" data-i18n="ch_1">Offline transcript</span>
               <span class="chip" data-i18n="ch_4">Daily notes</span>
               <span class="chip" data-i18n="ch_5">Instant search</span>
-              <span class="chip" data-i18n="ch_6">Keyboard ready</span>
+              <span class="chip" data-i18n="ch_6">Live captions</span>
             </div>
           </div>
         </article>
@@ -540,6 +553,10 @@
           <summary data-i18n="q6">Is my data safe if I remove a recording from the hardware?</summary>
           <p data-i18n="a6">No recording is ever erased prematurely. OpenBean clears space only after verifying that a complete copy is safely stored on your device — and only when you ask or turn on automatic cleanup.</p>
         </details>
+        <details>
+          <summary data-i18n="q7">Can I use it as a microphone for Mac voice apps?</summary>
+          <p data-i18n="a7">Yes. Once you install the built-in OpenBean Microphone driver on Mac, simply select OpenBean Microphone in System Settings or inside Doubao, WeType, Zoom, or any voice app. It starts streaming automatically when an app listens and cleans up temporary clips without saving them to Today or Memories.</p>
+        </details>
       </div>
     </div>
   </section>
@@ -579,7 +596,7 @@
             <p data-i18n="dl_mac_d">A quiet menu bar companion with effortless voice typing, a calm reading room for your recordings, instant search, and read-only assistant access.</p>
           </div>
           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;">
-            <a class="btn btn-primary" href="https://github.com/imraywang/openbean/releases/download/v0.7.0/OpenBean-0.7.0.dmg">
+            <a class="btn btn-primary" href="https://github.com/imraywang/openbean/releases/download/v0.7.3/OpenBean-0.7.3.dmg">
               <span data-i18n="dl_mac_btn">Download for Mac</span>
             </a>
             <span class="dl-meta" data-i18n="dl_mac_meta">Apple silicon · Free</span>

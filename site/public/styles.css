@@ -1703,6 +1703,163 @@ section.chapter {
   .hw-float, .hw-img, .hw-halo, .radar-ring, .hud-waves span, .hw-led { animation: none !important; }
 }
 
+/* OpenBean Microphone Bento Card (0.7.3) */
+.mic-demo-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 18px;
+  background: var(--well, rgba(22, 27, 38, 0.035));
+  border: 0.75px solid var(--hairline);
+}
+
+html.dark .mic-demo-card {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.10);
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not(.light) .mic-demo-card {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.10);
+  }
+}
+
+.mic-demo-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mic-demo-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: rgba(46, 111, 232, 0.11);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.mic-demo-meta {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mic-demo-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mic-demo-title-row strong {
+  font-size: 15px;
+  font-weight: 680;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.mic-demo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 640;
+  background: rgba(42, 141, 107, 0.13);
+  color: var(--sage, #248a68);
+}
+
+.mic-demo-sub {
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.mic-demo-gain {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 0.75px solid var(--hairline);
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.mic-demo-gain label {
+  font-weight: 560;
+  white-space: nowrap;
+}
+
+#micGainSlider {
+  --pct: 50%;
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1;
+  height: 5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent) 0%, var(--accent) var(--pct), rgba(120, 134, 158, 0.24) var(--pct));
+  outline: none;
+  cursor: pointer;
+}
+
+#micGainSlider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 0.75px solid rgba(22, 27, 38, 0.16);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+  transition: transform 0.14s ease;
+}
+
+#micGainSlider::-webkit-slider-thumb:hover {
+  transform: scale(1.08);
+}
+
+#micGainSlider::-moz-range-thumb {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 0.75px solid rgba(22, 27, 38, 0.16);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+}
+
+#micGainVal {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  width: 36px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.mic-demo-apps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.mic-demo-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--ink-2);
+  background: var(--surface);
+  border: 0.75px solid var(--hairline);
+}
+
 /* Privacy & 404 helper */
 .doc-shell {
   max-width: 780px;
