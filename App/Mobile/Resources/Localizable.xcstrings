@@ -1342,6 +1342,16 @@
         }
       }
     },
+    "Choose how OpenBean summarizes and polishes transcripts. You can change this anytime in Settings.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择 OpenBean 生成摘要与整理成稿的方式，随时可在「设置」中更改。"
+          }
+        }
+      }
+    },
     "Clean": {
       "localizations": {
         "zh-Hans": {
@@ -1488,6 +1498,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "连接"
+          }
+        }
+      }
+    },
+    "Connect & continue": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接并继续"
+          }
+        }
+      }
+    },
+    "Connect an AI engine": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接 AI 引擎"
           }
         }
       }
@@ -1672,12 +1702,32 @@
         }
       }
     },
+    "Copied for AI": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已复制给 AI"
+          }
+        }
+      }
+    },
     "Copied key JSON": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "已复制密钥 JSON"
+          }
+        }
+      }
+    },
+    "Copied polished draft": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已复制成稿"
           }
         }
       }
@@ -1692,12 +1742,32 @@
         }
       }
     },
+    "Copy for AI": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制给 AI"
+          }
+        }
+      }
+    },
     "Copy key JSON (for Mac)": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "复制密钥 JSON（供 Mac 使用）"
+          }
+        }
+      }
+    },
+    "Copy polished draft": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制成稿"
           }
         }
       }
@@ -2098,6 +2168,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "随时双击录音豆顶部，给关键时刻留下一枚书签。"
+          }
+        }
+      }
+    },
+    "Double-tap to rename this speaker": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻点两下重命名这位说话人"
           }
         }
       }
@@ -2662,6 +2742,16 @@
         }
       }
     },
+    "Generate a summary, key points, and action items.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一键生成摘要、核心要点与待办事项。"
+          }
+        }
+      }
+    },
     "Generate summary": {
       "localizations": {
         "zh-Hans": {
@@ -2868,6 +2958,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "请稍候片刻，正在测量蓝牙信号强度。"
+          }
+        }
+      }
+    },
+    "Identify speakers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "识别说话人"
+          }
+        }
+      }
+    },
+    "Identifying speakers…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在识别说话人…"
           }
         }
       }
@@ -3458,6 +3568,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "匹配结果"
+          }
+        }
+      }
+    },
+    "Me": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我"
           }
         }
       }
@@ -4102,16 +4222,6 @@
         }
       }
     },
-    "Only an unbound recorder accepts binding. Unlink it in the official soundcore app first (note: unlinking in the official app erases recordings on the recorder). After tapping Bind, press the charging case button within 60 seconds.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "只有未绑定的录音豆才能绑定。请先在官方 soundcore App 解绑（注意：官方 App 解绑会清空录音豆里的录音）。点绑定后请在 60 秒内按一下充电盒按键。"
-          }
-        }
-      }
-    },
     "Open OpenBean with the Heart bean nearby to finish syncing. What's already received is kept.": {
       "localizations": {
         "zh-Hans": {
@@ -4268,6 +4378,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "可选。转写里出现这些写法时，都改成上面的词条。中文要一字不差；英文不分大小写，空格和连字符可有可无。"
+          }
+        }
+      }
+    },
+    "Or use a cloud or network service": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "或使用云端 / 局域网服务"
           }
         }
       }
@@ -4472,6 +4592,46 @@
         }
       }
     },
+    "Polish draft": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 成稿"
+          }
+        }
+      }
+    },
+    "Polished": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 成稿"
+          }
+        }
+      }
+    },
+    "Polished with %@ · Original transcript & timestamps are unchanged.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由 %@ 整理 · 原始转写与时间戳未做改动。"
+          }
+        }
+      }
+    },
+    "Polishing draft…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在整理成稿…"
+          }
+        }
+      }
+    },
     "Position": {
       "localizations": {
         "zh-Hans": {
@@ -4562,6 +4722,16 @@
         }
       }
     },
+    "Private, free, and instant. No API key needed.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "私密、免费、开箱即用，无需 API Key。"
+          }
+        }
+      }
+    },
     "Processing & upload": {
       "localizations": {
         "zh-Hans": {
@@ -4578,6 +4748,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在处理录音"
+          }
+        }
+      }
+    },
+    "Provider": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "服务商"
           }
         }
       }
@@ -4622,12 +4802,32 @@
         }
       }
     },
+    "Qwen": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通义千问"
+          }
+        }
+      }
+    },
     "RECORDER STORAGE": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "机身存储"
+          }
+        }
+      }
+    },
+    "Re-polish": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新整理成稿"
           }
         }
       }
@@ -5072,6 +5272,16 @@
         }
       }
     },
+    "Rename speaker": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重命名说话人"
+          }
+        }
+      }
+    },
     "Replace and bind": {
       "localizations": {
         "zh-Hans": {
@@ -5292,6 +5502,16 @@
         }
       }
     },
+    "Separate speakers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "区分说话人"
+          }
+        }
+      }
+    },
     "Server is reachable.": {
       "localizations": {
         "zh-Hans": {
@@ -5442,6 +5662,16 @@
         }
       }
     },
+    "Skip — copy for my AI": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跳过，直接复制给我的 AI"
+          }
+        }
+      }
+    },
     "Skipped: LLM service not reachable": {
       "localizations": {
         "zh-Hans": {
@@ -5458,6 +5688,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "目前：%1$lld 段录音，来自 %2$lld 天。"
+          }
+        }
+      }
+    },
+    "Speaker %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "说话人 %lld"
+          }
+        }
+      }
+    },
+    "Speakers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "说话人"
           }
         }
       }
@@ -6122,16 +6372,6 @@
         }
       }
     },
-    "Take your soundcore Work out of its charging case and hold it near this iPhone. OpenBean connects directly over Bluetooth.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "将 soundcore Work 从充电盒取出并靠近这台 iPhone，OpenBean 直接通过蓝牙连接。"
-          }
-        }
-      }
-    },
     "Tap a line to play from there": {
       "localizations": {
         "zh-Hans": {
@@ -6732,6 +6972,16 @@
         }
       }
     },
+    "This recording is too short to polish.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这段录音太短，暂无需整理成稿。"
+          }
+        }
+      }
+    },
     "This recording is too short to summarise.": {
       "localizations": {
         "zh-Hans": {
@@ -6778,16 +7028,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "提示：可将“切换录音豆录音”绑定到 iPhone 操作按钮，或通过 Siri 与快捷指令调用。"
-          }
-        }
-      }
-    },
-    "Tip: Extend auto power-off in the soundcore app so idle wearing won't disconnect.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "提示：建议在 soundcore App 中调长自动关机时间，避免佩戴待机时意外断连。"
           }
         }
       }
@@ -7428,6 +7668,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "使用 %@"
+          }
+        }
+      }
+    },
+    "Use Apple Intelligence (On-device)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用 Apple 智能（本机）"
           }
         }
       }

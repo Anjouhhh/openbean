@@ -21,7 +21,7 @@ enum BeanFinish: Equatable {
     }
 }
 
-/// Real studio photograph of the soundcore Work recorder ("the Bean") and its charging case —
+/// Real studio photograph of the OpenBean wearable recorder ("the Bean") and its charging case —
 /// adapts live to finish (Obsidian Black / Pearl White), wearing, recording, in-case, syncing, and disconnected states.
 struct BeanHardwareGlyph: View {
     enum Mode: Equatable {
@@ -130,22 +130,24 @@ struct BeanHardwareGlyph: View {
                 .shadow(color: .black.opacity(finish == .pearl ? 0.16 : 0.24), radius: size * 0.11, x: 0, y: size * 0.06)
 
             // Live vermilion breathing LED bloom directly over the physical indicator pinhole
-            // Measured pinhole center in BeanBlackSolo.png: (-0.0123, -0.0503) of rendered image size
+            // Exact pinhole coordinates measured from the 600×600 studio PNGs.
             if mode == .recording {
                 let img = size * 1.06
+                let ledX: CGFloat = finish == .pearl ? -img * 0.0252 : -img * 0.0124
+                let ledY: CGFloat = finish == .pearl ? -img * 0.0483 : -img * 0.0501
                 Circle()
                     .fill(BeanTheme.signal)
                     .frame(width: max(2.6, img * 0.028), height: max(2.6, img * 0.028))
                     .shadow(color: BeanTheme.signal.opacity(pulse ? 1.0 : 0.55), radius: pulse ? 4.5 : 2)
                     .opacity(pulse ? 1.0 : 0.72)
-                    .offset(x: -img * 0.0123, y: -img * 0.0503)
+                    .offset(x: ledX, y: ledY)
             }
         }
     }
 }
 
 /// Large interactive physical scene used in Onboarding and the Hardware Sheet:
-/// layers the real soundcore Work Bean & Charging Case studio photos so the Bean physically lifts out,
+/// layers the real OpenBean wearable recorder & Charging Case studio photos so the Bean physically lifts out,
 /// pulses while recording, and snaps back into the case's magnetic recess to sync.
 struct BeanPhysicalStage: View {
     enum Stage: Int, CaseIterable {
@@ -217,11 +219,13 @@ struct BeanPhysicalStage: View {
                         .shadow(color: .black.opacity(finish == .pearl ? 0.16 : 0.28), radius: stage == .dock ? 8 : 16, x: 0, y: stage == .dock ? 4 : 10)
 
                     if stage == .record {
+                        let ledX: CGFloat = finish == .pearl ? -beanSize * 0.0252 : -beanSize * 0.0124
+                        let ledY: CGFloat = finish == .pearl ? -beanSize * 0.0483 : -beanSize * 0.0501
                         Circle()
                             .fill(BeanTheme.signal)
                             .frame(width: max(4, beanSize * 0.028), height: max(4, beanSize * 0.028))
                             .shadow(color: BeanTheme.signal.opacity(wavePhase ? 1.0 : 0.55), radius: wavePhase ? 8 : 3)
-                            .offset(x: -beanSize * 0.0123, y: -beanSize * 0.0503)
+                            .offset(x: ledX, y: ledY)
                     }
                 }
                 .offset(x: beanOffsetX, y: beanOffsetY)

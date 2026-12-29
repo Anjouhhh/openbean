@@ -13,6 +13,8 @@ struct ConversationDetailView: View {
     let key: ConversationKey
     @State private var player = PlayerModel()
     @State private var loaded = false
+    @State private var editingSpeaker: Int?
+    @State private var speakerDraft = ""
 
     private var recording: Recording? { library.recordings.first { $0.id == key.recording } }
     private var conversation: Conversation? {
@@ -55,24 +57,36 @@ struct ConversationDetailView: View {
                         TranscriptStylePicker(settings: library.settings)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    let shownIndices = Array(range).filter { !shown[$0].isEmpty }
+                    let hasSpeakers = shownIndices.contains { lines[$0].speaker != nil }
                     // 干净版里空了的句子（整句是语气词）不显示
-                    ForEach(Array(range).filter { !shown[$0].isEmpty }, id: \.self) { i in
+                    ForEach(Array(shownIndices.enumerated()), id: \.element) { idx, i in
                         let line = lines[i]
-                        Button {
-                            play(from: line.start, r)
-                        } label: {
-                            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                                Text(verbatim: r.start.addingTimeInterval(line.start).formatted(date: .omitted, time: .shortened))
-                                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                                    .frame(width: 52, alignment: .leading)
-                                Text(library.speakers.showsMarks && line.isWearer == true ? WearerMark.prefix + AttributedString(shown[i])
-                                     : AttributedString(shown[i]))
-                                    .foregroundStyle(typed.contains(i) ? .secondary : .primary)
-                                    .fontWeight(isPlaying(line) ? .semibold : .regular)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                        let prevSpeaker = idx > 0 ? lines[shownIndices[idx - 1]].speaker : nil
+                        VStack(alignment: .leading, spacing: 6) {
+                            if hasSpeakers, let sp = line.speaker, sp != prevSpeaker {
+                                MobileSpeakerChip(recordingID: r.id, speaker: sp, library: library) {
+                                    speakerDraft = library.speakerNames(r.id)[sp] ?? ""
+                                    editingSpeaker = sp
+                                }
+                                .padding(.leading, 62)
                             }
+                            Button {
+                                play(from: line.start, r)
+                            } label: {
+                                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                    Text(verbatim: r.start.addingTimeInterval(line.start).formatted(date: .omitted, time: .shortened))
+                                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                        .frame(width: 52, alignment: .leading)
+                                    Text(library.speakers.showsMarks && !hasSpeakers && line.isWearer == true ? WearerMark.prefix + AttributedString(shown[i])
+                                         : AttributedString(shown[i]))
+                                        .foregroundStyle(typed.contains(i) ? .secondary : .primary)
+                                        .fontWeight(isPlaying(line) ? .semibold : .regular)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
                         .listRowBackground(isPlaying(line) ? Color.accentColor.opacity(0.12) : nil)
                         .id(i)
                         .accessibilityHint(audio ? Text("Plays from here") : Text(verbatim: ""))
@@ -124,6 +138,22 @@ struct ConversationDetailView: View {
             if Flavor.isDemo, UserDefaults.standard.bool(forKey: "heartPlay") {
                 let lines = library.transcript(r.id), range = c.lines.clamped(to: 0..<lines.count)
                 if range.count > 1 { play(from: lines[range.lowerBound + 1].start + 0.1, r) }
+            }
+        }
+        .alert("Rename speaker", isPresented: Binding(
+            get: { editingSpeaker != nil },
+            set: { if !$0 { editingSpeaker = nil } }
+        )) {
+            TextField(
+                editingSpeaker == 0 ? String(localized: "Me") : String(localized: "Speaker \(editingSpeaker ?? 1)"),
+                text: $speakerDraft
+            )
+            Button("Cancel", role: .cancel) { editingSpeaker = nil }
+            Button("Save") {
+                if let sp = editingSpeaker {
+                    library.setSpeakerName(r.id, speaker: sp, name: speakerDraft)
+                }
+                editingSpeaker = nil
             }
         }
     }

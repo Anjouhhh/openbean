@@ -2,11 +2,14 @@
 
 import OpenBeanVoice
 import SwiftUI
+import UIKit
 
 /// 摘要卡片：标题、摘要、要点、待办（可勾选）。没有摘要时可以手动生成；排队中、生成中、失败各有说法
 struct SummaryCard: View {
     let library: LibraryStore
     let recording: Recording
+    @State private var showingAISetup = false
+    @State private var copiedForAI = false
 
     private var notes: NoteService { library.notes }
     private var id: UInt32 { recording.id }
@@ -62,6 +65,16 @@ struct SummaryCard: View {
                 }
             }
         }
+        .sheet(isPresented: $showingAISetup) {
+            MobileQuickAISetupSheet(
+                settings: library.settings,
+                onConfigured: { notes.summarize(id) },
+                onCopyForAI: {
+                    UIPasteboard.general.string = library.markdown(id)
+                    copiedForAI = true
+                }
+            )
+        }
     }
 
     @ViewBuilder
@@ -90,14 +103,35 @@ struct SummaryCard: View {
                 } icon: {
                     Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                 }
-                Button("Try again") { notes.summarize(id) }
+                Button("Try again") {
+                    if notes.backend == nil {
+                        showingAISetup = true
+                    } else {
+                        notes.summarize(id)
+                    }
+                }
             }
         } else if summary == nil {
             if notes.canSummarize(recording) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("No summary yet. Summaries use the LLM service set in Settings; the transcript is sent to it.")
+                    Text(notes.backend == nil
+                         ? String(localized: "Generate a summary, key points, and action items.")
+                         : String(localized: "No summary yet. Summaries use the LLM service set in Settings; the transcript is sent to it."))
                         .font(.callout).foregroundStyle(.secondary)
-                    Button("Generate summary", systemImage: "sparkles") { notes.summarize(id) }
+                    HStack(spacing: 12) {
+                        Button("Generate summary", systemImage: "sparkles") {
+                            if notes.backend == nil {
+                                showingAISetup = true
+                            } else {
+                                notes.summarize(id)
+                            }
+                        }
+                        if copiedForAI {
+                            Label("Copied for AI", systemImage: "checkmark")
+                                .font(.caption)
+                                .foregroundStyle(BeanTheme.sage)
+                        }
+                    }
                 }
             } else if recording.transcribed {
                 Text("Nothing to summarise: no speech was found.").foregroundStyle(.secondary)

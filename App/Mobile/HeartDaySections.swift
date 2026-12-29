@@ -3,6 +3,7 @@
 import OpenBeanKit
 import OpenBeanLibrary
 import SwiftUI
+import UIKit
 
 // MARK: - Editorial Pipeline Banner (Sync → Transcribe → Segment → Diary → Upload)
 
@@ -219,6 +220,8 @@ struct DiarySections: View {
     let conversations: [DayItem]
     @Binding var todos: DayTodoState
     @State private var todoHaptic = 0
+    @State private var showingAISetup = false
+    @State private var copiedDayForAI = false
 
     private var diaryService: DiaryService { model.library.notes.diary }
 
@@ -323,20 +326,37 @@ struct DiarySections: View {
                                     .font(.subheadline)
                                     .foregroundStyle(BeanTheme.ochre)
                                 Button(p.kind == .unreachable ? "Write the diary for this day" : "Try again now") {
-                                    diaryService.requestDay(day)
+                                    if model.library.notes.backend == nil {
+                                        showingAISetup = true
+                                    } else {
+                                        diaryService.requestDay(day)
+                                    }
                                 }
                                 .buttonStyle(.glass)
                                 .controlSize(.small)
                             }
                         } else if !conversations.isEmpty {
                             HStack {
-                                Text("No diary written yet for this day.")
-                                    .font(.subheadline)
-                                    .foregroundStyle(BeanTheme.inkSecondary)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("No diary written yet for this day.")
+                                        .font(.subheadline)
+                                        .foregroundStyle(BeanTheme.inkSecondary)
+                                    if copiedDayForAI {
+                                        Label("Copied for AI", systemImage: "checkmark")
+                                            .font(.caption)
+                                            .foregroundStyle(BeanTheme.sage)
+                                    }
+                                }
                                 Spacer()
-                                Button("Write diary") { diaryService.requestDay(day) }
-                                    .buttonStyle(.glass)
-                                    .controlSize(.small)
+                                Button("Write diary") {
+                                    if model.library.notes.backend == nil {
+                                        showingAISetup = true
+                                    } else {
+                                        diaryService.requestDay(day)
+                                    }
+                                }
+                                .buttonStyle(.glass)
+                                .controlSize(.small)
                             }
                         }
                     }
@@ -345,6 +365,23 @@ struct DiarySections: View {
             }
         }
         .sensoryFeedback(.selection, trigger: todoHaptic)
+        .sheet(isPresented: $showingAISetup) {
+            MobileQuickAISetupSheet(
+                settings: model.settings,
+                onConfigured: { diaryService.requestDay(day) },
+                onCopyForAI: { copyDayMarkdownForAI() }
+            )
+        }
+    }
+
+    private func copyDayMarkdownForAI() {
+        var sections: [String] = ["# \(day.formatted(date: .complete, time: .omitted))"]
+        var seen = Set<UInt32>()
+        for item in conversations where seen.insert(item.recording.id).inserted {
+            sections.append(model.library.markdown(item.recording.id))
+        }
+        UIPasteboard.general.string = sections.joined(separator: "\n\n---\n\n")
+        copiedDayForAI = true
     }
 
     static func problemText(_ p: DiaryService.DayProblem) -> String {
