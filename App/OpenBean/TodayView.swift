@@ -64,7 +64,6 @@ struct TodayView: View {
     let model: AppModel
     @State private var showPicker = false
     @State private var dictationExpanded = false
-    @State private var showLiveListen = false
     @State private var copiedToday = false
 
     private var library: LibraryStore { model.library }
@@ -74,15 +73,15 @@ struct TodayView: View {
         let today = boundary.day(of: Date())
         let day = model.nav.day.map { min($0, today) } ?? today
         let digest = DayDigest(day: day, boundary: boundary, library: library, log: model.log)
-        let firstRun = library.recordings.allSatisfy(\.isDictation) && model.log.entries.isEmpty
+        let firstRun = library.recordings.allSatisfy(\.isDictation)
         let inspectedRec = model.nav.inspectedRecordingId.flatMap { id in
             library.recordings.first(where: { $0.id == id })
         }
 
         HStack(spacing: 0) {
-            ScrollView {
+            MacQuietScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    header(day: day, today: today, digest: digest, hasContent: !digest.recordings.isEmpty || !digest.dictation.isEmpty)
+                    header(day: day, today: today, digest: digest, hasContent: !digest.recordings.isEmpty)
 
                     TodayWeekRibbon(
                         selectedDay: day,
@@ -95,10 +94,10 @@ struct TodayView: View {
 
                     if day == today {
                         HeartSyncStrip(progress: library.progress) { model.openSettings(.voiceTyping(cleanUp: true)) }
-                        TodayDeviceLine(device: model.device, library: library) {
+                        TodayDeviceLine(device: model.device, library: library, virtualMic: model.virtualMic) {
                             model.nav.section = .recorder
                         } openLiveListen: {
-                            showLiveListen = true
+                            model.nav.section = .record
                         }
                     }
 
@@ -118,18 +117,18 @@ struct TodayView: View {
                         timeline(digest)
                     }
 
-                    if !digest.dictation.isEmpty {
-                        dictationRow(digest.dictation)
-                    }
+                    // Legacy built-in voice typing row disabled.
+                    // if !digest.dictation.isEmpty {
+                    //     dictationRow(digest.dictation)
+                    // }
                 }
                 .frame(maxWidth: 740, alignment: .leading)
                 .padding(.horizontal, 36)
                 .padding(.vertical, 26)
-                .padding(.bottom, model.player.isActive ? 76 : 16)
+                .padding(.bottom, GlobalMiniPlayerBar.isVisible(for: model) ? 76 : 20)
                 .frame(maxWidth: .infinity)
             }
             .background(MacBeanTheme.canvas)
-            .scrollEdgeEffectStyle(.soft, for: .top)
 
             if let rec = inspectedRec {
                 MacHairline().frame(width: 0.5).frame(maxHeight: .infinity)
@@ -147,11 +146,7 @@ struct TodayView: View {
             }
         }
         .animation(.spring(response: 0.28, dampingFraction: 0.86), value: model.nav.inspectedRecordingId)
-        .navigationTitle(day.formatted(.dateTime.year().month(.wide)))
-        .toolbar { toolbar(day: day, today: today) }
-        .sheet(isPresented: $showLiveListen) {
-            MacLiveListenSheet(model: model)
-        }
+        .navigationTitle("Today")
         .task(id: digest.recordings.map(\.id)) {
             library.notes.preload(digest.recordings.filter(\.transcribed).map(\.id))
         }
@@ -166,47 +161,102 @@ struct TodayView: View {
     }
 
     private func header(day: Date, today: Date, digest: DayDigest, hasContent: Bool) -> some View {
-        HStack(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center) {
                 Text(verbatim: day.formatted(.dateTime.year().month().day().weekday(.wide)) + " · "
                      + String(localized: "starts at \(startLabel)"))
                     .font(.callout)
                     .foregroundStyle(MacBeanTheme.inkSecondary)
+
+                Spacer(minLength: 12)
+
+                HStack(spacing: 5) {
+                    Button { go(boundary.day(day, offsetBy: -1), today: today) } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .macPointerCursor()
+                    .help("Previous day (⌘←)")
+                    .keyboardShortcut(.leftArrow, modifiers: .command)
+
+                    Button("Today") { model.nav.day = nil }
+                        .font(.caption.weight(.medium))
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .disabled(day == today)
+                        .macPointerCursor()
+                        .keyboardShortcut("t", modifiers: .command)
+                        .help("Go to today (⌘T)")
+
+                    Button { go(boundary.day(day, offsetBy: 1), today: today) } label: {
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(day >= today)
+                    .macPointerCursor()
+                    .help("Next day (⌘→)")
+                    .keyboardShortcut(.rightArrow, modifiers: .command)
+
+                    Button { showPicker = true } label: {
+                        Image(systemName: "calendar")
+                            .font(.caption.weight(.medium))
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .macPointerCursor()
+                    .help("Choose a day")
+                    .popover(isPresented: $showPicker, arrowEdge: .bottom) {
+                        DatePicker("Day", selection: Binding(get: { day }, set: { go(Calendar.current.startOfDay(for: $0), today: today); showPicker = false }),
+                                   in: ...Date(), displayedComponents: .date)
+                            .datePickerStyle(.graphical)
+                            .labelsHidden()
+                            .padding(12)
+                    }
+                }
+            }
+
+            HStack(alignment: .bottom) {
                 Text(title(day: day, today: today))
                     .font(MacBeanTheme.pageTitle)
                     .foregroundStyle(MacBeanTheme.ink)
                     .accessibilityAddTraits(.isHeader)
-            }
-            Spacer()
-            HStack(spacing: 8) {
-                if hasContent {
-                    Button {
-                        let md = ContextExporter.exportDay(day: day, digest: digest, library: library)
-                        ContextExporter.copy(md)
-                        withAnimation { copiedToday = true }
-                        Task {
-                            try? await Task.sleep(for: .seconds(1.8))
-                            withAnimation { copiedToday = false }
+                Spacer()
+                HStack(spacing: 8) {
+                    if hasContent {
+                        Button {
+                            let md = ContextExporter.exportDay(day: day, digest: digest, library: library)
+                            ContextExporter.copy(md)
+                            withAnimation { copiedToday = true }
+                            Task {
+                                try? await Task.sleep(for: .seconds(1.8))
+                                withAnimation { copiedToday = false }
+                            }
+                        } label: {
+                            Label(copiedToday ? "Copied" : "Copy for AI", systemImage: copiedToday ? "checkmark" : "doc.on.doc")
+                                .font(.caption.weight(.medium))
                         }
+                        .buttonStyle(.bordered)
+                        .tint(copiedToday ? MacBeanTheme.sage : MacBeanTheme.accent)
+                        .controlSize(.small)
+                        .macPointerCursor()
+                        .help("Copy today’s summary, to-dos, and transcripts as Markdown")
+                    }
+
+                    Button {
+                        model.nav.showingWeeklyReview = true
                     } label: {
-                        Label(copiedToday ? "Copied" : "Copy for AI", systemImage: copiedToday ? "checkmark" : "doc.on.doc")
+                        Label("This Week", systemImage: "calendar.badge.clock")
                             .font(.caption.weight(.medium))
                     }
                     .buttonStyle(.bordered)
-                    .tint(copiedToday ? MacBeanTheme.sage : MacBeanTheme.accent)
                     .controlSize(.small)
-                    .help("Copy today’s summary, to-dos, and transcripts as Markdown")
+                    .macPointerCursor()
+                    .help("Open 7-day summary & open to-dos")
                 }
-
-                Button {
-                    model.nav.showingWeeklyReview = true
-                } label: {
-                    Label("This Week", systemImage: "calendar.badge.clock")
-                        .font(.caption.weight(.medium))
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .help("Open 7-day summary & open to-dos")
             }
         }
     }
@@ -214,39 +264,6 @@ struct TodayView: View {
     private var startLabel: String {
         Calendar.current.date(bySettingHour: boundary.startHour, minute: 0, second: 0, of: Date())!
             .formatted(date: .omitted, time: .shortened)
-    }
-
-    @ToolbarContentBuilder private func toolbar(day: Date, today: Date) -> some ToolbarContent {
-        ToolbarItemGroup(placement: .navigation) {
-            Button { go(boundary.day(day, offsetBy: -1), today: today) } label: {
-                Label("Previous day", systemImage: "chevron.left")
-            }
-            .help("Previous day (⌘←)")
-            .keyboardShortcut(.leftArrow, modifiers: .command)
-            Button { go(boundary.day(day, offsetBy: 1), today: today) } label: {
-                Label("Next day", systemImage: "chevron.right")
-            }
-            .help("Next day (⌘→)")
-            .keyboardShortcut(.rightArrow, modifiers: .command)
-            .disabled(day >= today)
-        }
-        ToolbarItemGroup(placement: .navigation) {
-            Button("Today") { model.nav.day = nil }
-                .disabled(day == today)
-                .keyboardShortcut("t", modifiers: .command)
-                .help("Go to today (⌘T)")
-            Button { showPicker = true } label: {
-                Label("Choose a day", systemImage: "calendar")
-            }
-            .help("Choose a day")
-            .popover(isPresented: $showPicker, arrowEdge: .bottom) {
-                DatePicker("Day", selection: Binding(get: { day }, set: { go(Calendar.current.startOfDay(for: $0), today: today); showPicker = false }),
-                           in: ...Date(), displayedComponents: .date)
-                    .datePickerStyle(.graphical)
-                    .labelsHidden()
-                    .padding(12)
-            }
-        }
     }
 
     private func go(_ day: Date, today: Date) {
@@ -317,28 +334,12 @@ struct TodayView: View {
         VStack(alignment: .leading, spacing: 8) {
             MacSectionKicker(title: "Timeline", trailing: summaryLine(d))
                 .padding(.horizontal, 4)
-            MacPaperCard(padding: 0) {
-                VStack(spacing: 0) {
-                    ForEach(Array(d.blocks.enumerated()), id: \.element.id) { idx, b in
-                        switch b {
-                        case let .recording(r):
-                            TodayRecordingBlock(recording: r, library: library) {
-                                model.nav.inspect(r.id)
-                            }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
-                        case let .conversation(r, c):
-                            TodayConversationBlock(recording: r, conversation: c) {
-                                model.nav.inspect(r.id, seek: c.start)
-                            }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
-                        }
-                        if idx < d.blocks.count - 1 {
-                            MacHairline(leading: 98)
-                        }
-                    }
-                }
+            TodayTimelineCard(
+                blocks: d.blocks,
+                selectedRecordingId: model.nav.inspectedRecordingId,
+                library: library
+            ) { id, seek in
+                model.nav.inspect(id, seek: seek)
             }
         }
     }
@@ -415,15 +416,17 @@ struct TodayView: View {
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
+                        .macPointerCursor()
 
                         Button {
                             model.nav.section = .library
                         } label: {
-                            Label("Browse Memories", systemImage: "waveform")
+                            Label("Browse Memories", systemImage: "rectangle.stack")
                                 .font(.caption.weight(.medium))
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
+                        .macPointerCursor()
 
                         Spacer()
 
@@ -439,6 +442,7 @@ struct TodayView: View {
                                 .font(.caption)
                             }
                             .buttonStyle(.link)
+                            .macPointerCursor()
                         }
                     }
                     .padding(.top, 2)
@@ -487,6 +491,7 @@ struct TodayView: View {
                                     .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
+                                .macPointerCursor()
                                 if idx < recent.count - 1 {
                                     MacHairline(leading: 16)
                                 }
@@ -573,6 +578,7 @@ struct TodayWeekRibbon: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(isFuture)
+                    .macPointerCursor()
                     .onHover { hovering in
                         guard !isFuture else { return }
                         hoveredDay = hovering ? d : (hoveredDay == d ? nil : hoveredDay)
@@ -642,9 +648,75 @@ struct TodayMarkedMomentsStrip: View {
                                 )
                             }
                             .buttonStyle(.plain)
+                            .macPointerCursor()
                         }
                     }
                     .padding(.horizontal, 1)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - 时间线卡片（同心圆角悬浮态与隐藏分割线）
+
+private struct TodayTimelineCard: View {
+    let blocks: [TodayBlock]
+    let selectedRecordingId: UInt32?
+    let library: LibraryStore
+    let onInspect: (UInt32, Double?) -> Void
+    @State private var hoveredId: String?
+
+    private func recordingId(of block: TodayBlock) -> UInt32 {
+        switch block {
+        case let .recording(r): return r.id
+        case let .conversation(r, _): return r.id
+        }
+    }
+
+    var body: some View {
+        MacPaperCard(padding: 4) {
+            VStack(spacing: 0) {
+                ForEach(Array(blocks.enumerated()), id: \.element.id) { idx, b in
+                    let isSelected = selectedRecordingId == recordingId(of: b)
+                    let isHovered = hoveredId == b.id
+
+                    Group {
+                        switch b {
+                        case let .recording(r):
+                            TodayRecordingBlock(
+                                recording: r,
+                                library: library,
+                                isSelected: isSelected,
+                                isHovered: isHovered
+                            ) {
+                                onInspect(r.id, nil)
+                            }
+                        case let .conversation(r, c):
+                            TodayConversationBlock(
+                                recording: r,
+                                conversation: c,
+                                isSelected: isSelected,
+                                isHovered: isHovered
+                            ) {
+                                onInspect(r.id, c.start)
+                            }
+                        }
+                    }
+                    .onHover { hovering in
+                        hoveredId = hovering ? b.id : (hoveredId == b.id ? nil : hoveredId)
+                    }
+
+                    if idx < blocks.count - 1 {
+                        let next = blocks[idx + 1]
+                        let hideDivider = isHovered
+                            || isSelected
+                            || hoveredId == next.id
+                            || selectedRecordingId == recordingId(of: next)
+                        MacHairline(leading: 94, trailing: 12)
+                            .opacity(hideDivider ? 0 : 1)
+                            .animation(.easeOut(duration: 0.14), value: hideDivider)
+                    }
                 }
             }
         }
@@ -656,8 +728,9 @@ struct TodayMarkedMomentsStrip: View {
 struct TodayRecordingBlock: View {
     let recording: Recording
     let library: LibraryStore
+    var isSelected: Bool = false
+    var isHovered: Bool = false
     let open: () -> Void
-    @State private var hover = false
 
     var body: some View {
         let s = library.notes.cachedSummary(recording.id)
@@ -670,7 +743,7 @@ struct TodayRecordingBlock: View {
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(recording.start.formatted(date: .omitted, time: .shortened))
                         .font(.callout.monospacedDigit())
-                        .foregroundStyle(MacBeanTheme.ink)
+                        .foregroundStyle(isSelected ? MacBeanTheme.accent : MacBeanTheme.ink)
                     Text(LibraryStore.clock(recording.duration))
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(MacBeanTheme.inkTertiary)
@@ -722,14 +795,27 @@ struct TodayRecordingBlock: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(isSelected ? MacBeanTheme.accent : MacBeanTheme.inkTertiary)
+                    .padding(.top, 4)
+                    .opacity(isHovered || isSelected ? 1 : 0)
             }
-            .contentShape(Rectangle())
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(isSelected
+                          ? MacBeanTheme.accent.opacity(0.09)
+                          : (isHovered ? MacBeanTheme.well.opacity(0.65) : Color.clear))
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .animation(.easeOut(duration: 0.14), value: isHovered)
+            .animation(.easeOut(duration: 0.16), value: isSelected)
         }
         .buttonStyle(.plain)
-        .onHover { hover = $0 }
-        .background(hover ? MacBeanTheme.well.opacity(0.45) : Color.clear)
-        .help("Open in Library")
-        .accessibilityHint(Text("Open in Library"))
+        .macPointerCursor()
     }
 
     @ViewBuilder
@@ -763,13 +849,18 @@ struct TodayRecordingBlock: View {
 struct TodayDeviceLine: View {
     let device: DeviceController
     let library: LibraryStore
+    var virtualMic: VirtualMicController? = nil
     let openRecorder: () -> Void
     var openLiveListen: () -> Void = {}
 
     private var pending: [Recording] { library.recordings.filter { $0.onDevice && !$0.downloaded && !$0.isDictation } }
+    private var isUserRecording: Bool {
+        let virtualMicOnly = virtualMic?.isActive == true && virtualMic?.listeningIn == false
+        return (device.isRecording || device.info?.recording == true) && !virtualMicOnly
+    }
 
     var body: some View {
-        if device.isRecording || device.info?.recording == true {
+        if isUserRecording {
             MacPaperCard(tint: MacBeanTheme.signal, padding: 14) {
                 HStack(spacing: 12) {
                     MacBeanHardwareGlyph(mode: .recording, size: 36, finish: MacBeanFinish(color: device.info?.deviceColor))
@@ -933,8 +1024,8 @@ struct GettingStarted: View {
                 MacHairline()
                 step(done: model.device.isReady, number: 1, title: "Connect your bean",
                      detail: "Take it out of its case. OpenBean finds it over Bluetooth.")
-                step(done: !model.log.entries.isEmpty, number: 2, title: "Try voice typing",
-                     detail: "Press the bean's button, speak, then press it again. Text lands at your cursor.")
+                step(done: model.virtualMic.driverStatus.isReady, number: 2, title: "Use as a Mac microphone",
+                     detail: "Select OpenBean Microphone in Doubao, WeType, or any voice app.")
                 step(done: !model.library.recordings.allSatisfy(\.isDictation), number: 3, title: "Sync your first recording",
                      detail: "Put the bean back in its case to sync and transcribe automatically.")
             }

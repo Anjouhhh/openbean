@@ -102,16 +102,6 @@
         }
       }
     },
-    "%@ · %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · %@"
-          }
-        }
-      }
-    },
     "%@ – %@": {
       "localizations": {
         "zh-Hans": {
@@ -168,16 +158,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 字 · %@"
-          }
-        }
-      }
-    },
-    "%lld chars · %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld 字 · %2$@"
           }
         }
       }
@@ -592,16 +572,6 @@
         }
       }
     },
-    "AI refinement": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI 润色"
-          }
-        }
-      }
-    },
     "AI service": {
       "localizations": {
         "zh-Hans": {
@@ -692,16 +662,6 @@
         }
       }
     },
-    "Accessibility permission is required to press shortcuts.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "需要辅助功能权限才能自动发送快捷键。"
-          }
-        }
-      }
-    },
     "Action items": {
       "localizations": {
         "zh-Hans": {
@@ -748,6 +708,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "添加笔记…"
+          }
+        }
+      }
+    },
+    "Add a timestamped note…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "记一条带时间戳的笔记…"
           }
         }
       }
@@ -872,16 +842,6 @@
         }
       }
     },
-    "Allow Speech Recognition in Settings to preview live captions.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请在系统设置中允许语音识别以预览实时字幕。"
-          }
-        }
-      }
-    },
     "Allow typing into other apps": {
       "localizations": {
         "zh-Hans": {
@@ -972,22 +932,22 @@
         }
       }
     },
+    "Another task is currently using your bean.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录音豆当前正在执行其他任务。"
+          }
+        }
+      }
+    },
     "Any OpenAI-compatible service works: llama.cpp (llama-server), Ollama or LM Studio on this Mac, or cloud services such as DeepSeek, Qwen, Kimi and OpenAI. The API key is kept in your keychain.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "支持任何 OpenAI 兼容服务：本机的 llama.cpp（llama-server）、Ollama、LM Studio，或 DeepSeek、通义千问、Kimi、OpenAI 等云端服务。API Key 保存在钥匙串里。"
-          }
-        }
-      }
-    },
-    "App waiting": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "等待应用接入"
           }
         }
       }
@@ -1122,16 +1082,6 @@
         }
       }
     },
-    "Auto-delete voice typing clips from bean": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自动从录音豆删除语音输入片段"
-          }
-        }
-      }
-    },
     "Auto-start when an app uses the mic": {
       "localizations": {
         "zh-Hans": {
@@ -1242,16 +1192,6 @@
         }
       }
     },
-    "Bean button": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "录音豆按键"
-          }
-        }
-      }
-    },
     "Bean connected": {
       "localizations": {
         "zh-Hans": {
@@ -1292,6 +1232,16 @@
         }
       }
     },
+    "Bind needed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要绑定"
+          }
+        }
+      }
+    },
     "Bind unbound recorder": {
       "localizations": {
         "zh-Hans": {
@@ -1308,16 +1258,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "绑定密钥"
-          }
-        }
-      }
-    },
-    "Binding key needed": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "需要绑定密钥"
           }
         }
       }
@@ -1372,26 +1312,6 @@
         }
       }
     },
-    "Built-in offline dictation": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "内置离线听写"
-          }
-        }
-      }
-    },
-    "Button action": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "按键动作"
-          }
-        }
-      }
-    },
     "Can't find your recorder": {
       "localizations": {
         "zh-Hans": {
@@ -1408,6 +1328,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "取消"
+          }
+        }
+      }
+    },
+    "Capture directly on your bean": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直接录制到录音豆"
           }
         }
       }
@@ -1732,6 +1662,16 @@
         }
       }
     },
+    "Clear": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除"
+          }
+        }
+      }
+    },
     "Clear all voice typing history?": {
       "localizations": {
         "zh-Hans": {
@@ -1758,16 +1698,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "清除记录…"
-          }
-        }
-      }
-    },
-    "Clear voice typing history…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清空语音输入记录…"
           }
         }
       }
@@ -1942,6 +1872,16 @@
         }
       }
     },
+    "Connect your bean to record": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接录音豆后即可录音"
+          }
+        }
+      }
+    },
     "Connect your recorder": {
       "localizations": {
         "zh-Hans": {
@@ -2102,16 +2042,6 @@
         }
       }
     },
-    "Copied to clipboard": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已拷贝到剪贴板"
-          }
-        }
-      }
-    },
     "Copied to the clipboard": {
       "localizations": {
         "zh-Hans": {
@@ -2198,16 +2128,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "复制给 AI"
-          }
-        }
-      }
-    },
-    "Copy for AI (Markdown)": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "复制给 AI（Markdown）"
           }
         }
       }
@@ -2488,16 +2408,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "删除"
-          }
-        }
-      }
-    },
-    "Delete %lld voice typing files (%@) from your bean?": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "要从录音豆删除 %1$lld 个语音输入文件（共 %2$@）吗？"
           }
         }
       }
@@ -2802,16 +2712,6 @@
         }
       }
     },
-    "Dictate": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "开始听写"
-          }
-        }
-      }
-    },
     "Dictates straight into the active app using on-device speech recognition.": {
       "localizations": {
         "zh-Hans": {
@@ -2838,16 +2738,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "未连接"
-          }
-        }
-      }
-    },
-    "Displays a subtle waveform capsule at the bottom of your screen while an app uses the mic.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "当其他应用调用麦克风时，在屏幕底部显示轻量声波胶囊。"
           }
         }
       }
@@ -2972,6 +2862,16 @@
         }
       }
     },
+    "Download the on-device speech model in Settings → Intelligence to use live captions.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先在「设置 → 智能」下载本地语音模型后再使用实时字幕。"
+          }
+        }
+      }
+    },
     "Downloading %lld of %lld over Wi‑Fi… %lld%%": {
       "localizations": {
         "zh-Hans": {
@@ -3028,36 +2928,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在下载声纹模型……"
-          }
-        }
-      }
-    },
-    "Driver not installed": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未安装驱动"
-          }
-        }
-      }
-    },
-    "Driver unavailable": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "驱动不可用"
-          }
-        }
-      }
-    },
-    "Driver update available": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "驱动有可用更新"
           }
         }
       }
@@ -3222,6 +3092,16 @@
         }
       }
     },
+    "Filter memories…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "筛选记忆…"
+          }
+        }
+      }
+    },
     "Find My beacon enabled on your bean.": {
       "localizations": {
         "zh-Hans": {
@@ -3382,16 +3262,6 @@
         }
       }
     },
-    "Gain": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "增益"
-          }
-        }
-      }
-    },
     "General": {
       "localizations": {
         "zh-Hans": {
@@ -3518,16 +3388,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "回到今天（⌘T）"
-          }
-        }
-      }
-    },
-    "Grant Access": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "前往授权"
           }
         }
       }
@@ -3672,22 +3532,22 @@
         }
       }
     },
-    "History is paused. New dictations aren’t saved here.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "记录已暂停，新的语音输入不会保存在这里。"
-          }
-        }
-      }
-    },
     "Hold still for a moment while measuring signal strength.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "正在测量信号强度，请稍候。"
+          }
+        }
+      }
+    },
+    "How to use": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用方法"
           }
         }
       }
@@ -3727,7 +3587,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在仓内 · %@"
+            "value": "仓内 · %@"
           }
         }
       }
@@ -3752,42 +3612,32 @@
         }
       }
     },
-    "In use": {
+    "Install OpenBean Microphone driver first in Microphone.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用中"
+            "value": "请先在「麦克风」中安装 OpenBean 麦克风驱动。"
           }
         }
       }
     },
-    "In use by another app": {
+    "Install OpenBean Microphone…": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "其他应用正在使用"
+            "value": "安装 OpenBean 麦克风…"
           }
         }
       }
     },
-    "Install Driver…": {
+    "Install the virtual microphone driver to use your bean in Doubao, WeType, Zoom, or any voice app on this Mac.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "安装驱动…"
-          }
-        }
-      }
-    },
-    "Install OpenBean Microphone driver first in Hardware settings.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请先在「录音豆」设置中安装 OpenBean 麦克风驱动。"
+            "value": "安装虚拟麦克风驱动后，即可在豆包输入法、微信输入法、Zoom 或任意 Mac 语音应用中使用录音豆。"
           }
         }
       }
@@ -3798,6 +3648,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "已安装"
+          }
+        }
+      }
+    },
+    "Installing driver…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在安装驱动…"
           }
         }
       }
@@ -3898,6 +3758,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "在本机保存语音输入记录"
+          }
+        }
+      }
+    },
+    "Keep your bean connected to your Mac, then select **OpenBean Microphone** in System Settings → Sound → Input or inside Doubao, WeType, Zoom, or any voice app. Your bean streams automatically whenever an app listens.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保持录音豆与 Mac 连接，在「系统设置 → 声音 → 输入」或豆包输入法、微信输入法、Zoom 等任意语音应用中选择 **OpenBean Microphone**。每当有应用调用麦克风时，录音豆就会自动收音。"
           }
         }
       }
@@ -4142,6 +4012,26 @@
         }
       }
     },
+    "Listening on this Mac… Sentences appear as you speak.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在本机识别… 说话后句子会自动出现。"
+          }
+        }
+      }
+    },
+    "Listening…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "识别中…"
+          }
+        }
+      }
+    },
     "Live": {
       "localizations": {
         "zh-Hans": {
@@ -4158,6 +4048,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "实时字幕"
+          }
+        }
+      }
+    },
+    "Loading on-device speech model…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在加载本地语音模型…"
           }
         }
       }
@@ -4192,16 +4092,6 @@
         }
       }
     },
-    "Mac Mic Live": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "麦克风推流中"
-          }
-        }
-      }
-    },
     "Mac Microphone": {
       "localizations": {
         "zh-Hans": {
@@ -4222,26 +4112,6 @@
         }
       }
     },
-    "Mac shortcut to press": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "触发的 Mac 快捷键"
-          }
-        }
-      }
-    },
-    "Manage live streaming, button shortcut, and voice typing in Microphone.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在「麦克风」中管理实时推流、按键快捷键与语音输入。"
-          }
-        }
-      }
-    },
     "Manage…": {
       "localizations": {
         "zh-Hans": {
@@ -4257,7 +4127,17 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已标记"
+            "value": "标记"
+          }
+        }
+      }
+    },
+    "Marked moment": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "标记点"
           }
         }
       }
@@ -4308,16 +4188,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "记忆文件夹"
-          }
-        }
-      }
-    },
-    "Mic": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "麦"
           }
         }
       }
@@ -4498,16 +4368,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "后一天（⌘→）"
-          }
-        }
-      }
-    },
-    "No dictations yet": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "还没有语音输入记录"
           }
         }
       }
@@ -4962,16 +4822,6 @@
         }
       }
     },
-    "On Bean": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在豆上"
-          }
-        }
-      }
-    },
     "On recorder": {
       "localizations": {
         "zh-Hans": {
@@ -5012,16 +4862,6 @@
         }
       }
     },
-    "On-device offline dictation": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "本机离线听写"
-          }
-        }
-      }
-    },
     "On-device recognition works completely offline. Cloud API keys are kept securely in Keychain.": {
       "localizations": {
         "zh-Hans": {
@@ -5038,6 +4878,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "本机语音模型"
+          }
+        }
+      }
+    },
+    "On-device streaming captions · Does not interrupt recording.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地离线逐字识别 · 不打断录音豆录制。"
           }
         }
       }
@@ -5132,12 +4982,12 @@
         }
       }
     },
-    "Open Bean Hardware (⌘4)": {
+    "Open Bean Hardware (⌘5)": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开录音豆详情（⌘4）"
+            "value": "打开录音豆详情（⌘5）"
           }
         }
       }
@@ -5182,12 +5032,32 @@
         }
       }
     },
+    "Open Record": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前往录音"
+          }
+        }
+      }
+    },
     "Open Settings…": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "打开设置…"
+          }
+        }
+      }
+    },
+    "Open Sound Settings…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开声音设置…"
           }
         }
       }
@@ -5722,16 +5592,6 @@
         }
       }
     },
-    "Play a subtle ready chime": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "就绪时播放轻柔提示音"
-          }
-        }
-      }
-    },
     "Playback": {
       "localizations": {
         "zh-Hans": {
@@ -5792,16 +5652,6 @@
         }
       }
     },
-    "Press %@ anywhere to dictate directly into your active app.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在任意应用中按下 %@，即可直接开始离线听写。"
-          }
-        }
-      }
-    },
     "Press the Heart bean's button and speak. What you say is kept here, on this Mac.": {
       "localizations": {
         "zh-Hans": {
@@ -5822,22 +5672,22 @@
         }
       }
     },
-    "Press the bean's button, speak, then press it again. Text lands at your cursor.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "按下录音豆按键开始说话，再按一次结束。文字会直接输入到光标位置。"
-          }
-        }
-      }
-    },
     "Press the button on the charging case once within 60 seconds.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "请在 60 秒内按一下充电仓上的按键。"
+          }
+        }
+      }
+    },
+    "Press the button on your bean, or start here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按下录音豆物理按键，或直接在这里开始。"
           }
         }
       }
@@ -5892,16 +5742,6 @@
         }
       }
     },
-    "Press your bean button or %@ and start speaking.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "按下录音豆按键或 %@ 即可开始说话。"
-          }
-        }
-      }
-    },
     "Press your bean to start capturing. Everything syncs here automatically.": {
       "localizations": {
         "zh-Hans": {
@@ -5922,12 +5762,12 @@
         }
       }
     },
-    "Press your bean’s button to dictate into any app": {
+    "Press your bean’s button to start recording": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "按下录音豆按键，在任意应用中语音输入"
+            "value": "按下录音豆按键即可开始记录"
           }
         }
       }
@@ -6092,22 +5932,12 @@
         }
       }
     },
-    "Ready for voice apps": {
+    "Ready for all-day recording.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "可供语音输入法使用"
-          }
-        }
-      }
-    },
-    "Ready for voice typing or all-day recording.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已就绪，可随时进行语音输入或全天候录音。"
+            "value": "随时可以开始全天候录音。"
           }
         }
       }
@@ -6122,12 +5952,32 @@
         }
       }
     },
+    "Ready to record": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "随时可以开始录音"
+          }
+        }
+      }
+    },
     "Ready to turn on Heart mode": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "准备打开心力模式"
+          }
+        }
+      }
+    },
+    "Ready · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "就绪 · %@"
           }
         }
       }
@@ -6177,7 +6027,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开录"
+            "value": "录音"
           }
         }
       }
@@ -6288,6 +6138,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在录音"
+          }
+        }
+      }
+    },
+    "Recording safely on your bean.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在录音豆上安全录制。"
           }
         }
       }
@@ -6422,16 +6282,6 @@
         }
       }
     },
-    "Refine voice typing with AI": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "用 AI 润色语音输入"
-          }
-        }
-      }
-    },
     "Refresh": {
       "localizations": {
         "zh-Hans": {
@@ -6458,16 +6308,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "相对笔记文件夹，例如 日记 或 ../30-日记"
-          }
-        }
-      }
-    },
-    "Reload Audio…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重载音频服务…"
           }
         }
       }
@@ -6512,16 +6352,6 @@
         }
       }
     },
-    "Remove old dictation files from bean…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清理录音豆上的旧听写文件…"
-          }
-        }
-      }
-    },
     "Remove saved binding key?": {
       "localizations": {
         "zh-Hans": {
@@ -6542,16 +6372,6 @@
         }
       }
     },
-    "Removes filler words and fixes homophones while keeping your natural voice.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "去掉口头禅、纠正同音字，同时保留你原本的表达语气。"
-          }
-        }
-      }
-    },
     "Removes filler words, fixes likely homophones using your word list and keeps your wording.": {
       "localizations": {
         "zh-Hans": {
@@ -6568,6 +6388,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "仅删除推流至 Mac 麦克风时产生的临时文件。"
+          }
+        }
+      }
+    },
+    "Removes the virtual microphone from System Settings → Sound → Input. You can reinstall it anytime.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从「系统设置 → 声音 → 输入」中移除虚拟麦克风，随时可以重新安装。"
           }
         }
       }
@@ -6608,16 +6438,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "用新版本替换"
-          }
-        }
-      }
-    },
-    "Restarting audio service…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在重启音频服务…"
           }
         }
       }
@@ -6852,6 +6672,36 @@
         }
       }
     },
+    "Select OpenBean Microphone in Doubao, WeType, or any voice app.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在豆包输入法、微信输入法或任意语音应用中选择 OpenBean Microphone。"
+          }
+        }
+      }
+    },
+    "Select OpenBean Microphone in any voice app to use your bean as a Mac mic": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在任意语音应用中选择 OpenBean Microphone，将录音豆作为 Mac 麦克风"
+          }
+        }
+      }
+    },
+    "Select OpenBean Microphone in your voice app.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在语音应用中选择 OpenBean Microphone。"
+          }
+        }
+      }
+    },
     "Select a recording": {
       "localizations": {
         "zh-Hans": {
@@ -6962,6 +6812,16 @@
         }
       }
     },
+    "Set up OpenBean Microphone": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置 OpenBean 麦克风"
+          }
+        }
+      }
+    },
     "Set up binding key": {
       "localizations": {
         "zh-Hans": {
@@ -7052,26 +6912,6 @@
         }
       }
     },
-    "Shortcut": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "快捷键"
-          }
-        }
-      }
-    },
-    "Shortcut to press": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "触发快捷键"
-          }
-        }
-      }
-    },
     "Shortcut: %@": {
       "localizations": {
         "zh-Hans": {
@@ -7122,16 +6962,6 @@
         }
       }
     },
-    "Show live indicator capsule": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "显示实时指示胶囊"
-          }
-        }
-      }
-    },
     "Show recorder details": {
       "localizations": {
         "zh-Hans": {
@@ -7178,16 +7008,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "目前：%1$lld 段录音，来自 %2$lld 天。"
-          }
-        }
-      }
-    },
-    "Sounds softly when OpenBean begins listening.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "开始收音时发出轻柔提示。"
           }
         }
       }
@@ -7252,16 +7072,6 @@
         }
       }
     },
-    "Start": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "开启"
-          }
-        }
-      }
-    },
     "Start Bean Recording": {
       "localizations": {
         "zh-Hans": {
@@ -7272,42 +7082,12 @@
         }
       }
     },
-    "Start Mic": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "开启麦克风"
-          }
-        }
-      }
-    },
-    "Start OpenBean Microphone": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "开启 OpenBean 麦克风"
-          }
-        }
-      }
-    },
     "Start Recording": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "开始录音"
-          }
-        }
-      }
-    },
-    "Start Voice Typing": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "开始语音输入"
           }
         }
       }
@@ -7328,16 +7108,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "开始语音输入"
-          }
-        }
-      }
-    },
-    "Starting…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在开启…"
           }
         }
       }
@@ -7368,16 +7138,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "在已连接的 OpenBean 录音豆上开始录音。"
-          }
-        }
-      }
-    },
-    "Starts streaming when Doubao, WeType, Zoom, or another app selects OpenBean Microphone.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "当豆包输入法、微信输入法、Zoom 或其他应用选中 OpenBean 麦克风时自动推流。"
           }
         }
       }
@@ -7472,42 +7232,12 @@
         }
       }
     },
-    "Stop Mic": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "停止麦克风"
-          }
-        }
-      }
-    },
-    "Stop OpenBean Microphone": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "停止 OpenBean 麦克风"
-          }
-        }
-      }
-    },
     "Stop Recording": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "停止录音"
-          }
-        }
-      }
-    },
-    "Stop Voice Typing": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "停止语音输入"
           }
         }
       }
@@ -7522,22 +7252,22 @@
         }
       }
     },
-    "Stop typing": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "停止输入"
-          }
-        }
-      }
-    },
     "Stop voice typing": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "停止语音输入"
+          }
+        }
+      }
+    },
+    "Stopping live preview…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在停止实时预览…"
           }
         }
       }
@@ -7558,16 +7288,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "存储空间"
-          }
-        }
-      }
-    },
-    "Streaming live audio to OpenBean Microphone.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在将实时音频输送到 OpenBean 麦克风。"
           }
         }
       }
@@ -8042,12 +7762,12 @@
         }
       }
     },
-    "System virtual microphone for Mac voice apps": {
+    "System virtual microphone and bean button": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "可供所有 Mac 语音应用使用的虚拟麦克风"
+            "value": "系统虚拟麦克风与录音豆按键"
           }
         }
       }
@@ -8062,12 +7782,12 @@
         }
       }
     },
-    "Take the bean out and press its button to capture notes or type at your cursor.": {
+    "Take the bean out and press its button to capture notes or feed your Mac voice apps.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "取出录音豆，按下按键即可记录内容或在光标处语音输入。"
+            "value": "取出录音豆按下按键即可开始记录，或直接作为 Mac 语音应用的麦克风。"
           }
         }
       }
@@ -8402,16 +8122,6 @@
         }
       }
     },
-    "These temporary files were never downloaded to this Mac. This cannot be undone.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "这些临时文件从未下载到本机，删除后无法恢复。"
-          }
-        }
-      }
-    },
     "Things": {
       "localizations": {
         "zh-Hans": {
@@ -8532,32 +8242,12 @@
         }
       }
     },
-    "This removes the text saved on this Mac. Anything you already typed stays where it is.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "只会清除保存在这台 Mac 上的记录，已输入的文字不受影响。"
-          }
-        }
-      }
-    },
     "This week": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "本周"
-          }
-        }
-      }
-    },
-    "This week · %lld · %lld chars": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "本周 · %1$lld 次 · %2$lld 字"
           }
         }
       }
@@ -8637,7 +8327,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有待办"
+            "value": "待办"
           }
         }
       }
@@ -8742,6 +8432,16 @@
         }
       }
     },
+    "Toggle list": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换列表"
+          }
+        }
+      }
+    },
     "Toggle microphone in ${applicationName}": {
       "localizations": {
         "zh-Hans": {
@@ -8758,16 +8458,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "用 ${applicationName} 切换录音"
-          }
-        }
-      }
-    },
-    "Toggle voice typing in ${applicationName}": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在 ${applicationName} 中切换语音输入"
           }
         }
       }
@@ -9032,6 +8722,26 @@
         }
       }
     },
+    "Turn off": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭"
+          }
+        }
+      }
+    },
+    "Turn on": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启"
+          }
+        }
+      }
+    },
     "Turn on Bluetooth in Control Center or System Settings. OpenBean connects as soon as it's on.": {
       "localizations": {
         "zh-Hans": {
@@ -9072,16 +8782,6 @@
         }
       }
     },
-    "Turn on in Settings…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在设置中开启…"
-          }
-        }
-      }
-    },
     "Turns the OpenBean virtual Mac microphone on or off.": {
       "localizations": {
         "zh-Hans": {
@@ -9112,6 +8812,16 @@
         }
       }
     },
+    "Unable to open realtime stream.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法开启实时音频流。"
+          }
+        }
+      }
+    },
     "Unavailable": {
       "localizations": {
         "zh-Hans": {
@@ -9132,6 +8842,36 @@
         }
       }
     },
+    "Uninstall Driver…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卸载驱动…"
+          }
+        }
+      }
+    },
+    "Uninstall OpenBean Microphone driver?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卸载 OpenBean 麦克风驱动？"
+          }
+        }
+      }
+    },
+    "Unsynced": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未同步"
+          }
+        }
+      }
+    },
     "Untitled recording": {
       "localizations": {
         "zh-Hans": {
@@ -9142,22 +8882,22 @@
         }
       }
     },
-    "Update Driver…": {
+    "Untranscribed": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "更新驱动…"
+            "value": "待转写"
           }
         }
       }
     },
-    "Update available": {
+    "Up to date": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有可用更新"
+            "value": "已同步完成"
           }
         }
       }
@@ -9232,6 +8972,16 @@
         }
       }
     },
+    "Use as a Mac microphone": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "作为 Mac 麦克风使用"
+          }
+        }
+      }
+    },
     "Use your bean as a Mac microphone": {
       "localizations": {
         "zh-Hans": {
@@ -9262,26 +9012,6 @@
         }
       }
     },
-    "Virtual mic and voice typing history": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "虚拟麦克风与语音输入记录"
-          }
-        }
-      }
-    },
-    "Voice Typing": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "语音输入"
-          }
-        }
-      }
-    },
     "Voice typing": {
       "localizations": {
         "zh-Hans": {
@@ -9298,26 +9028,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "语音输入 %1$lld 次 · %2$lld 字"
-          }
-        }
-      }
-    },
-    "Voice typing files": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "语音输入文件"
-          }
-        }
-      }
-    },
-    "Voice typing is currently using the recorder.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "语音输入正在占用录音豆。"
           }
         }
       }
@@ -9502,16 +9212,6 @@
         }
       }
     },
-    "When you press the bean button": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "按下录音豆按键时"
-          }
-        }
-      }
-    },
     "With 4:00 AM, a conversation at 2 AM still counts as the day before.": {
       "localizations": {
         "zh-Hans": {
@@ -9652,6 +9352,16 @@
         }
       }
     },
+    "You can also do this later in Microphone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "也可以稍后在「麦克风」中安装。"
+          }
+        }
+      }
+    },
     "You can change these later in Heart mode settings.": {
       "localizations": {
         "zh-Hans": {
@@ -9712,12 +9422,12 @@
         }
       }
     },
-    "Your all-day personal record and voice typing companion — private, offline, and cloud-free.": {
+    "Your all-day personal record and Mac microphone companion — private, offline, and cloud-free.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "全天候个人记录与语音输入搭档，本地私密、离线可用、无需云端。"
+            "value": "全天候个人记录与 Mac 麦克风伴侣——私密、离线、无需上云。"
           }
         }
       }

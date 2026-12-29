@@ -11,7 +11,7 @@ struct OnboardingView: View {
     @Environment(\.dismissWindow) private var dismiss
     @Environment(\.openWindow) private var openWindow
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
-    private let steps = 5
+    private let steps = 4
 
     /// step：从第几步开始（预览用；正常都从 0 开始）
     init(model: AppModel, step: Int = 0) {
@@ -26,8 +26,7 @@ struct OnboardingView: View {
                 case 0: welcome
                 case 1: recorder
                 case 2: speech
-                case 3: typing
-                default: tryIt
+                default: micSetup
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -82,9 +81,9 @@ struct OnboardingView: View {
     private var welcome: some View {
         VStack(alignment: .leading, spacing: 18) {
             header("bean", "Welcome to OpenBean",
-                   "Your all-day personal record and voice typing companion — private, offline, and cloud-free.")
+                   "Your all-day personal record and Mac microphone companion — private, offline, and cloud-free.")
             VStack(alignment: .leading, spacing: 9) {
-                Label("Take the bean out and press its button to capture notes or type at your cursor.", systemImage: "keyboard")
+                Label("Take the bean out and press its button to capture notes or feed your Mac voice apps.", systemImage: "waveform.and.mic")
                 Label("Put it back in its case to sync, transcribe, and organize your day.", systemImage: "arrow.triangle.2.circlepath")
                 Label("Speech recognition runs privately on this Mac, offline.", systemImage: "lock.shield")
             }
@@ -121,6 +120,33 @@ struct OnboardingView: View {
         }
     }
 
+    private var micSetup: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            header("waveform.and.mic", "Set up OpenBean Microphone",
+                   "Install the virtual microphone driver to use your bean in Doubao, WeType, Zoom, or any voice app on this Mac.")
+            HStack(spacing: 12) {
+                if model.virtualMic.installing {
+                    ProgressView().controlSize(.small)
+                    Text("Installing driver…").foregroundStyle(.secondary)
+                } else if model.virtualMic.driverStatus.isReady {
+                    Label("Ready", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                    Text("Select OpenBean Microphone in your voice app.").font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Button("Install OpenBean Microphone…") {
+                        Task { await model.virtualMic.installDriver() }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    Text("You can also do this later in Microphone.").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            if let err = model.virtualMic.lastError, !err.isEmpty {
+                Text(err).font(.caption).foregroundStyle(MacBeanTheme.signal)
+            }
+        }
+        .onAppear { model.virtualMic.refreshDriverStatus() }
+    }
+
+    /* Legacy built-in voice typing onboarding steps disabled.
     private var typing: some View {
         VStack(alignment: .leading, spacing: 18) {
             header("keyboard", "Allow typing into other apps",
@@ -146,6 +172,7 @@ struct OnboardingView: View {
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
         }
     }
+    */
 }
 
 /// 图标列固定宽度：几个图标宽窄不一，文字也能左对齐

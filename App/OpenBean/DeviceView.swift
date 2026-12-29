@@ -12,22 +12,25 @@ struct DeviceView: View {
     let library: LibraryStore
     let settings: Settings
     var liveListen: LiveListenController? = nil
+    var virtualMic: VirtualMicController? = nil
 
     @State private var confirmForget = false
     @State private var showFindBean = false
-    @State private var showLiveListen = false
     @State private var showBinding = false
 
     private var heart: Bool { settings.mode.callsDeviceHeartBean }
     private var finish: MacBeanFinish { MacBeanFinish(color: device.info?.deviceColor) }
     private var glyphMode: MacBeanHardwareGlyph.Mode {
-        MacBeanHardwareGlyph.mode(device: device, library: library, dictation: dictation)
+        MacBeanHardwareGlyph.mode(device: device, library: library, dictation: dictation, virtualMic: virtualMic)
     }
-    private var isRecording: Bool { device.isRecording || device.info?.recording == true }
+    private var isRecording: Bool {
+        let virtualMicOnly = virtualMic?.isActive == true && virtualMic?.listeningIn == false
+        return (device.isRecording || device.info?.recording == true) && !virtualMicOnly
+    }
 
     var body: some View {
         ScrollViewReader { proxy in
-            ScrollView {
+            MacQuietScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     heroStage
 
@@ -50,26 +53,20 @@ struct DeviceView: View {
                         healthAndAboutCard(i)
                     }
 
-                    virtualMicCard(AppModel.shared.virtualMic)
-
                     syncAndCleanupCard
                 }
                 .frame(maxWidth: 720, alignment: .leading)
                 .padding(.horizontal, 36)
                 .padding(.vertical, 26)
-                .padding(.bottom, AppModel.shared.player.isActive ? 76 : 16)
+                .padding(.bottom, GlobalMiniPlayerBar.isVisible(for: AppModel.shared) ? 76 : 20)
                 .frame(maxWidth: .infinity)
             }
             .background(MacBeanTheme.canvas)
-            .scrollEdgeEffectStyle(.soft, for: .top)
             .tint(MacBeanTheme.accent)
             .modifier(ScrollToSettingsAnchor(nav: AppModel.shared.nav, proxy: proxy))
         }
         .sheet(isPresented: $showFindBean) {
             MacFindBeanSheet(device: device)
-        }
-        .sheet(isPresented: $showLiveListen) {
-            MacLiveListenSheet(model: AppModel.shared)
         }
         .sheet(isPresented: $showBinding) {
             MacBindingSheet(device: device)
@@ -87,12 +84,12 @@ struct DeviceView: View {
     private var heroStage: some View {
         VStack(spacing: 14) {
             HStack(alignment: .center, spacing: 24) {
-                MacBeanHardwareGlyph(mode: glyphMode, size: 120, finish: finish)
+                MacBeanHardwareGlyph(mode: glyphMode, size: 112, finish: finish)
 
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 8) {
                         MacStatusPill(text: stateLabel, tint: stateTint, pulsing: isRecording)
-                        if device.info?.deviceColor != nil {
+                        if device.info?.deviceColor == .black || device.info?.deviceColor == .white {
                             Text(finish.label)
                                 .font(.caption)
                                 .foregroundStyle(MacBeanTheme.inkTertiary)
@@ -110,56 +107,40 @@ struct DeviceView: View {
                         .font(.callout)
                         .foregroundStyle(MacBeanTheme.inkSecondary)
 
-                    GlassEffectContainer(spacing: 8) {
-                        HStack(spacing: 8) {
-                            if isRecording {
-                                Button {
-                                    Task { await device.stopRecording(); await device.refreshInfo() }
-                                } label: {
-                                    Label("Stop recording", systemImage: "stop.fill")
-                                }
-                                .buttonStyle(.glassProminent)
-                                .tint(MacBeanTheme.signal)
-                                .disabled(!device.isReady)
+                    HStack(spacing: 8) {
+                        Button {
+                            showFindBean = true
+                        } label: {
+                            Label("Find my bean", systemImage: "dot.radiowaves.left.and.right")
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.regular)
+                        .macPointerCursor()
 
-                                Button {
-                                    showLiveListen = true
-                                } label: {
-                                    Label("Live captions", systemImage: "captions.bubble")
+                        Button {
+                            Task {
+                                let ok = await device.refreshInfo(reconnectAfterFailures: 1)
+                                if ok && !device.isRecording {
+                                    await library.refreshDeviceList()
                                 }
-                                .buttonStyle(.glass)
-                            } else {
-                                Button {
-                                    dictation.ignoreNextStart = true
-                                    Task { await device.startRecording(); await device.refreshInfo() }
-                                } label: {
-                                    Label("Start recording", systemImage: "record.circle")
-                                }
-                                .buttonStyle(.glassProminent)
-                                .tint(MacBeanTheme.signal)
-                                .disabled(!device.isReady)
                             }
+                        } label: {
+                            Label("Refresh", systemImage: "arrow.clockwise")
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.regular)
+                        .disabled(!device.isReady || device.activity != .idle)
+                        .macPointerCursor()
 
+                        if isRecording {
                             Button {
-                                showFindBean = true
+                                AppModel.shared.nav.section = .record
                             } label: {
-                                Label("Find my bean", systemImage: "dot.radiowaves.left.and.right")
+                                Label("Open Record", systemImage: "arrow.up.right.square")
                             }
-                            .buttonStyle(.glass)
-
-                            Button {
-                                Task {
-                                    let ok = await device.refreshInfo(reconnectAfterFailures: 1)
-                                    if ok && !device.isRecording {
-                                        await library.refreshDeviceList()
-                                    }
-                                }
-                            } label: {
-                                Image(systemName: "arrow.clockwise")
-                            }
-                            .buttonStyle(.glass)
-                            .disabled(!device.isReady || device.activity != .idle)
-                            .help("Refresh")
+                            .buttonStyle(.bordered)
+                            .controlSize(.regular)
+                            .macPointerCursor()
                         }
                     }
                     .padding(.top, 4)
@@ -243,7 +224,7 @@ struct DeviceView: View {
                     MacBatteryRing(
                         title: String(localized: "Charging case"),
                         percent: i.caseBattery,
-                        charging: i.caseCharging,
+                        charging: i.isCaseActivelyCharging,
                         size: 56
                     )
                     Spacer()
@@ -323,6 +304,7 @@ struct DeviceView: View {
                     Button("Manage…") { showBinding = true }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
+                        .macPointerCursor()
                 }
             }
         }
@@ -338,109 +320,6 @@ struct DeviceView: View {
                 .font(.callout.monospacedDigit())
                 .foregroundStyle(MacBeanTheme.ink)
                 .textSelection(.enabled)
-        }
-    }
-
-    // MARK: - Compact Link to Microphone Studio
-
-    private func virtualMicCard(_ vm: VirtualMicController) -> some View {
-        Button {
-            AppModel.shared.nav.section = .dictation
-        } label: {
-            MacPaperCard(padding: 14) {
-                HStack(spacing: 12) {
-                    Image(systemName: "waveform.and.mic")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(vm.phase == .live ? MacBeanTheme.sage : MacBeanTheme.accent)
-                        .frame(width: 28, height: 28)
-                        .background(Circle().fill((vm.phase == .live ? MacBeanTheme.sage : MacBeanTheme.accent).opacity(0.12)))
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("OpenBean Microphone")
-                            .font(.callout.weight(.semibold))
-                            .foregroundStyle(MacBeanTheme.ink)
-                        Text("Manage live streaming, button shortcut, and voice typing in Microphone.")
-                            .font(.caption)
-                            .foregroundStyle(MacBeanTheme.inkSecondary)
-                    }
-                    Spacer()
-                    virtualMicBadge(vm.driverStatus, active: vm.phase == .live, clientListening: vm.clientListening)
-                    Image(systemName: "chevron.right")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(MacBeanTheme.inkTertiary)
-                }
-            }
-        }
-        .buttonStyle(.plain)
-        .onAppear { vm.refreshDriverStatus() }
-    }
-
-    @ViewBuilder
-    private func virtualMicBadge(_ status: VirtualMicDriverInstaller.Status, active: Bool, clientListening: Bool) -> some View {
-        if active {
-            MacStatusPill(text: clientListening ? String(localized: "In use") : String(localized: "Live"), tint: MacBeanTheme.sage, pulsing: true)
-        } else {
-            switch status {
-            case .ready:
-                MacStatusPill(text: String(localized: "Installed"), tint: MacBeanTheme.sage)
-            case .notInstalled:
-                MacStatusPill(text: String(localized: "Not installed"), tint: MacBeanTheme.inkTertiary)
-            case .needsUpdate:
-                MacStatusPill(text: String(localized: "Update available"), tint: MacBeanTheme.ochre)
-            case .installedPendingReload:
-                MacStatusPill(text: String(localized: "Reloading…"), tint: MacBeanTheme.ochre)
-            case .bundleMissing:
-                MacStatusPill(text: String(localized: "Unavailable"), tint: MacBeanTheme.signal)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func virtualMicActionButtons(_ vm: VirtualMicController) -> some View {
-        if vm.installing {
-            ProgressView().controlSize(.small)
-        } else {
-            switch vm.driverStatus {
-            case .notInstalled:
-                Button("Install Driver…") {
-                    Task { await vm.installDriver() }
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(MacBeanTheme.accent)
-                .controlSize(.small)
-            case .needsUpdate:
-                Button("Update Driver…") {
-                    Task { await vm.installDriver() }
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(MacBeanTheme.ochre)
-                .controlSize(.small)
-            case .installedPendingReload:
-                Button("Reload Audio…") {
-                    Task { await vm.installDriver() }
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-            case .bundleMissing:
-                EmptyView()
-            case .ready:
-                HStack(spacing: 8) {
-                    Button {
-                        Task { await vm.toggle() }
-                    } label: {
-                        Text(vm.phase == .live ? "Stop Mic" : (vm.phase == .starting ? "Starting…" : "Start Mic"))
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(vm.phase == .live ? MacBeanTheme.signal : MacBeanTheme.accent)
-                    .controlSize(.small)
-                    .disabled((!device.isReady && vm.phase == .off) || vm.phase == .starting || vm.phase == .stopping)
-
-                    Button("Uninstall", role: .destructive) {
-                        Task { await vm.uninstallDriver() }
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                }
-            }
         }
     }
 
@@ -481,9 +360,8 @@ struct DeviceView: View {
         case .ready:
             switch device.activity {
             case .dictating: return String(localized: "Voice typing")
-            case .virtualMic: return String(localized: "Mac Mic Live")
             case .syncing: return String(localized: "Syncing")
-            case .idle: return device.isInCase == true ? String(localized: "In case") : String(localized: "Connected")
+            case .idle, .virtualMic: return device.isInCase == true ? String(localized: "In case") : String(localized: "Connected")
             }
         case .connecting: return String(localized: "Connecting…")
         case .idle, .searching: return String(localized: "Searching…")
@@ -498,8 +376,7 @@ struct DeviceView: View {
         case .ready:
             switch device.activity {
             case .dictating, .syncing: return MacBeanTheme.accent
-            case .virtualMic: return MacBeanTheme.sage
-            case .idle: return device.isInCase == true ? MacBeanTheme.slate : MacBeanTheme.sage
+            case .idle, .virtualMic: return device.isInCase == true ? MacBeanTheme.slate : MacBeanTheme.sage
             }
         case .connecting, .idle, .searching: return MacBeanTheme.ochre
         case .failed: return MacBeanTheme.inkTertiary
@@ -512,11 +389,10 @@ struct DeviceView: View {
             if isRecording { return String(localized: "Capturing audio directly on the bean.") }
             switch device.activity {
             case .dictating: return String(localized: "Streaming microphone to Voice typing.")
-            case .virtualMic: return String(localized: "Streaming live audio to OpenBean Microphone.")
             case .syncing: return String(localized: "Downloading new recordings to this Mac.")
-            case .idle: return device.isInCase == true
+            case .idle, .virtualMic: return device.isInCase == true
                 ? String(localized: "Docked and charging in its case.")
-                : String(localized: "Ready for voice typing or all-day recording.")
+                : String(localized: "Ready for all-day recording.")
             }
         case .connecting: return String(localized: "Connecting over Bluetooth…")
         case .idle, .searching:

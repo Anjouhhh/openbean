@@ -84,7 +84,7 @@ public final class LibraryTools: @unchecked Sendable {
         }
         return [
             tool("list_recordings", "List recordings",
-                 "List the user's recordings in OpenBean (audio from their soundcore Work recorder, transcribed on their Mac), newest first. "
+                 "List the user's recordings in OpenBean (audio from their wearable Bean recorder, transcribed on their Mac), newest first. "
                  + "Optionally limit to a range of local dates and/or a keyword that must appear in the title, summary or transcript. "
                  + "Returns each recording's id, start time, duration, title, whether it has a transcript and a summary, and a one-line gist. "
                  + "Use get_recording or get_transcript with an id for the details.",

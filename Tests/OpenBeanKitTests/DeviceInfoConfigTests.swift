@@ -60,6 +60,30 @@ struct DeviceInfoConfigTests {
         #expect(custom.deviceColor?.rawValue == 5)
     }
 
+    @Test("Decodes real Pearl White 0x32 frame and guards stale case charging")
+    func parsesRealHardwareWhiteAndStaleCaseCharging() throws {
+        // Real 75-byte 01/01 frame captured from D3200 fw 04.92 / case 1.2.2 (Pearl White, out of case)
+        let rawHex = "09FF00000101014B0001050030342E39323332303030303766316430356231313100F1A3030016A30301312E322E320021212121212132000100000030332E30360000000000000000003F"
+        let bytes = stride(from: 0, to: rawHex.count, by: 2).compactMap {
+            UInt8(rawHex.dropFirst($0).prefix(2), radix: 16)
+        }
+        var info = try #require(DeviceInfo(frame: bytes))
+        #expect(info.deviceColor == .white)
+        #expect(info.micBattery == 60)
+        #expect(info.micCharging == false)
+        #expect(info.caseBattery == 10)
+        #expect(info.caseCharging == true)
+        #expect(info.isCaseActivelyCharging == false)
+
+        // Once bean is seated in the case, caseCharging reflects live charging state
+        info.micCharging = true
+        #expect(info.isCaseActivelyCharging == true)
+
+        // ASCII '1' (0x31) maps to black
+        let asciiBlack = try #require(DeviceInfo(frame: Self.makeInfoFrame(color: 0x31, autoPowerOff: 0, autoPowerOffLevel: 0, pickupLED: 0, caseLED: 0)))
+        #expect(asciiBlack.deviceColor == .black)
+    }
+
     @Test("Encodes FindMy 10/A2 command frame")
     func encodesFindMy() {
         let on = Cmd.setFindMy(true)

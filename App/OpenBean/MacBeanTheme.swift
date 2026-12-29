@@ -152,6 +152,7 @@ struct MacCheckBox: View {
             .contentShape(Rectangle().inset(by: -4))
         }
         .buttonStyle(.plain)
+        .macPointerCursor()
     }
 }
 
@@ -183,5 +184,265 @@ struct MacStatusPill: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - Quiet Scrollbar (Things 3 / Linear / Craft pattern)
+
+/// Suppresses the backing AppKit `NSScrollView`'s heavy system scroller so macOS never shows
+/// a persistent gray track or flashes a dark bar on tab switch.
+struct QuietScrollerSuppressor: NSViewRepresentable {
+    func makeNSView(context: Context) -> SuppressorView {
+        SuppressorView()
+    }
+
+    func updateNSView(_ nsView: SuppressorView, context: Context) {
+        nsView.suppressEnclosingScrollView()
+    }
+
+    final class SuppressorView: NSView {
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            suppressEnclosingScrollView()
+            DispatchQueue.main.async { [weak self] in
+                self?.suppressEnclosingScrollView()
+            }
+        }
+
+        override func viewDidMoveToSuperview() {
+            super.viewDidMoveToSuperview()
+            suppressEnclosingScrollView()
+        }
+
+        override func layout() {
+            super.layout()
+            suppressEnclosingScrollView()
+        }
+
+        func suppressEnclosingScrollView() {
+            guard let sv = findScrollView() else { return }
+            if sv.hasVerticalScroller { sv.hasVerticalScroller = false }
+            if sv.hasHorizontalScroller { sv.hasHorizontalScroller = false }
+            if !sv.autohidesScrollers { sv.autohidesScrollers = true }
+            if sv.scrollerStyle != .overlay { sv.scrollerStyle = .overlay }
+            if let v = sv.verticalScroller {
+                v.isHidden = true
+                v.alphaValue = 0
+            }
+            if let h = sv.horizontalScroller {
+                h.isHidden = true
+                h.alphaValue = 0
+            }
+        }
+
+        private func findScrollView() -> NSScrollView? {
+            if let direct = enclosingScrollView { return direct }
+            var node: NSView? = superview
+            while let current = node {
+                if let sv = current as? NSScrollView { return sv }
+                node = current.superview
+            }
+            return nil
+        }
+    }
+}
+
+private struct QuietScrollMetrics: Equatable {
+    var offsetY: CGFloat = 0
+    var contentHeight: CGFloat = 0
+    var viewportHeight: CGFloat = 1
+}
+
+/// Drop-in replacement for vertical `ScrollView` with a whisper-thin 3pt translucent overlay
+/// indicator that stays hidden at rest and on tab switch, fading in only while scrolling.
+struct MacQuietScrollView<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    @State private var metrics = QuietScrollMetrics()
+    @State private var hasMounted = false
+    @State private var isVisible = false
+    @State private var hideTask: Task<Void, Never>?
+
+    var body: some View {
+        ScrollView(.vertical, showsIndicators: false) {
+            content
+                .background(QuietScrollerSuppressor())
+        }
+        .scrollIndicators(.hidden)
+        .onScrollGeometryChange(for: QuietScrollMetrics.self) { geo in
+            QuietScrollMetrics(
+                offsetY: geo.contentOffset.y + geo.contentInsets.top,
+                contentHeight: geo.contentSize.height,
+                viewportHeight: max(1, geo.containerSize.height - geo.contentInsets.top - geo.contentInsets.bottom)
+            )
+        } action: { old, new in
+            metrics = new
+            guard hasMounted else {
+                hasMounted = true
+                return
+            }
+            guard abs(new.offsetY - old.offsetY) >= 0.5,
+                  new.contentHeight > new.viewportHeight + 4 else {
+                return
+            }
+            revealTemporarily()
+        }
+        .overlay(alignment: .trailing) {
+            indicatorOverlay
+                .allowsHitTesting(false)
+        }
+        .onDisappear {
+            hideTask?.cancel()
+            hideTask = nil
+            isVisible = false
+        }
+    }
+
+    @ViewBuilder
+    private var indicatorOverlay: some View {
+        if metrics.contentHeight > metrics.viewportHeight + 4 {
+            GeometryReader { geo in
+                let trackPadding: CGFloat = 10
+                let trackHeight = max(1, geo.size.height - trackPadding * 2)
+                let visibleRatio = min(1, metrics.viewportHeight / max(metrics.contentHeight, 1))
+                let thumbHeight = max(28, min(trackHeight, trackHeight * visibleRatio))
+                let maxScroll = max(1, metrics.contentHeight - metrics.viewportHeight)
+                let progress = min(1, max(0, metrics.offsetY / maxScroll))
+                let thumbY = trackPadding + (trackHeight - thumbHeight) * progress
+
+                Capsule()
+                    .fill(MacBeanTheme.inkTertiary.opacity(0.32))
+                    .frame(width: 3, height: thumbHeight)
+                    .position(x: geo.size.width - 5.5, y: thumbY + thumbHeight / 2)
+                    .opacity(isVisible ? 1 : 0)
+            }
+            .frame(width: 12)
+        }
+    }
+
+    private func revealTemporarily() {
+        hideTask?.cancel()
+        if !isVisible {
+            withAnimation(.easeOut(duration: 0.14)) {
+                isVisible = true
+            }
+        }
+        hideTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(650))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.35)) {
+                isVisible = false
+            }
+        }
+    }
+}
+
+// MARK: - Pointing-Hand Cursor & Generous Hit-Area
+
+/// Tracks currently hovered interactive views with a weak set so transitioning between
+/// adjacent controls never flickers, leaks the cursor stack, or leaves a stuck hand cursor.
+@MainActor
+private final class PointerCursorManager {
+    static let shared = PointerCursorManager()
+    private let hovered = NSHashTable<NSView>.weakObjects()
+
+    func enter(_ view: NSView) {
+        hovered.add(view)
+        NSCursor.pointingHand.set()
+    }
+
+    func exit(_ view: NSView) {
+        hovered.remove(view)
+        if hovered.count == 0 {
+            NSCursor.arrow.set()
+        } else {
+            NSCursor.pointingHand.set()
+        }
+    }
+}
+
+/// Overlay `NSTrackingArea` bridge so interactive controls (including native AppKit
+/// `.bordered`, `.glass`, and `Menu` buttons) show a pointing-hand cursor on hover.
+/// `hitTest(_:)` returns `nil` so clicks, tooltips, drags, and menus pass straight through.
+struct PointerCursorRect: NSViewRepresentable {
+    let enabled: Bool
+
+    func makeNSView(context: Context) -> CursorOverlayView {
+        let view = CursorOverlayView()
+        view.enabled = enabled
+        return view
+    }
+
+    func updateNSView(_ nsView: CursorOverlayView, context: Context) {
+        nsView.enabled = enabled
+        if !enabled {
+            PointerCursorManager.shared.exit(nsView)
+        }
+    }
+
+    final class CursorOverlayView: NSView {
+        var enabled = true
+        private var trackingArea: NSTrackingArea?
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func updateTrackingAreas() {
+            super.updateTrackingAreas()
+            if let existing = trackingArea {
+                removeTrackingArea(existing)
+            }
+            let area = NSTrackingArea(
+                rect: .zero,
+                options: [.mouseEnteredAndExited, .cursorUpdate, .activeInKeyWindow, .inVisibleRect],
+                owner: self,
+                userInfo: nil
+            )
+            addTrackingArea(area)
+            trackingArea = area
+        }
+
+        override func mouseEntered(with event: NSEvent) {
+            if enabled {
+                MainActor.assumeIsolated { PointerCursorManager.shared.enter(self) }
+            }
+        }
+
+        override func cursorUpdate(with event: NSEvent) {
+            if enabled {
+                MainActor.assumeIsolated { PointerCursorManager.shared.enter(self) }
+            }
+        }
+
+        override func mouseExited(with event: NSEvent) {
+            MainActor.assumeIsolated { PointerCursorManager.shared.exit(self) }
+        }
+
+        override func viewWillMove(toWindow newWindow: NSWindow?) {
+            if newWindow == nil {
+                MainActor.assumeIsolated { PointerCursorManager.shared.exit(self) }
+            }
+            super.viewWillMove(toWindow: newWindow)
+        }
+    }
+}
+
+private struct MacPointerCursorModifier: ViewModifier {
+    let enabled: Bool
+    @Environment(\.isEnabled) private var envEnabled
+
+    func body(content: Content) -> some View {
+        let active = enabled && envEnabled
+        content
+            .contentShape(Rectangle())
+            .overlay(PointerCursorRect(enabled: active))
+    }
+}
+
+extension View {
+    /// Expands hit-testing to the full frame and shows a pointing-hand cursor when enabled.
+    func macPointerCursor(_ enabled: Bool = true) -> some View {
+        modifier(MacPointerCursorModifier(enabled: enabled))
     }
 }

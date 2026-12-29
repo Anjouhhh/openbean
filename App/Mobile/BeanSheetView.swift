@@ -289,7 +289,7 @@ struct BeanSheetView: View {
         VStack(spacing: 12) {
             HStack(spacing: 12) {
                 let caseLevel = device.caseBattery ?? info.caseBattery
-                let caseIsCharging = device.caseCharging ?? info.caseCharging
+                let caseIsCharging = (device.isInCase ?? info.micCharging) && (device.caseCharging ?? info.caseCharging)
                 let caseSub: String? = caseIsCharging
                     ? String(localized: "Charging")
                     : caseLevel.map { String(localized: "~\(Int(round(Double($0) / 100.0 * 24))) h reserve") }

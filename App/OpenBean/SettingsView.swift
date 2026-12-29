@@ -78,7 +78,8 @@ private struct MicrophoneTabSettings: View {
         ScrollViewReader { proxy in
             Form {
                 VirtualMicSettingsSection(settings: settings)
-                VoiceSettingsSections(settings: settings)
+                // Legacy built-in voice typing settings disabled.
+                // VoiceSettingsSections(settings: settings)
             }
             .formStyle(.grouped)
             .modifier(ScrollToSettingsAnchor(nav: nav, proxy: proxy))
@@ -91,18 +92,15 @@ private struct VirtualMicSettingsSection: View {
 
     var body: some View {
         Section {
-            Toggle(isOn: $settings.virtualMicAutoStart) {
-                Text("Auto-start when an app uses the mic")
-                Text("Starts streaming when Doubao, WeType, Zoom, or another app selects OpenBean Microphone.")
-            }
             Toggle(isOn: $settings.virtualMicAutoDelete) {
                 Text("Auto-clean temporary mic clips")
                 Text("Removes only temporary files created while streaming to your Mac microphone.")
             }
-            Toggle(isOn: $settings.virtualMicShowHUD) {
-                Text("Show live indicator capsule")
-                Text("Displays a subtle waveform capsule at the bottom of your screen while an app uses the mic.")
-            }
+            // Floating bottom HUD capsule disabled to avoid overlapping external voice apps.
+            // Toggle(isOn: $settings.virtualMicShowHUD) {
+            //     Text("Show live indicator capsule")
+            //     Text("Displays a subtle waveform capsule at the bottom of your screen while an app uses the mic.")
+            // }
             LabeledContent("Microphone gain") {
                 HStack {
                     Slider(value: $settings.virtualMicGain, in: 1.0...3.0, step: 0.1).frame(width: 180)
@@ -199,10 +197,11 @@ private struct SyncPrivacyTabSettings: View {
                 }
                 .disabled(settings.mode.autoSyncLocked)
 
-                Toggle(isOn: $settings.deleteDictationAudio) {
-                    Text("Auto-delete voice typing clips from bean")
-                    Text("Only temporary clips created for voice typing are removed.")
-                }
+                // Legacy built-in voice typing clip cleanup disabled (virtual mic cleanup lives in Microphone settings).
+                // Toggle(isOn: $settings.deleteDictationAudio) {
+                //     Text("Auto-delete voice typing clips from bean")
+                //     Text("Only temporary clips created for voice typing are removed.")
+                // }
 
                 Toggle(isOn: $settings.heartDeleteFromRecorder) {
                     Text("Remove synced recordings from bean")
@@ -261,7 +260,8 @@ struct VoiceTypingSettings: View {
     }
 }
 
-/// 触发、输出、停顿
+/// 触发、输出、停顿（已停用：OpenBean 仅作为虚拟麦克风输入源）
+/*
 private struct VoiceSettingsSections: View {
     @Bindable var settings: Settings
     @State private var trusted = Typist.trusted
@@ -325,6 +325,7 @@ private struct VoiceSettingsSections: View {
         }
     }
 }
+*/
 
 /// 停顿时间轴：多久定稿、哪段算逗号、哪段算句号、多久换段
 private struct PauseTimeline: View {
@@ -384,15 +385,15 @@ private struct CleanUpSettingsSections: View {
     private var isCloud: Bool { url.map { !Polisher.isLocal($0) } ?? false }
 
     var body: some View {
-        Section {
-            Toggle(isOn: $settings.polishEnabled) {
-                Text("Refine voice typing with AI")
-                Text("Removes filler words and fixes homophones while keeping your natural voice.")
-            }
-        } header: {
-            Text("AI refinement")
-        }
-        .id(SettingsAnchor.cleanUp)
+        // Legacy built-in voice typing AI refinement toggle disabled.
+        // Section {
+        //     Toggle(isOn: $settings.polishEnabled) {
+        //         Text("Refine voice typing with AI")
+        //         Text("Removes filler words and fixes homophones while keeping your natural voice.")
+        //     }
+        // } header: {
+        //     Text("AI refinement")
+        // }
         Section {
             TextField("Service address", text: $settings.polishEndpoint, prompt: Text("http://127.0.0.1:8092"))
             SecureField("API key", text: $settings.polishAPIKey, prompt: Text("Only needed for cloud services"))
@@ -421,6 +422,7 @@ private struct CleanUpSettingsSections: View {
             Text("Works with Ollama, LM Studio, DeepSeek, Qwen, Kimi, or OpenAI. API keys are stored securely in Keychain and shared across summaries and daily highlights.")
                 .font(.caption).foregroundStyle(.secondary)
         }
+        .id(SettingsAnchor.cleanUp)
         .task { await check() }
         .onChange(of: settings.polishEndpoint) { status = nil }
         .onChange(of: settings.polishAPIKey) { status = nil }

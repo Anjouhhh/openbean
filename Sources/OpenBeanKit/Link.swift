@@ -25,8 +25,21 @@ public struct Discovered {
     public let rssi: Int
     public let mac: String?
     public let bound: Bool?
+    public let color: DeviceColor?
     public let serviceMatch: Bool
     public let manufacturer: [UInt8]
+
+    public init(peripheral: CBPeripheral, name: String, rssi: Int, mac: String?, bound: Bool?,
+                color: DeviceColor? = nil, serviceMatch: Bool, manufacturer: [UInt8]) {
+        self.peripheral = peripheral
+        self.name = name
+        self.rssi = rssi
+        self.mac = mac
+        self.bound = bound
+        self.color = color
+        self.serviceMatch = serviceMatch
+        self.manufacturer = manufacturer
+    }
 }
 
 public enum UUIDs {
@@ -168,12 +181,14 @@ public final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegat
         guard match || !name.isEmpty else { return }
         var mac: String?
         var bound: Bool?
+        var color: DeviceColor?
         if match, mfr.count >= 7 {
             mac = mfr[0..<6].map { String(format: "%02X", $0) }.joined(separator: ":")
             bound = (mfr[6] & 0x80) != 0
+            color = (mfr[6] & 0x70) == 0x10 ? .white : .black
         }
         found[p.identifier] = Discovered(peripheral: p, name: name, rssi: rssi.intValue, mac: mac,
-                                         bound: bound, serviceMatch: match, manufacturer: mfr)
+                                         bound: bound, color: color, serviceMatch: match, manufacturer: mfr)
     }
 
     /// 之前连过的设备，直接用系统记住的 identifier 取回来。
@@ -303,7 +318,7 @@ public final class Link: NSObject, CBCentralManagerDelegate, CBPeripheralDelegat
         for pkt in assembler.feed(Array(v)) {
             // 普通音频片太多不打印；1A/12（可能是重点标记）照常打印
             if verbose, !(Rx.isTransport(pkt) && pkt.id == Rx.fileSlice) {
-                log("\(pkt)  \(pkt.raw.prefix(48).hex)\(pkt.raw.count > 48 ? " …" : "")")
+                log("\(pkt)  \(pkt.raw.prefix(128).hex)\(pkt.raw.count > 128 ? " …" : "")")
             }
             if onPacket == nil, Rx.isTransport(pkt), pkt.id == Rx.fileSlice || pkt.id == Rx.fileSliceMark {
                 lastStraySlice = Date()

@@ -27,6 +27,8 @@ final class VirtualMicController {
     private(set) var liveSince: Date?
     /// True when piggybacking on an already-running recording (never stops or deletes it).
     private(set) var listeningIn = false
+    /// Set by UI/intent/menu Start Recording actions so `.macShortcut` does not fire on that start event.
+    var ignoreNextButtonStart = false
     private(set) var lastError: String?
     private(set) var installing = false
 
@@ -129,8 +131,7 @@ final class VirtualMicController {
         idleStopTask = nil
 
         if running {
-            if settings.virtualMicAutoStart,
-               phase == .off,
+            if phase == .off,
                driverStatus.isReady,
                device.isReady,
                !device.relinking,
@@ -156,30 +157,21 @@ final class VirtualMicController {
         case let .recordingStarted(id):
             if phase == .starting || phase == .live {
                 notifiedNewIds.insert(id)
+                if !listeningIn {
+                    library.markDictation(id)
+                }
                 if phase == .starting && currentFileId == 0 {
                     currentFileId = id
                 }
                 return
             }
-            // If physical bean button is mapped to an external Mac voice shortcut (Doubao, WeType, etc.),
-            // start streaming OpenBean Microphone and fire the configured shortcut automatically.
-            if settings.beanButtonAction == .macShortcut,
-               AppModel.shared.dictation.phase == .idle,
-               !AppModel.shared.dictation.ignoreNextStart {
-                Log.write("物理按键触发 Mac 语音快捷键模式：\(settings.externalVoiceShortcut.label)")
-                Task { @MainActor in
-                    if self.driverStatus.isReady && !self.isActive {
-                        await self.start(manual: false)
-                    }
-                    ShortcutTrigger.fire(self.settings.externalVoiceShortcut)
-                }
+            if ignoreNextButtonStart || AppModel.shared.dictation.ignoreNextStart {
+                ignoreNextButtonStart = false
+                AppModel.shared.dictation.ignoreNextStart = false
+                return
             }
         case .recordingStopped:
-            if settings.beanButtonAction == .macShortcut, phase == .live {
-                Log.write("物理按键结束 Mac 语音快捷键模式")
-                ShortcutTrigger.fire(settings.externalVoiceShortcut)
-                Task { await stop() }
-            } else if phase == .live {
+            if phase == .live {
                 Log.write("虚拟麦克风：录音豆已停止录音，收尾当前会话")
                 Task { await stop() }
             }
@@ -207,7 +199,7 @@ final class VirtualMicController {
         guard phase == .off else { return }
         refreshDriverStatus()
         guard driverStatus.isReady else {
-            lastError = String(localized: "Install OpenBean Microphone driver first in Hardware settings.")
+            lastError = String(localized: "Install OpenBean Microphone driver first in Microphone.")
             return
         }
         guard device.isReady, let session = device.session else {
@@ -219,7 +211,7 @@ final class VirtualMicController {
             return
         }
         guard await device.claimVirtualMic() else {
-            lastError = String(localized: "Voice typing is currently using the recorder.")
+            lastError = String(localized: "Another task is currently using your bean.")
             return
         }
 
@@ -293,6 +285,10 @@ final class VirtualMicController {
         }
 
         currentFileId = fileId
+        if !listeningIn {
+            // Mark temporary virtual-mic clips so AutoSync/Today/Memories never treat them as user recordings.
+            library.markDictation(fileId)
+        }
         do {
             try openLiveStream(session: session, fileId: fileId)
         } catch {
@@ -352,8 +348,10 @@ final class VirtualMicController {
         autoStarted = false
 
         if wasListeningIn {
-            // Relink quietly so the recorder stops sending 1A/07 without disturbing the ongoing recording
-            _ = await device.relinkToStopStream()
+            if device.isRecording || device.info?.recording == true {
+                // Relink quietly so the recorder stops sending 1A/07 without disturbing the ongoing recording
+                _ = await device.relinkToStopStream()
+            }
         } else if let session {
             _ = try? await session.pauseRecording()
             _ = try? await session.stopRecording(fileDoneTimeout: 2.5)
@@ -369,15 +367,19 @@ final class VirtualMicController {
         Log.write("虚拟麦克风已停止：\(stats.summary(extremes: stats.session))")
 
         // Optionally clean up temporary recording created strictly by OpenBean for mic streaming
-        if !wasListeningIn, settings.virtualMicAutoDelete, provenNew, let startAt {
-            let evidence = DictationDeletePolicy.Evidence(
-                fileId: fileId,
-                startedByApp: true,
-                recordingBeforeStart: recBefore,
-                notifiedNew: [fileId],
-                startedAt: startAt
-            )
-            await library.deleteDictationFile(evidence)
+        if !wasListeningIn, settings.virtualMicAutoDelete {
+            if provenNew, let startAt {
+                let evidence = DictationDeletePolicy.Evidence(
+                    fileId: fileId,
+                    startedByApp: true,
+                    recordingBeforeStart: recBefore,
+                    notifiedNew: [fileId],
+                    startedAt: startAt
+                )
+                await library.deleteDictationFile(evidence, bypassSetting: true)
+            } else {
+                Log.write("虚拟麦克风临时文件 \(fileId) 未自动删除：未收到新文件确认")
+            }
         }
         library.resumeIfNeeded()
     }

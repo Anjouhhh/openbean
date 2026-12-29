@@ -16,6 +16,10 @@ struct RecordingList: View {
     @State private var confirmDelete: Recording?
     @State private var deleteError: String?
     @State private var showSilentClips = false
+    @State private var hoveredId: UInt32?
+    @State private var mouseMonitor: Any?
+    @FocusState private var listFocused: Bool
+    @FocusState private var filterFocused: Bool
 
     private var allMatched: [Recording] { library.visible.filter { library.matches($0, query: query) } }
     private var shouldFoldSilent: Bool { query.isEmpty && library.filter == .all }
@@ -25,144 +29,308 @@ struct RecordingList: View {
     private var silentClips: [Recording] {
         shouldFoldSilent ? allMatched.filter { library.isAccidentalBlank($0) } : []
     }
+    private var visibleFilterChips: [LibraryStore.Filter] {
+        LibraryStore.Filter.chipOrder.filter { f in
+            switch f {
+            case .all, .todos, .marked:
+                return true
+            case .onRecorder, .untranscribed:
+                return library.count(f) > 0 || library.filter == f
+            }
+        }
+    }
     /// 心力模式开着：设备叫「心力豆」
     private var heart: Bool { library.settings.mode.callsDeviceHeartBean }
 
     var body: some View {
         VStack(spacing: 0) {
+            inlineFilterBar
             filterStrip
             MacHairline()
             ScrollViewReader { proxy in
-                List(selection: $selection) {
-                ForEach(sections, id: \.title) { section in
-                    Section(section.title) {
-                        ForEach(section.items) { r in
-                            RecordingRow(
-                                recording: r,
-                                snippet: library.snippet(r.id),
-                                transcribing: library.transcribing[r.id],
-                                markCount: library.marks(r.id).count,
-                                uploadStatus: library.uploads.status(for: r.id),
-                                heart: heart
-                            )
-                                .tag(r.id)
-                                .id(r.id)
-                                // 从概览点进来的那条亮一下再退回选中色
-                                .background(RoundedRectangle(cornerRadius: 6)
-                                    .fill(MacBeanTheme.accent.opacity(nav.flash == r.id ? 0.35 : 0))
-                                    .padding(.horizontal, -6).padding(.vertical, -3))
-                                .contextMenu {
-                                    RecordingMenu(recording: r, library: library) { confirmDelete = r }
-                                }
-                        }
-                    }
-                }
-                if !silentClips.isEmpty {
-                    Section {
-                        DisclosureGroup(isExpanded: $showSilentClips) {
-                            ForEach(silentClips) { r in
-                                RecordingRow(
-                                    recording: r,
-                                    snippet: library.snippet(r.id),
-                                    transcribing: library.transcribing[r.id],
-                                    markCount: 0,
-                                    uploadStatus: library.uploads.status(for: r.id),
-                                    heart: heart
-                                )
-                                .tag(r.id)
-                                .id(r.id)
-                                .opacity(0.75)
-                                .contextMenu {
-                                    RecordingMenu(recording: r, library: library) { confirmDelete = r }
-                                }
-                            }
-                        } label: {
-                            Text("\(silentClips.count) short silent clips")
-                                .font(.caption)
+                MacQuietScrollView {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(Array(sections.enumerated()), id: \.element.title) { sIdx, section in
+                            Text(section.title)
+                                .font(.system(size: 11.5, weight: .semibold))
                                 .foregroundStyle(MacBeanTheme.inkTertiary)
+                                .padding(.horizontal, 14)
+                                .padding(.top, sIdx == 0 ? 12 : 16)
+                                .padding(.bottom, 6)
+
+                            ForEach(Array(section.items.enumerated()), id: \.element.id) { idx, r in
+                                let isSelected = selection == r.id
+                                let isHovered = hoveredId == r.id
+                                let nextSelected = idx + 1 < section.items.count && selection == section.items[idx + 1].id
+                                let nextHovered = idx + 1 < section.items.count && hoveredId == section.items[idx + 1].id
+
+                                VStack(spacing: 0) {
+                                    RecordingRow(
+                                        recording: r,
+                                        snippet: library.snippet(r.id),
+                                        transcribing: library.transcribing[r.id],
+                                        markCount: library.marks(r.id).count,
+                                        uploadStatus: library.uploads.status(for: r.id),
+                                        heart: heart,
+                                        selected: isSelected,
+                                        hovered: isHovered,
+                                        flashed: nav.flash == r.id
+                                    )
+                                    .contentShape(Rectangle())
+                                    .onTapGesture {
+                                        selection = r.id
+                                        listFocused = true
+                                    }
+                                    .onHover { inside in
+                                        if inside { hoveredId = r.id }
+                                        else if hoveredId == r.id { hoveredId = nil }
+                                    }
+                                    .contextMenu {
+                                        RecordingMenu(recording: r, library: library) { confirmDelete = r }
+                                    }
+
+                                    if idx + 1 < section.items.count {
+                                        MacHairline(leading: 14, trailing: 14)
+                                            .opacity((isSelected || isHovered || nextSelected || nextHovered) ? 0 : 1)
+                                    }
+                                }
+                                .padding(.horizontal, 8)
+                                .id(r.id)
+                            }
+                        }
+
+                        if !silentClips.isEmpty {
+                            DisclosureGroup(isExpanded: $showSilentClips) {
+                                VStack(spacing: 0) {
+                                    ForEach(silentClips) { r in
+                                        let isSelected = selection == r.id
+                                        let isHovered = hoveredId == r.id
+                                        RecordingRow(
+                                            recording: r,
+                                            snippet: library.snippet(r.id),
+                                            transcribing: library.transcribing[r.id],
+                                            markCount: 0,
+                                            uploadStatus: library.uploads.status(for: r.id),
+                                            heart: heart,
+                                            selected: isSelected,
+                                            hovered: isHovered
+                                        )
+                                        .opacity(0.78)
+                                        .contentShape(Rectangle())
+                                        .onTapGesture {
+                                            selection = r.id
+                                            listFocused = true
+                                        }
+                                        .onHover { inside in
+                                            if inside { hoveredId = r.id }
+                                            else if hoveredId == r.id { hoveredId = nil }
+                                        }
+                                        .contextMenu {
+                                            RecordingMenu(recording: r, library: library) { confirmDelete = r }
+                                        }
+                                        .id(r.id)
+                                    }
+                                }
+                                .padding(.top, 4)
+                            } label: {
+                                Text("\(silentClips.count) short silent clips")
+                                    .font(.caption)
+                                    .foregroundStyle(MacBeanTheme.inkTertiary)
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.top, 14)
+                        }
+                    }
+                    .padding(.bottom, 12)
+                }
+                .focusable()
+                .focusEffectDisabled()
+                .focused($listFocused)
+                .onKeyPress(.downArrow) { moveSelection(by: 1, proxy: proxy); return .handled }
+                .onKeyPress(.upArrow) { moveSelection(by: -1, proxy: proxy); return .handled }
+                .onAppear { if let id = selection { proxy.scrollTo(id, anchor: .center) } }
+            }
+            .background(MacBeanTheme.canvas)
+            .confirmationDialog("Delete this recording from your bean?",
+                                isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }),
+                                presenting: confirmDelete) { r in
+                Button("Delete from bean", role: .destructive) {
+                    Task { deleteError = await library.deleteFromRecorder([r.id]) }
+                }
+            } message: { _ in
+                Text("This cannot be undone. The copy on this Mac is kept.")
+            }
+            .alert("Couldn’t delete from your bean", isPresented: Binding(
+                get: { deleteError != nil }, set: { if !$0 { deleteError = nil } }
+            )) {
+                Button("OK") { deleteError = nil }
+            } message: {
+                Text(deleteError ?? "")
+            }
+            .overlay {
+                if items.isEmpty {
+                    if !query.isEmpty {
+                        ContentUnavailableView.search(text: query)
+                    } else {
+                        ContentUnavailableView {
+                            Label(emptyTitle, systemImage: library.filter.icon)
+                        } description: {
+                            Text(emptyDetail)
                         }
                     }
                 }
             }
-            .listStyle(.inset)
-            .onAppear { if let id = selection { proxy.scrollTo(id, anchor: .center) } }
-        }
-        .confirmationDialog("Delete this recording from your bean?",
-                            isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }),
-                            presenting: confirmDelete) { r in
-            Button("Delete from bean", role: .destructive) {
-                Task { deleteError = await library.deleteFromRecorder([r.id]) }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if !items.isEmpty {
+                    VStack(spacing: 0) {
+                        MacHairline()
+                        Text(footer)
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(MacBeanTheme.inkTertiary)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 7)
+                    }
+                    .background(MacBeanTheme.canvas)
+                }
             }
-        } message: { _ in
-            Text("This cannot be undone. The copy on this Mac is kept.")
+        } // VStack
+        .background(MacBeanTheme.canvas)
+        .onChange(of: filterFocused) { _, focused in
+            if focused {
+                installClickOutsideMonitor()
+            } else {
+                removeClickOutsideMonitor()
+            }
         }
-        .alert("Couldn’t delete from your bean", isPresented: Binding(
-            get: { deleteError != nil }, set: { if !$0 { deleteError = nil } }
-        )) {
-            Button("OK") { deleteError = nil }
-        } message: {
-            Text(deleteError ?? "")
+        .onDisappear {
+            removeClickOutsideMonitor()
         }
-        .overlay {
-            if items.isEmpty {
-                if !query.isEmpty {
-                    ContentUnavailableView.search(text: query)
-                } else {
-                    ContentUnavailableView {
-                        Label(emptyTitle, systemImage: library.filter.icon)
-                    } description: {
-                        Text(emptyDetail)
+    }
+
+    private func installClickOutsideMonitor() {
+        guard mouseMonitor == nil else { return }
+        mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
+            guard let window = NSApp.keyWindow,
+                  let textView = window.firstResponder as? NSTextView else {
+                return event
+            }
+            let targetView: NSView = (textView.delegate as? NSTextField) ?? textView
+            let frameInWindow = targetView.convert(targetView.bounds, to: nil)
+            if !frameInWindow.insetBy(dx: -24, dy: -6).contains(event.locationInWindow) {
+                window.makeFirstResponder(nil)
+                filterFocused = false
+            }
+            return event
+        }
+    }
+
+    private func removeClickOutsideMonitor() {
+        if let monitor = mouseMonitor {
+            NSEvent.removeMonitor(monitor)
+            mouseMonitor = nil
+        }
+    }
+
+    private var inlineFilterBar: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "line.3.horizontal.decrease")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(filterFocused ? MacBeanTheme.accent : MacBeanTheme.inkTertiary)
+
+            TextField("Filter memories…", text: $query)
+                .textFieldStyle(.plain)
+                .font(.system(size: 12.5))
+                .foregroundStyle(MacBeanTheme.ink)
+                .focused($filterFocused)
+                .onExitCommand {
+                    if !query.isEmpty {
+                        query = ""
+                    } else {
+                        filterFocused = false
+                        NSApp.keyWindow?.makeFirstResponder(nil)
                     }
                 }
-            }
-        }
-        // 页脚：这一组录音一共多长（原来概览里的「录音时长」）
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !items.isEmpty {
-                VStack(spacing: 0) {
-                    Divider()
-                    Text(footer).font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                        .frame(maxWidth: .infinity).padding(.vertical, 6)
+
+            if !query.isEmpty {
+                Button {
+                    query = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 12))
+                        .foregroundStyle(MacBeanTheme.inkTertiary)
                 }
-                .background(.bar)
+                .buttonStyle(.plain)
+                .macPointerCursor()
+                .help("Clear")
             }
         }
-        } // VStack
+        .padding(.horizontal, 9)
+        .padding(.vertical, 6)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(MacBeanTheme.well.opacity(filterFocused ? 0.9 : 0.72))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(filterFocused ? MacBeanTheme.accent.opacity(0.55) : MacBeanTheme.hairline.opacity(0.5), lineWidth: filterFocused ? 1 : 0.5)
+        )
+        .padding(.horizontal, 12)
+        .padding(.top, 10)
+        .padding(.bottom, 2)
+        .background(MacBeanTheme.canvas)
+    }
+
+    private func moveSelection(by delta: Int, proxy: ScrollViewProxy) {
+        let ordered = showSilentClips ? (items + silentClips) : items
+        guard !ordered.isEmpty else { return }
+        let currentIndex = ordered.firstIndex { $0.id == selection } ?? -1
+        let nextIndex: Int
+        if currentIndex == -1 {
+            nextIndex = delta > 0 ? 0 : ordered.count - 1
+        } else {
+            nextIndex = min(max(0, currentIndex + delta), ordered.count - 1)
+        }
+        let targetId = ordered[nextIndex].id
+        selection = targetId
+        withAnimation(.easeOut(duration: 0.14)) {
+            proxy.scrollTo(targetId, anchor: .center)
+        }
     }
 
     /// Horizontal capsule filter strip at the top of Memories (replacing cluttered sidebar sub-items).
     private var filterStrip: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(LibraryStore.Filter.allCases) { f in
+            HStack(spacing: 5) {
+                ForEach(visibleFilterChips) { f in
                     let active = library.filter == f
                     let count = f == .all ? 0 : library.count(f)
                     Button {
-                        withAnimation(.easeOut(duration: 0.14)) {
-                            library.filter = f
-                        }
+                        library.filter = f
                     } label: {
                         HStack(spacing: 4) {
                             Text(f.chipLabel(heart: heart))
-                                .font(.caption.weight(active ? .semibold : .medium))
+                                .font(.system(size: 11.5, weight: active ? .semibold : .medium))
+                                .lineLimit(1)
                             if count > 0 {
                                 Text("\(count)")
-                                    .font(.caption2.monospacedDigit())
-                                    .foregroundStyle(active ? .white.opacity(0.85) : MacBeanTheme.inkTertiary)
+                                    .font(.system(size: 10.5).monospacedDigit())
+                                    .foregroundStyle(active ? .white.opacity(0.86) : MacBeanTheme.inkTertiary)
                             }
                         }
                         .foregroundStyle(active ? .white : MacBeanTheme.inkSecondary)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4.5)
                         .background(Capsule().fill(active ? MacBeanTheme.accent : MacBeanTheme.well))
                     }
                     .buttonStyle(.plain)
+                    .macPointerCursor()
                 }
             }
             .padding(.horizontal, 12)
-            .padding(.vertical, 9)
+            .padding(.vertical, 8)
+            .animation(.easeOut(duration: 0.14), value: library.filter)
         }
-        .background(MacBeanTheme.surface.opacity(0.65))
+        .background(MacBeanTheme.canvas)
     }
 
     private var footer: String {
@@ -238,24 +406,27 @@ struct RecordingRow: View {
     var uploadStatus: UploadTaskStatus? = nil
     /// 心力模式开着：设备叫「心力豆」
     var heart = false
+    var selected = false
+    var hovered = false
+    var flashed = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(MacBeanTheme.ink)
+                    .font(.system(size: 13.5, weight: .semibold))
+                    .foregroundStyle(selected ? MacBeanTheme.accent : MacBeanTheme.ink)
                     .lineLimit(1)
                 Text(subtitle)
-                    .font(.callout)
-                    .foregroundStyle(MacBeanTheme.inkSecondary)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(selected ? MacBeanTheme.ink.opacity(0.78) : MacBeanTheme.inkSecondary)
                     .lineLimit(snippet == nil ? 1 : 2)
             }
-            Spacer(minLength: 4)
+            Spacer(minLength: 6)
             VStack(alignment: .trailing, spacing: 4) {
                 Text(LibraryStore.clock(recording.duration))
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(MacBeanTheme.inkTertiary)
+                    .foregroundStyle(selected ? MacBeanTheme.accent.opacity(0.85) : MacBeanTheme.inkTertiary)
                 HStack(spacing: 4) {
                     if markCount > 0 {
                         Image(systemName: "flag.fill")
@@ -270,7 +441,21 @@ struct RecordingRow: View {
                 }
             }
         }
-        .padding(.vertical, 3)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 9)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(
+                    flashed
+                    ? MacBeanTheme.accent.opacity(0.28)
+                    : (selected ? MacBeanTheme.accent.opacity(0.12) : (hovered ? MacBeanTheme.well.opacity(0.65) : .clear))
+                )
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(selected ? MacBeanTheme.accent.opacity(0.35) : .clear, lineWidth: 0.6)
+        )
+        .macPointerCursor()
     }
 
     @ViewBuilder private func uploadIcon(_ st: UploadTaskStatus) -> some View {
@@ -384,15 +569,14 @@ struct RecordingDetail: View {
             }
             .background(MacBeanTheme.canvas)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .toolbar { toolbar }
         .onAppear {
             title = recording.title ?? ""
             if recording.downloaded && !recording.audioRemoved {
-                if let gp = globalPlayer {
-                    gp.load(recording, library: library, autoplay: false)
-                } else {
+                if globalPlayer == nil {
                     localPlayer.load(library.audioURL(recording.id))
                 }
+            } else if let gp = globalPlayer, !gp.player.playing {
+                gp.dismiss()
             }
             #if DEMO || DEBUG
             if Flavor.isFake && globalPlayer == nil {
@@ -403,12 +587,8 @@ struct RecordingDetail: View {
         }
         .task(id: recording.downloaded) { await library.loadPeaks(recording.id) }
         .onChange(of: recording.downloaded) { _, now in
-            if now && !recording.audioRemoved {
-                if let gp = globalPlayer {
-                    gp.load(recording, library: library, autoplay: false)
-                } else {
-                    localPlayer.load(library.audioURL(recording.id))
-                }
+            if now && !recording.audioRemoved, globalPlayer == nil {
+                localPlayer.load(library.audioURL(recording.id))
             }
         }
         .onDisappear {
@@ -435,9 +615,12 @@ struct RecordingDetail: View {
         let marks = MarkPlacement.byLine(library.marks(recording.id), spans: segs.map { ($0.start, $0.end) })
         let current = (isPlayerCurrent && player.playing) ? segs.firstIndex { player.time >= $0.start && player.time < $0.end + 0.3 } : nil
         return ScrollViewReader { proxy in
-            ScrollView {
+            MacQuietScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     header
+                    if let gp = globalPlayer, recording.downloaded && !recording.audioRemoved {
+                        inlinePlaybackCard(gp)
+                    }
                     SummaryCard(recording: recording, notes: library.notes)
                     FieldNotesCard(recording: recording, library: library) { offset in
                         if let gp = globalPlayer {
@@ -453,8 +636,6 @@ struct RecordingDetail: View {
                 .padding(.bottom, globalPlayer?.isActive == true ? 92 : 100)
                 .frame(maxWidth: .infinity)
             }
-            .scrollEdgeEffectStyle(.soft, for: .top)
-            .scrollEdgeEffectStyle(.soft, for: .bottom)
             .onChange(of: current) { _, i in
                 guard let i, let p = paras.firstIndex(where: { $0.contains(i) }) else { return }
                 withAnimation { proxy.scrollTo(p, anchor: .center) }
@@ -499,6 +680,56 @@ struct RecordingDetail: View {
         }
     }
 
+    private func inlinePlaybackCard(_ gp: GlobalPlayerController) -> some View {
+        let p = gp.player
+        let loaded = gp.isLoaded(recording.id)
+        let playing = gp.isPlaying(recording.id)
+        let progress = loaded && p.duration > 0 ? p.time / p.duration : 0
+
+        return MacPaperCard(padding: 12) {
+            HStack(spacing: 12) {
+                Button {
+                    gp.play(recording: recording, from: nil, library: library)
+                } label: {
+                    Image(systemName: playing ? "pause.fill" : "play.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 32, height: 32)
+                        .background(Circle().fill(MacBeanTheme.accent))
+                }
+                .buttonStyle(.plain)
+                .macPointerCursor()
+                .help(playing ? "Pause" : "Play")
+
+                WaveScrubber(peaks: library.peaks(recording.id) ?? [], progress: progress) { f in
+                    gp.load(recording, library: library, autoplay: false)
+                    p.seek(f * p.duration)
+                }
+                .frame(height: 34)
+                .macPointerCursor()
+
+                Text(loaded
+                     ? "\(LibraryStore.clock(p.time)) / \(LibraryStore.clock(p.duration))"
+                     : LibraryStore.clock(recording.duration))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(MacBeanTheme.inkSecondary)
+                    .frame(minWidth: 74, alignment: .trailing)
+
+                Button { gp.cycleRate() } label: {
+                    Text(verbatim: gp.rateLabel)
+                        .font(.caption2.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(MacBeanTheme.ink)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(MacBeanTheme.well))
+                }
+                .buttonStyle(.plain)
+                .macPointerCursor()
+                .help("Playback speed")
+            }
+        }
+    }
+
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(meta).font(.callout).foregroundStyle(.secondary)
@@ -520,6 +751,10 @@ struct RecordingDetail: View {
                     .help("Double-click to rename")
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityAction(named: Text("Rename")) { startEditing() }
+            }
+            if recording.downloaded {
+                actionRow
+                    .padding(.top, 6)
             }
         }
         .background {
@@ -561,70 +796,99 @@ struct RecordingDetail: View {
         editingTitle = false
     }
 
-    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        // 一组：这条录音的主操作（带文字）；另一组：共享（导出、拷贝、存笔记）
-        ToolbarItemGroup(placement: .primaryAction) {
-            if recording.downloaded {
-                if recording.transcribed && !recording.isDictation {
-                    SummariseButton(recording: recording, notes: library.notes)
-                        .labelStyle(.titleAndIcon)
+    private var actionRow: some View {
+        HStack(spacing: 8) {
+            if recording.transcribed && !recording.isDictation {
+                SummariseButton(recording: recording, notes: library.notes)
+                    .font(.caption.weight(.medium))
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .macPointerCursor()
+            }
+
+            if let p = library.transcribing[recording.id] {
+                ProgressView(value: p) { Text("Transcribing…").font(.caption) }
+                    .frame(width: 130)
+            } else if !recording.transcribed && !recording.audioRemoved {
+                Button { Task { await library.transcribe(recording.id) } } label: {
+                    Label("Transcribe", systemImage: "text.bubble")
+                        .font(.caption.weight(.medium))
                 }
-                if let p = library.transcribing[recording.id] {
-                    ProgressView(value: p) { Text("Transcribing…") }.frame(width: 140)
-                } else if !recording.audioRemoved {
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .macPointerCursor()
+            }
+
+            Button {
+                ContextExporter.copy(ContextExporter.exportRecording(recording, library: library))
+                withAnimation { copiedAI = true }
+                Task {
+                    try? await Task.sleep(for: .seconds(1.8))
+                    withAnimation { copiedAI = false }
+                }
+            } label: {
+                Label(copiedAI ? "Copied" : "Copy for AI", systemImage: copiedAI ? "checkmark" : "doc.on.doc")
+                    .font(.caption.weight(.medium))
+            }
+            .buttonStyle(.bordered)
+            .tint(copiedAI ? MacBeanTheme.sage : MacBeanTheme.accent)
+            .controlSize(.small)
+            .macPointerCursor()
+            .help("Copy summary, notes, and transcript for AI")
+
+            Menu {
+                Button("Copy transcript") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(library.readingLines(recording.id).filter { !$0.isEmpty }.joined(separator: "\n"),
+                                                   forType: .string)
+                }.disabled(!recording.transcribed)
+                Divider()
+                Button("Export transcript as Markdown…") { library.exportMarkdown(recording.id) }.disabled(!recording.transcribed)
+                Button("Export audio (Ogg Opus)…") { library.exportAudio(recording.id) }.disabled(recording.audioRemoved)
+                Button("Save note to folder") { saveNote = true }.disabled(!library.notes.canSummarize(recording))
+                if library.settings.webhookURL != nil && !recording.audioRemoved {
+                    Divider()
+                    let isFailed = library.uploads.status(for: recording.id)?.isFailed == true
+                    Button(isFailed ? "Retry upload" : "Upload now") {
+                        library.uploads.enqueueIfEnabled(recording.id, force: true)
+                    }
+                }
+            } label: {
+                Label("Share", systemImage: "square.and.arrow.up")
+                    .font(.caption.weight(.medium))
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .fixedSize()
+            .macPointerCursor()
+            .help("Share or export")
+
+            Menu {
+                if recording.transcribed && !recording.audioRemoved {
                     Button { Task { await library.transcribe(recording.id) } } label: {
-                        Label(recording.transcribed ? "Transcribe again" : "Transcribe", systemImage: "text.bubble")
-                    }
-                    .labelStyle(.titleAndIcon)
-                    .help(recording.transcribed ? "Transcribe again" : "Transcribe")
-                }
-            }
-        }
-        ToolbarItem(placement: .primaryAction) {
-            if recording.downloaded {
-                Button {
-                    ContextExporter.copy(ContextExporter.exportRecording(recording, library: library))
-                    withAnimation { copiedAI = true }
-                    Task {
-                        try? await Task.sleep(for: .seconds(1.8))
-                        withAnimation { copiedAI = false }
-                    }
-                } label: {
-                    Label(copiedAI ? "Copied" : "Copy for AI", systemImage: copiedAI ? "checkmark" : "doc.on.doc")
-                }
-                .help("Copy summary, notes, and transcript for AI")
-            }
-        }
-        ToolbarItem(placement: .primaryAction) {
-            if recording.downloaded {
-                Menu {
-                    Button("Copy for AI (Markdown)") {
-                        ContextExporter.copy(ContextExporter.exportRecording(recording, library: library))
-                    }
-                    Button("Copy transcript") {
-                        NSPasteboard.general.clearContents()
-                        // 跟着「去掉语气词」的设置
-                        NSPasteboard.general.setString(library.readingLines(recording.id).filter { !$0.isEmpty }.joined(separator: "\n"),
-                                                       forType: .string)
-                    }.disabled(!recording.transcribed)
-                    Divider()
-                    Button("Export transcript as Markdown…") { library.exportMarkdown(recording.id) }.disabled(!recording.transcribed)
-                    Button("Export audio (Ogg Opus)…") { library.exportAudio(recording.id) }.disabled(recording.audioRemoved)
-                    Button("Save note to folder") { saveNote = true }.disabled(!library.notes.canSummarize(recording))
-                    if library.settings.webhookURL != nil && !recording.audioRemoved {
-                        Divider()
-                        let isFailed = library.uploads.status(for: recording.id)?.isFailed == true
-                        Button(isFailed ? "Retry upload" : "Upload now") {
-                            library.uploads.enqueueIfEnabled(recording.id, force: true)
-                        }
+                        Label("Transcribe again", systemImage: "text.bubble")
                     }
                     Divider()
-                    Button("Show in Finder") { library.showInFinder(recording) }
-                } label: {
-                    Label("Share", systemImage: "square.and.arrow.up")
                 }
-                .help("Share or export")
+                Button { startEditing() } label: {
+                    Label("Rename", systemImage: "pencil")
+                }
+                Button { library.showInFinder(recording) } label: {
+                    Label("Show in Finder", systemImage: "folder")
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.caption.weight(.semibold))
+                    .frame(width: 14, height: 14)
             }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .macPointerCursor()
+            .help("More")
+
+            Spacer(minLength: 0)
         }
     }
 
@@ -821,8 +1085,8 @@ struct LibraryHome: View {
             Image(systemName: "waveform.circle").font(.system(size: 44)).foregroundStyle(.tertiary)
             Text("Select a recording").font(.title3.weight(.semibold))
             VStack(alignment: .leading, spacing: 8) {
-                Label("Press your bean’s button to dictate into any app", systemImage: "keyboard")
-                Label("Shortcut: \(settings.hotkeyLabel)", systemImage: "command")
+                Label("Press your bean’s button to start recording", systemImage: "record.circle")
+                Label("Select OpenBean Microphone in any voice app to use your bean as a Mac mic", systemImage: "waveform.and.mic")
                 Label("Sync brings recordings to this Mac and transcribes them", systemImage: "arrow.triangle.2.circlepath")
             }
             .font(.callout).foregroundStyle(.secondary)

@@ -10,7 +10,7 @@ struct StartMacBeanRecordingIntent: AppIntent {
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let model = await MainActor.run { AppModel.shared }
-        await MainActor.run { model.dictation.ignoreNextStart = true }
+        await MainActor.run { model.virtualMic.ignoreNextButtonStart = true }
         await model.device.startRecording()
         await model.device.refreshInfo()
         return .result(dialog: "Recording started on your bean.")
@@ -43,7 +43,7 @@ struct ToggleMacBeanRecordingIntent: AppIntent {
             await model.device.refreshInfo()
             return .result(dialog: "Recording stopped.")
         } else {
-            await MainActor.run { model.dictation.ignoreNextStart = true }
+            await MainActor.run { model.virtualMic.ignoreNextButtonStart = true }
             await model.device.startRecording()
             await model.device.refreshInfo()
             return .result(dialog: "Recording started.")
@@ -114,15 +114,16 @@ struct OpenBeanMacShortcuts: AppShortcutsProvider {
             shortTitle: "Toggle Recording",
             systemImageName: "record.circle"
         )
-        AppShortcut(
-            intent: ToggleMacVoiceTypingIntent(),
-            phrases: [
-                "Toggle voice typing in \(.applicationName)",
-                "Start voice typing with \(.applicationName)"
-            ],
-            shortTitle: "Voice Typing",
-            systemImageName: "mic.fill"
-        )
+        // Legacy built-in voice typing shortcut disabled.
+        // AppShortcut(
+        //     intent: ToggleMacVoiceTypingIntent(),
+        //     phrases: [
+        //         "Toggle voice typing in \(.applicationName)",
+        //         "Start voice typing with \(.applicationName)"
+        //     ],
+        //     shortTitle: "Voice Typing",
+        //     systemImageName: "mic.fill"
+        // )
         AppShortcut(
             intent: ToggleVirtualMicIntent(),
             phrases: [

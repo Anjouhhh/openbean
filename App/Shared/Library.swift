@@ -84,13 +84,15 @@ final class LibraryStore {
         case all, onRecorder, untranscribed, todos, marked
         var id: String { rawValue }
         /// 过滤选项（不含「全部」：点「全部」或「记忆」本身就是全部）
-        static let actionable: [Filter] = [.onRecorder, .untranscribed, .todos, .marked]
+        static let actionable: [Filter] = [.todos, .marked, .onRecorder, .untranscribed]
+        /// 筛选胶囊顺序：内容筛选优先，临时状态（未同步 / 待转写）在后
+        static let chipOrder: [Filter] = [.all, .todos, .marked, .onRecorder, .untranscribed]
         /// 筛选胶囊短标签
         func chipLabel(heart: Bool) -> LocalizedStringKey {
             switch self {
             case .all: return "All"
-            case .onRecorder: return "On Bean"
-            case .untranscribed: return "Waiting"
+            case .onRecorder: return "Unsynced"
+            case .untranscribed: return "Untranscribed"
             case .todos: return "To-Dos"
             case .marked: return "Marked"
             }
@@ -100,8 +102,8 @@ final class LibraryStore {
             #if os(macOS)
             switch self {
             case .all: return "Memories"
-            case .onRecorder: return "On Bean"
-            case .untranscribed: return "Waiting"
+            case .onRecorder: return "Unsynced"
+            case .untranscribed: return "Untranscribed"
             case .todos: return "To-Dos"
             case .marked: return "Marked"
             }
@@ -117,7 +119,7 @@ final class LibraryStore {
         }
         var icon: String {
             switch self {
-            case .all: return "waveform"
+            case .all: return "rectangle.stack"
             case .onRecorder: return "arrow.down.circle"
             case .untranscribed: return "text.bubble"
             case .todos: return "checklist"
@@ -1030,8 +1032,8 @@ final class LibraryStore {
 
     /// 语音输入结束后删掉这次用的设备文件。只删 App 为语音输入新建的文件（规则见 DictationDeletePolicy），
     /// 不需要本机副本。失败只写日志，不打扰用户；删成功后 merge 会把这条去掉（设备上没有、本机也没下载）。
-    func deleteDictationFile(_ e: DictationDeletePolicy.Evidence) async {
-        guard settings.deleteDictationAudio else { return }
+    func deleteDictationFile(_ e: DictationDeletePolicy.Evidence, bypassSetting: Bool = false) async {
+        guard bypassSetting || settings.deleteDictationAudio else { return }
         let id = e.fileId
         // 先只看证据（设备时长、录音状态到了设备上再用最新的查），证据不够就不占连接
         if let refusal = DictationDeletePolicy.check(e, deviceSeconds: 0, sessionSeconds: 0, recorderRecording: false, busy: false) {

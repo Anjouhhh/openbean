@@ -283,7 +283,7 @@ final class Settings {
                               "notifyOnLeftBehind": true, "notifyOnLowBattery": true,
                               "paragraphGap": 2.5, "sentencePause": 0.8,
                               "autoTranscribe": true, "cleanTranscripts": true,
-                              "onboardingDone": false, "buttonDictates": true, "readySound": true,
+                              "onboardingDone": false, "buttonDictates": false, "readySound": true,
                               "keepHistory": true, "autoSync": true, "summarizeRecordings": false,
                               "notesEnabled": false, "notesFolder": "", "dayStartHour": 4,
                               "diaryFolder": "",
@@ -295,7 +295,7 @@ final class Settings {
             "virtualMicAutoStart": true,
             "virtualMicAutoDelete": true,
             "virtualMicGain": 2.0,
-            "virtualMicShowHUD": true,
+            "virtualMicShowHUD": false,
             "externalVoiceShortcut": ExternalVoiceShortcut.optionSpace.rawValue,
         ])
         #endif
@@ -333,17 +333,20 @@ final class Settings {
         virtualMicGain = min(3.0, max(1.0, d.double(forKey: "virtualMicGain")))
         virtualMicShowHUD = d.bool(forKey: "virtualMicShowHUD")
         externalVoiceShortcut = ExternalVoiceShortcut(rawValue: d.string(forKey: "externalVoiceShortcut") ?? "") ?? .optionSpace
-        if let rawAction = d.string(forKey: "beanButtonAction"), let action = BeanButtonAction(rawValue: rawAction) {
-            beanButtonAction = action
-        } else {
-            beanButtonAction = d.bool(forKey: "buttonDictates") ? .voiceTyping : .recordOnly
+        if d.string(forKey: "beanButtonAction") != BeanButtonAction.recordOnly.rawValue {
+            // Migrate legacy .voiceTyping / .macShortcut values to .recordOnly.
+            d.set(BeanButtonAction.recordOnly.rawValue, forKey: "beanButtonAction")
         }
+        beanButtonAction = .recordOnly
         #endif
         autoTranscribe = d.bool(forKey: "autoTranscribe")
         cleanTranscripts = d.bool(forKey: "cleanTranscripts")
         autoSync = d.bool(forKey: "autoSync")
         onboardingDone = d.bool(forKey: "onboardingDone")
         buttonDictates = d.bool(forKey: "buttonDictates")
+        #if os(macOS)
+        buttonDictates = false
+        #endif
         readySound = d.bool(forKey: "readySound")
         keepHistory = d.bool(forKey: "keepHistory")
         dayStartHour = d.integer(forKey: "dayStartHour")
@@ -446,8 +449,11 @@ enum Flavor {
 /// What happens when the user presses the physical button on the bean.
 enum BeanButtonAction: String, CaseIterable, Identifiable {
     case recordOnly
-    case voiceTyping
+    case voiceTyping // Kept for decoding legacy UserDefaults values; migrated to .recordOnly on macOS.
     case macShortcut
+
+    /// Actions exposed in the macOS UI (physical bean button is strictly for recording).
+    static let activeCases: [BeanButtonAction] = [.recordOnly]
 
     var id: String { rawValue }
 

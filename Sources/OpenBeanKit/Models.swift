@@ -9,8 +9,8 @@ public enum DeviceColor: Equatable, Sendable {
 
     public init(raw: UInt8) {
         switch raw {
-        case 0: self = .black
-        case 1: self = .white
+        case 0, 0x30, 0x31: self = .black // binary 0, ASCII '0' / '1' (D3200G11/Z11)
+        case 1, 2, 0x32: self = .white    // binary 1 / 2, ASCII '2' (D3200G21/Z21 Pearl White)
         default: self = .other(raw)
         }
     }
@@ -82,13 +82,20 @@ public struct DeviceInfo: CustomStringConvertible {
         if o + 5 <= end { wifiFirmware = ascii(take(5)) }
     }
 
+    /// The charging case has no BLE radio of its own and only reports live charging state
+    /// over pogo pins while the bean is seated in the case (`micCharging == true`).
+    /// When the bean is out of the case, `caseCharging` in `01/01` may remain stale.
+    public var isCaseActivelyCharging: Bool {
+        micCharging && caseCharging
+    }
+
     public var description: String {
         func pct(_ v: Int?) -> String { v.map { "\($0)%" } ?? "?" }
         let usedMB = Double(Int(totalKB) - Int(freeKB)) / 1024
         return """
         固件      \(firmware)（盒子 \(caseFirmware)，Wi‑Fi \(wifiFirmware)）
         序列号    \(serial)
-        电量      录音豆 \(pct(micBattery))\(micCharging ? " 充电中" : "")，盒子 \(pct(caseBattery))\(caseCharging ? " 充电中" : "")
+        电量      录音豆 \(pct(micBattery))\(micCharging ? " 充电中" : "")，盒子 \(pct(caseBattery))\(isCaseActivelyCharging ? " 充电中" : "")
         存储      已用 \(String(format: "%.1f", usedMB)) MB / 共 \(String(format: "%.1f", Double(totalKB) / 1024)) MB
         盒子 MAC  \(caseMac)
         录音中    \(recording.map { $0 ? "是" : "否" } ?? "?")

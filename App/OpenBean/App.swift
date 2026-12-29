@@ -32,6 +32,16 @@ final class AppModel {
     lazy var updater = Updater()
     private var wakeObserver: NSObjectProtocol?
 
+    /// True when the bean is temporarily streaming audio only for OpenBean Microphone (not a user recording).
+    var isVirtualMicStreamingOnly: Bool {
+        virtualMic.isActive && !virtualMic.listeningIn
+    }
+
+    /// True only when the user is actively recording a personal memory (not temporary virtual-mic streaming).
+    var isUserRecording: Bool {
+        (device.isRecording || device.info?.recording == true) && !isVirtualMicStreamingOnly
+    }
+
     func start() {
         #if DEMO
         DemoController.shared.start(self)
@@ -40,7 +50,8 @@ final class AppModel {
         nav.goHome(settings.mode)
         models.check()
         models.onReady = { [weak self] in
-            self?.dictation.loadRecognizer()
+            // Legacy built-in voice typing disabled: OpenBean acts strictly as a virtual microphone input source.
+            // self?.dictation.loadRecognizer()
             Task { await self?.library.transcribePendingIfNeeded() }
         }
         let canTranscribeNow = settings.transcriptionEngine == .cloudAPI ? settings.cloudASRURL != nil : models.state == .ready
@@ -51,7 +62,8 @@ final class AppModel {
             }
         }
         device.onEvent = { [weak self] e in
-            self?.dictation.handle(e)
+            // Legacy built-in voice typing disabled: prevent physical bean button from starting built-in dictation.
+            // self?.dictation.handle(e)
             self?.virtualMic.handle(e)
             self?.autoSync.handle(e)
         }
@@ -69,33 +81,35 @@ final class AppModel {
                 }
             }
         }
-        dictation.onStarted = { [weak self] id in self?.library.markDictation(id) }
-        // 先删这次语音输入的设备文件（占着连接），再让暂停的同步继续
-        dictation.onFinished = { [weak self] evidence in
-            Task { @MainActor in
-                if let evidence { await self?.library.deleteDictationFile(evidence) }
-                self?.library.resumeIfNeeded()
-            }
-        }
-        dictation.cleanupRunning = { [weak self] in self?.library.deletingFromRecorder != nil }
-        dictation.syncBlocksDictation = { [weak self] in self?.library.dictationBlockMessage() }
-        dictation.stopVirtualMicIfNeeded = { [weak self] in
-            if let vm = self?.virtualMic, vm.isActive {
-                await vm.stop()
-            }
-        }
-        dictation.onEntry = { [weak self] in self?.log.add($0) }
-        Hotkey.shared.onPress = { [weak self] in
-            guard let self else { return }
-            guard self.device.isReady else { Log.write("按了快捷键，但录音豆没连上"); return }
-            Log.write("快捷键 \(self.settings.hotkeyLabel)")
-            Task { await self.dictation.toggle() }
-        }
-        Hotkey.shared.register(settings.hotkeyKey)
-        settings.onHotkeyChange = { [weak self] in
-            guard let self else { return }
-            Hotkey.shared.register(self.settings.hotkeyKey)
-        }
+        // Legacy built-in voice typing & global hotkey disabled so OpenBean never conflicts
+        // with external voice apps (Doubao, WeType, macOS Dictation) or steals ⌥ Space.
+        // dictation.onStarted = { [weak self] id in self?.library.markDictation(id) }
+        // // 先删这次语音输入的设备文件（占着连接），再让暂停的同步继续
+        // dictation.onFinished = { [weak self] evidence in
+        //     Task { @MainActor in
+        //         if let evidence { await self?.library.deleteDictationFile(evidence) }
+        //         self?.library.resumeIfNeeded()
+        //     }
+        // }
+        // dictation.cleanupRunning = { [weak self] in self?.library.deletingFromRecorder != nil }
+        // dictation.syncBlocksDictation = { [weak self] in self?.library.dictationBlockMessage() }
+        // dictation.stopVirtualMicIfNeeded = { [weak self] in
+        //     if let vm = self?.virtualMic, vm.isActive {
+        //         await vm.stop()
+        //     }
+        // }
+        // dictation.onEntry = { [weak self] in self?.log.add($0) }
+        // Hotkey.shared.onPress = { [weak self] in
+        //     guard let self else { return }
+        //     guard self.device.isReady else { Log.write("按了快捷键，但录音豆没连上"); return }
+        //     Log.write("快捷键 \(self.settings.hotkeyLabel)")
+        //     Task { await self.dictation.toggle() }
+        // }
+        // Hotkey.shared.register(settings.hotkeyKey)
+        // settings.onHotkeyChange = { [weak self] in
+        //     guard let self else { return }
+        //     Hotkey.shared.register(self.settings.hotkeyKey)
+        // }
         settings.onDockPolicyChange = {
             syncActivationPolicy()
         }
@@ -104,7 +118,8 @@ final class AppModel {
         device.start()
         virtualMic.startMonitoring()
         uploads.startMonitoringNetwork()
-        hud.start()
+        // Floating bottom HUD capsule disabled so it never overlaps external voice apps (WeType, Doubao, etc.).
+        // hud.start()
         glossaryBackfill.start()
         // 「认出我的声音」：补算还没判定过的录音（开着才做）
         library.speakers.models = models
@@ -145,12 +160,13 @@ final class AppModel {
         let path = ([url.host ?? ""] + url.pathComponents.filter { $0 != "/" }).joined(separator: "/")
         Log.write("链接 \(url.absoluteString)")
         switch path {
-        case "dictate/toggle", "dictate":
-            Task { await dictation.toggle() }
-        case "dictate/start":
-            if dictation.phase == .idle { Task { await dictation.toggle() } }
-        case "dictate/stop":
-            if dictation.phase != .idle { Task { await dictation.toggle() } }
+        // Legacy built-in voice typing URLs disabled.
+        // case "dictate/toggle", "dictate":
+        //     Task { await dictation.toggle() }
+        // case "dictate/start":
+        //     if dictation.phase == .idle { Task { await dictation.toggle() } }
+        // case "dictate/stop":
+        //     if dictation.phase != .idle { Task { await dictation.toggle() } }
         case "mic/toggle", "mic":
             Task { await virtualMic.toggle() }
         case "mic/start":
@@ -381,16 +397,21 @@ struct OpenBeanCommands: Commands {
                 model.openMain?()
             }
             .keyboardShortcut("2", modifiers: .command)
+            Button("Record") {
+                model.nav.section = .record
+                model.openMain?()
+            }
+            .keyboardShortcut("3", modifiers: .command)
             Button("Microphone") {
                 model.nav.section = .dictation
                 model.openMain?()
             }
-            .keyboardShortcut("3", modifiers: .command)
+            .keyboardShortcut("4", modifiers: .command)
             Button("Bean Hardware") {
                 model.nav.section = .recorder
                 model.openMain?()
             }
-            .keyboardShortcut("4", modifiers: .command)
+            .keyboardShortcut("5", modifiers: .command)
             Divider()
             Button("Go to Today") {
                 model.nav.day = nil
@@ -424,14 +445,17 @@ struct OpenBeanCommands: Commands {
             .disabled(!model.player.isActive)
         }
         CommandMenu("Bean") {
-            let isRecording = model.device.isRecording || model.device.info?.recording == true
+            let isRecording = model.isUserRecording
             Button(isRecording ? "Stop Recording" : "Start Recording") {
                 Task {
                     if isRecording {
                         await model.device.stopRecording()
                         await model.device.refreshInfo()
                     } else {
-                        model.dictation.ignoreNextStart = true
+                        if model.isVirtualMicStreamingOnly {
+                            await model.virtualMic.stop()
+                        }
+                        model.virtualMic.ignoreNextButtonStart = true
                         await model.device.startRecording()
                         await model.device.refreshInfo()
                     }
@@ -440,15 +464,11 @@ struct OpenBeanCommands: Commands {
             .keyboardShortcut("r", modifiers: [.command, .option])
             .disabled(!model.device.isReady)
 
-            Button(model.virtualMic.isActive ? "Stop OpenBean Microphone" : "Start OpenBean Microphone") {
-                Task { await model.virtualMic.toggle() }
-            }
-            .disabled(!model.device.isReady && !model.virtualMic.isActive)
-
-            Button(model.dictation.phase == .idle ? "Start Voice Typing" : "Stop Voice Typing") {
-                Task { await model.dictation.toggle() }
-            }
-            .disabled(!model.device.isReady && model.dictation.phase == .idle)
+            // Legacy built-in voice typing menu item disabled.
+            // Button(model.dictation.phase == .idle ? "Start Voice Typing" : "Stop Voice Typing") {
+            //     Task { await model.dictation.toggle() }
+            // }
+            // .disabled(!model.device.isReady && model.dictation.phase == .idle)
 
             Divider()
             Button("Open Bean Hardware") {
@@ -526,8 +546,12 @@ struct MenuIcon: View {
 
     private var state: BeanArt.State { Self.state(device: device, dictation: dictation) }
 
-    static func state(device: DeviceController, dictation: Dictation) -> BeanArt.State {
-        if dictation.phase == .listening || dictation.phase == .starting { return .listening }
+    static func state(device: DeviceController, dictation: Dictation, virtualMic: VirtualMicController? = nil) -> BeanArt.State {
+        let virtualMicOnly = virtualMic?.isActive == true && virtualMic?.listeningIn == false
+        let userRecording = (device.isRecording || device.info?.recording == true) && !virtualMicOnly
+        if dictation.phase == .listening || dictation.phase == .starting || userRecording {
+            return .listening
+        }
         guard device.state == .ready else { return .disconnected }
         return device.activity == .syncing ? .syncing : .connected
     }

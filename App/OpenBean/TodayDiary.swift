@@ -50,8 +50,9 @@ enum TodayTodos {
 struct TodayConversationBlock: View {
     let recording: Recording
     let conversation: Conversation
+    var isSelected: Bool = false
+    var isHovered: Bool = false
     let open: () -> Void
-    @State private var hover = false
 
     var body: some View {
         let s = conversation.summary
@@ -60,7 +61,7 @@ struct TodayConversationBlock: View {
                 VStack(alignment: .trailing, spacing: 2) {
                     Text((conversation.wallApprox ? "~" : "") + conversation.wallStart.formatted(date: .omitted, time: .shortened))
                         .font(.callout.monospacedDigit())
-                        .foregroundStyle(MacBeanTheme.ink)
+                        .foregroundStyle(isSelected ? MacBeanTheme.accent : MacBeanTheme.ink)
                     Text(LibraryStore.clock(conversation.duration))
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(MacBeanTheme.inkTertiary)
@@ -98,14 +99,27 @@ struct TodayConversationBlock: View {
                     .padding(.top, 2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(isSelected ? MacBeanTheme.accent : MacBeanTheme.inkTertiary)
+                    .padding(.top, 4)
+                    .opacity(isHovered || isSelected ? 1 : 0)
             }
-            .contentShape(Rectangle())
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(isSelected
+                          ? MacBeanTheme.accent.opacity(0.09)
+                          : (isHovered ? MacBeanTheme.well.opacity(0.65) : Color.clear))
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .animation(.easeOut(duration: 0.14), value: isHovered)
+            .animation(.easeOut(duration: 0.16), value: isSelected)
         }
         .buttonStyle(.plain)
-        .onHover { hover = $0 }
-        .background(hover ? MacBeanTheme.well.opacity(0.45) : Color.clear)
-        .help("Open in Library")
-        .accessibilityHint(Text("Open in Library"))
+        .macPointerCursor()
     }
 }
 

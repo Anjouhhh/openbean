@@ -98,8 +98,16 @@ struct GlobalMiniPlayerBar: View {
     private var controller: GlobalPlayerController { model.player }
     private var player: PlayerModel { controller.player }
 
+    @MainActor
+    static func isVisible(for model: AppModel) -> Bool {
+        guard let rec = model.player.activeRecording else { return false }
+        if model.nav.section == .library && model.library.selection == rec.id { return false }
+        if model.nav.section == .heart && model.nav.inspectedRecordingId == rec.id { return false }
+        return true
+    }
+
     var body: some View {
-        if let rec = controller.activeRecording {
+        if Self.isVisible(for: model), let rec = controller.activeRecording {
             HStack(spacing: 12) {
                 Button { controller.toggle() } label: {
                     Image(systemName: player.playing ? "pause.fill" : "play.fill")
@@ -109,6 +117,7 @@ struct GlobalMiniPlayerBar: View {
                         .background(Circle().fill(MacBeanTheme.accent))
                 }
                 .buttonStyle(.plain)
+                .macPointerCursor()
                 .help(player.playing ? "Pause (⌥ Space)" : "Play (⌥ Space)")
 
                 HStack(spacing: 2) {
@@ -119,6 +128,7 @@ struct GlobalMiniPlayerBar: View {
                             .frame(width: 24, height: 24)
                     }
                     .buttonStyle(.plain)
+                    .macPointerCursor()
                     .help("Back 5 seconds")
 
                     Button { controller.skip(by: 15) } label: {
@@ -128,6 +138,7 @@ struct GlobalMiniPlayerBar: View {
                             .frame(width: 24, height: 24)
                     }
                     .buttonStyle(.plain)
+                    .macPointerCursor()
                     .help("Forward 15 seconds")
                 }
 
@@ -146,6 +157,7 @@ struct GlobalMiniPlayerBar: View {
                                 .lineLimit(1)
                         }
                         .buttonStyle(.plain)
+                        .macPointerCursor()
 
                         Spacer(minLength: 8)
 
@@ -175,6 +187,7 @@ struct GlobalMiniPlayerBar: View {
                         .background(Capsule().fill(MacBeanTheme.well))
                 }
                 .buttonStyle(.plain)
+                .macPointerCursor()
                 .help("Playback speed")
 
                 Button { controller.dismiss() } label: {
@@ -184,6 +197,7 @@ struct GlobalMiniPlayerBar: View {
                         .frame(width: 24, height: 24)
                 }
                 .buttonStyle(.plain)
+                .macPointerCursor()
                 .help("Close player")
             }
             .padding(.leading, 10)

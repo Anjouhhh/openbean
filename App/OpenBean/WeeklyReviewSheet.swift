@@ -23,7 +23,8 @@ struct WeeklyReviewSheet: View {
         let totalRecordings = digests.reduce(0) { $0 + $1.recordings.count }
         let totalSeconds = digests.reduce(0.0) { $0 + $1.recordings.reduce(0) { $0 + $1.duration } }
         let totalMarks = digests.reduce(0) { $0 + $1.recordings.reduce(0) { $0 + library.marks($1.id).count } }
-        let totalDictations = digests.reduce(0) { $0 + $1.dictation.count }
+        // Legacy built-in voice typing stat tile disabled.
+        // let totalDictations = digests.reduce(0) { $0 + $1.dictation.count }
         let allOpenTodos = digests.flatMap { d in
             TodayTodos.items(d, library: library).filter { !library.notes.isDone($0.recording.id, $0.text) }
         }
@@ -60,10 +61,12 @@ struct WeeklyReviewSheet: View {
                 .buttonStyle(.bordered)
                 .tint(copied ? MacBeanTheme.sage : MacBeanTheme.accent)
                 .controlSize(.small)
+                .macPointerCursor()
 
                 Button("Done") { dismiss() }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.small)
+                    .macPointerCursor()
             }
             .padding(.horizontal, 24)
             .padding(.vertical, 18)
@@ -71,14 +74,14 @@ struct WeeklyReviewSheet: View {
 
             MacHairline()
 
-            ScrollView {
+            MacQuietScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     // Stats row
                     HStack(spacing: 12) {
                         statTile(title: "Captured", value: formatDuration(totalSeconds), icon: "waveform", tint: MacBeanTheme.accent)
                         statTile(title: "Recordings", value: "\(totalRecordings)", icon: "circle.grid.2x2", tint: MacBeanTheme.slate)
                         statTile(title: "Marked", value: "\(totalMarks)", icon: "flag.fill", tint: MacBeanTheme.ochre)
-                        statTile(title: "Voice typing", value: "\(totalDictations)", icon: "mic.fill", tint: MacBeanTheme.sage)
+                        // statTile(title: "Voice typing", value: "\(totalDictations)", icon: "mic.fill", tint: MacBeanTheme.sage)
                     }
 
                     // Open To-Dos
@@ -149,6 +152,7 @@ struct WeeklyReviewSheet: View {
                                             .contentShape(Rectangle())
                                         }
                                         .buttonStyle(.plain)
+                                        .macPointerCursor()
                                         if idx < diaryDays.count - 1 {
                                             MacHairline(leading: 16)
                                         }

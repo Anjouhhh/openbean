@@ -57,20 +57,13 @@ struct MacBeanHardwareGlyph: View {
 
     var body: some View {
         ZStack {
-            if mode == .recording || mode == .searching || mode == .syncing {
-                Circle()
-                    .fill(statusColor.opacity(pulse ? 0.22 : 0.06))
-                    .frame(width: size * 1.18, height: size * 1.18)
-                    .scaleEffect(pulse ? 1.07 : 0.94)
-            }
-
             if mode == .inCase || mode == .syncing {
                 dockedHardware
             } else {
                 soloHardware
             }
         }
-        .frame(width: size * 1.18, height: size * 1.18)
+        .frame(width: size * 1.06, height: size * 1.06)
         .overlay(alignment: .bottomTrailing) {
             if size <= 48 {
                 Circle()
@@ -80,7 +73,7 @@ struct MacBeanHardwareGlyph: View {
                         Circle().strokeBorder(MacBeanTheme.surface, lineWidth: 1.5)
                     }
                     .shadow(color: statusColor.opacity(mode == .disconnected ? 0 : 0.45), radius: 2.5)
-                    .offset(x: -size * 0.04, y: -size * 0.04)
+                    .offset(x: -size * 0.02, y: -size * 0.02)
             }
         }
         .onAppear {
@@ -121,7 +114,10 @@ struct MacBeanHardwareGlyph: View {
     }
 
     private var soloHardware: some View {
-        Image(finish.soloImageName)
+        let ledX: CGFloat = finish == .pearl ? -size * 0.0252 : -size * 0.0124
+        let ledY: CGFloat = finish == .pearl ? -size * 0.0483 : -size * 0.0501
+
+        return Image(finish.soloImageName)
             .resizable()
             .interpolation(.high)
             .scaledToFit()
@@ -129,22 +125,34 @@ struct MacBeanHardwareGlyph: View {
             .opacity(mode == .disconnected ? 0.55 : 1.0)
             .shadow(color: .black.opacity(mode == .disconnected ? 0.08 : 0.22), radius: size * 0.08, x: 0, y: size * 0.04)
             .overlay {
-                if mode == .recording {
-                    // Subtle LED pinhole bloom on top rim of the physical bean
-                    Circle()
-                        .fill(MacBeanTheme.signal)
-                        .frame(width: max(5, size * 0.095), height: max(5, size * 0.095))
-                        .shadow(color: MacBeanTheme.signal.opacity(pulse ? 0.95 : 0.5), radius: size * 0.08)
-                        .offset(y: -size * 0.28)
+                if mode == .recording && size > 48 {
+                    // Exact LED pinhole coordinates measured from the 600×600 studio PNGs.
+                    ZStack {
+                        Circle()
+                            .fill(MacBeanTheme.signal.opacity(pulse ? 0.50 : 0.18))
+                            .frame(width: size * 0.075, height: size * 0.075)
+                            .blur(radius: size * 0.018)
+                        Circle()
+                            .fill(MacBeanTheme.signal)
+                            .frame(width: max(3.5, size * 0.024), height: max(3.5, size * 0.024))
+                    }
+                    .offset(x: ledX, y: ledY)
                 }
             }
     }
 
     /// Compute live display mode from shared controllers.
     @MainActor
-    static func mode(device: DeviceController, library: LibraryStore, dictation: Dictation? = nil) -> Mode {
+    static func mode(
+        device: DeviceController,
+        library: LibraryStore,
+        dictation: Dictation? = nil,
+        virtualMic: VirtualMicController? = nil
+    ) -> Mode {
         if device.bindingRequired { return .attention }
-        if dictation?.phase == .listening || dictation?.phase == .starting || device.isRecording || device.info?.recording == true {
+        let virtualMicOnly = virtualMic?.isActive == true && virtualMic?.listeningIn == false
+        let userRecording = (device.isRecording || device.info?.recording == true) && !virtualMicOnly
+        if dictation?.phase == .listening || dictation?.phase == .starting || userRecording {
             return .recording
         }
         switch device.state {

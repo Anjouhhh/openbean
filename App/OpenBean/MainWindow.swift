@@ -8,15 +8,16 @@ import SwiftUI
 // MARK: - 导航
 
 enum MainSection: String, CaseIterable, Identifiable, Hashable {
-    case heart, library, dictation, recorder, settings
+    case heart, library, record, dictation, recorder, settings
     var id: String { rawValue }
-    /// 侧栏仅保留三个纯净的核心空间：Today（⌘1）、Memories（⌘2）、Microphone（⌘3）。
-    /// 硬件详情通过底部卡片弹窗打开（⌘4），设置通过原生 Settings 窗口打开（⌘,）。
-    static let pages: [MainSection] = [.heart, .library, .dictation]
+    /// 侧栏核心空间：Today（⌘1）、Memories（⌘2）、Record（⌘3）、Microphone（⌘4）。
+    /// 硬件详情通过底部卡片打开（⌘5），设置通过原生 Settings 窗口打开（⌘,）。
+    static let pages: [MainSection] = [.heart, .library, .record, .dictation]
     /// 链接里的名字兼容旧版本
     init?(link: String) {
         if link == "overview" || link == "today" { self = .heart; return }
         if link == "memories" { self = .library; return }
+        if link == "record" || link == "recording" { self = .record; return }
         if link == "microphone" || link == "mic" { self = .dictation; return }
         self.init(rawValue: link)
     }
@@ -24,6 +25,7 @@ enum MainSection: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .heart: return "Today"
         case .library: return "Memories"
+        case .record: return "Record"
         case .dictation: return "Microphone"
         case .recorder: return "Bean"
         case .settings: return "Settings"
@@ -32,7 +34,8 @@ enum MainSection: String, CaseIterable, Identifiable, Hashable {
     var icon: String {
         switch self {
         case .heart: return "sun.max"
-        case .library: return "waveform"
+        case .library: return "rectangle.stack"
+        case .record: return "record.circle"
         case .dictation: return "waveform.and.mic"
         case .recorder: return "mic"
         case .settings: return "gearshape"
@@ -182,12 +185,10 @@ struct MainView: View {
                     .navigationSplitViewColumnWidth(min: 208, ideal: 224, max: 270)
             } detail: {
                 page(nav.section)
-                    .id(nav.section)
-                    .transition(.opacity)
                     .overlay(alignment: .bottom) {
                         GlobalMiniPlayerBar(model: model)
                     }
-                    .animation(.spring(response: 0.28, dampingFraction: 0.86), value: model.player.activeRecording?.id)
+                    .animation(.spring(response: 0.28, dampingFraction: 0.86), value: GlobalMiniPlayerBar.isVisible(for: model))
                     .toolbar {
                         ToolbarItem(placement: .primaryAction) {
                             Button {
@@ -197,14 +198,15 @@ struct MainView: View {
                             } label: {
                                 Label("Search", systemImage: "magnifyingglass")
                             }
+                            .macPointerCursor()
                             .help("Search & Commands (⌘K)")
                         }
                         ToolbarItem(placement: .primaryAction) {
                             SyncToolbarButton(device: model.device, library: model.library)
                         }
                     }
+                    .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
             }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: nav.section)
 
             if nav.showingCommandPalette {
                 CommandPaletteView(model: model) {
@@ -225,15 +227,22 @@ struct MainView: View {
         }
         .task { await model.library.refreshDeviceList(quiet: true) }
         .onAppear { NSApp.activate() }
+        .onChange(of: nav.section) { _, _ in
+            // Auto-dismiss idle global player on any tab switch; keep it visible if audio is actively playing.
+            if !model.player.player.playing {
+                model.player.dismiss()
+            }
+        }
     }
 
     @ViewBuilder private func page(_ s: MainSection) -> some View {
         switch s {
         case .heart: HeartPage(model: model)
         case .library: LibraryPage(model: model)
+        case .record: RecordStudioView(model: model)
         case .dictation: DictationPage(model: model)
         case .recorder:
-            DeviceView(device: model.device, dictation: model.dictation, library: model.library, settings: model.settings, liveListen: model.liveListen)
+            DeviceView(device: model.device, dictation: model.dictation, library: model.library, settings: model.settings, liveListen: model.liveListen, virtualMic: model.virtualMic)
                 .navigationTitle("Bean")
         case .settings: SettingsWindowView(model: model)
         }
@@ -263,9 +272,6 @@ struct NavSidebar: View {
 
     private var library: LibraryStore { model.library }
     private var pendingCount: Int { library.count(.onRecorder) }
-    private var micLive: Bool {
-        model.virtualMic.phase == .live || model.dictation.phase == .listening || model.dictation.phase == .starting
-    }
 
     private var selection: Binding<MainSection?> {
         Binding(
@@ -275,34 +281,29 @@ struct NavSidebar: View {
     }
 
     var body: some View {
-        List(selection: selection) {
+        VStack(alignment: .leading, spacing: 4) {
             ForEach(MainSection.pages) { s in
-                HStack(spacing: 8) {
-                    Label(s.title(heart: true), systemImage: s.icon)
-                    Spacer(minLength: 0)
-                    if s == .library && pendingCount > 0 {
-                        Text("\(pendingCount)")
-                            .font(.caption2.monospacedDigit().weight(.semibold))
-                            .foregroundStyle(MacBeanTheme.accent)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 1)
-                            .background(Capsule().fill(MacBeanTheme.accent.opacity(0.12)))
-                    } else if s == .dictation && micLive {
-                        Circle()
-                            .fill(model.virtualMic.phase == .live ? MacBeanTheme.sage : MacBeanTheme.accent)
-                            .frame(width: 7, height: 7)
-                    }
+                SidebarTabButton(
+                    title: s.title(heart: true),
+                    systemImage: s.icon,
+                    selected: section == s,
+                    badge: s == .library ? pendingCount : 0,
+                    liveDotColor: s == .record && model.isUserRecording ? MacBeanTheme.signal : nil
+                ) {
+                    section = s
                 }
-                .tag(s)
             }
+            Spacer(minLength: 0)
         }
-        .listStyle(.sidebar)
+        .padding(.horizontal, 10)
+        .padding(.top, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
                 MacHairline()
                     .padding(.horizontal, 12)
                 HStack(spacing: 6) {
-                    DeviceFooter(device: model.device, library: model.library, selected: section == .recorder) {
+                    DeviceFooter(device: model.device, library: model.library, virtualMic: model.virtualMic, selected: section == .recorder) {
                         section = .recorder
                     }
                     SettingsIconButton {
@@ -317,6 +318,58 @@ struct NavSidebar: View {
         .task(id: library.recordings.count) {
             library.notes.preload(library.recordings.filter { $0.transcribed && !$0.isDictation }.map(\.id))
         }
+    }
+}
+
+/// Generous, calm Things 3-style sidebar navigation item.
+private struct SidebarTabButton: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+    let selected: Bool
+    var badge: Int = 0
+    var liveDotColor: Color? = nil
+    let action: () -> Void
+
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 16, weight: selected ? .semibold : .medium))
+                    .foregroundStyle(selected ? .white : MacBeanTheme.accent)
+                    .frame(width: 22, alignment: .center)
+
+                Text(title)
+                    .font(.system(size: 14, weight: selected ? .semibold : .medium))
+                    .foregroundStyle(selected ? .white : MacBeanTheme.ink)
+                    .lineLimit(1)
+
+                Spacer(minLength: 0)
+
+                if badge > 0 {
+                    Text("\(badge)")
+                        .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(selected ? .white : MacBeanTheme.accent)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(selected ? Color.white.opacity(0.24) : MacBeanTheme.accent.opacity(0.12)))
+                } else if let dot = liveDotColor {
+                    Circle()
+                        .fill(selected ? Color.white : dot)
+                        .frame(width: 7, height: 7)
+                }
+            }
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(selected ? MacBeanTheme.accent : (hover ? MacBeanTheme.well.opacity(0.8) : .clear))
+            )
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .macPointerCursor()
     }
 }
 
@@ -339,10 +392,10 @@ struct SettingsIconButton: View {
                     RoundedRectangle(cornerRadius: 11, style: .continuous)
                         .strokeBorder(MacBeanTheme.hairline.opacity(0.8), lineWidth: 0.5)
                 )
-                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hover = $0 }
+        .macPointerCursor()
         .help("Settings (⌘,)")
         .accessibilityLabel(Text("Settings"))
     }
@@ -376,13 +429,14 @@ struct SettingsSidebarRow: View {
 struct DeviceFooter: View {
     let device: DeviceController
     let library: LibraryStore
+    var virtualMic: VirtualMicController? = nil
     var selected: Bool = false
     let open: () -> Void
     @State private var hover = false
     private var heart: Bool { library.settings.mode.callsDeviceHeartBean }
 
     var body: some View {
-        let mode = MacBeanHardwareGlyph.mode(device: device, library: library)
+        let mode = MacBeanHardwareGlyph.mode(device: device, library: library, virtualMic: virtualMic)
         let finish = MacBeanFinish(color: device.info?.deviceColor)
         Button(action: open) {
             HStack(spacing: 8) {
@@ -393,10 +447,11 @@ struct DeviceFooter: View {
                         .foregroundStyle(selected ? MacBeanTheme.accent : MacBeanTheme.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
-                    Text(DeviceFooter.status(device, library))
-                        .font(.caption.monospacedDigit())
+                    Text(DeviceFooter.status(device, library, virtualMic: virtualMic))
+                        .font(.system(size: 11.5).monospacedDigit())
                         .foregroundStyle(mode == .recording ? MacBeanTheme.signal : mode == .attention ? MacBeanTheme.ochre : MacBeanTheme.inkSecondary)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
@@ -418,14 +473,17 @@ struct DeviceFooter: View {
         }
         .buttonStyle(.plain)
         .onHover { hover = $0 }
-        .help("Open Bean Hardware (⌘4)")
-        .accessibilityLabel(Text("\(device.deviceName), \(DeviceFooter.status(device, library))"))
+        .macPointerCursor()
+        .help("Open Bean Hardware (⌘5)")
+        .accessibilityLabel(Text("\(device.deviceName), \(DeviceFooter.status(device, library, virtualMic: virtualMic))"))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    static func status(_ device: DeviceController, _ library: LibraryStore) -> String {
-        if device.bindingRequired { return String(localized: "Binding key needed") }
-        if device.isRecording || device.info?.recording == true {
+    static func status(_ device: DeviceController, _ library: LibraryStore, virtualMic: VirtualMicController? = nil) -> String {
+        if device.bindingRequired { return String(localized: "Bind needed") }
+        let virtualMicOnly = virtualMic?.isActive == true && virtualMic?.listeningIn == false
+        let userRecording = (device.isRecording || device.info?.recording == true) && !virtualMicOnly
+        if userRecording {
             let b = device.battery.map { " · \($0)%" } ?? ""
             return String(localized: "Recording") + b
         }
@@ -434,17 +492,13 @@ struct DeviceFooter: View {
             let b = device.battery.map { "\($0)%" } ?? ""
             switch device.activity {
             case .dictating: return String(localized: "Listening") + (b.isEmpty ? "" : " · \(b)")
-            case .virtualMic: return String(localized: "Mac Mic Live") + (b.isEmpty ? "" : " · \(b)")
             case .syncing:
-                if case let .downloading(_, done, total, _, _) = library.sync {
-                    return String(localized: "Syncing \(done + 1) of \(total)")
-                }
-                return String(localized: "Syncing") + (b.isEmpty ? "" : " · \(b)")
-            case .idle:
+                return String(localized: "Syncing")
+            case .idle, .virtualMic:
                 if device.isInCase == true {
                     return b.isEmpty ? String(localized: "In case") : String(localized: "In case · \(b)")
                 }
-                return b.isEmpty ? String(localized: "Connected") : String(localized: "Connected · \(b)")
+                return b.isEmpty ? String(localized: "Ready") : String(localized: "Ready · \(b)")
             }
         case .connecting: return String(localized: "Connecting…")
         case .idle, .searching: return String(localized: "Searching…")
@@ -500,52 +554,116 @@ struct SyncToolbarButton: View {
     let device: DeviceController
     let library: LibraryStore
     @State private var showDetail = false
+    @State private var userTriggeredCheck = false
+    @State private var spinning = false
+    @State private var showUpToDate = false
+    @State private var upToDateTask: Task<Void, Never>?
 
     private var pending: Int { library.recordings.filter { $0.onDevice && !$0.downloaded && !$0.isDictation }.count }
     private var heart: Bool { library.settings.mode.callsDeviceHeartBean }
 
     var body: some View {
-        switch library.sync {
-        case let .downloading(_, done, total, f, _):
-            Button { showDetail.toggle() } label: {
-                HStack(spacing: 6) {
-                    ProgressView(value: f).progressViewStyle(.circular).controlSize(.small)
-                    Text(progressLine(done: done, total: total)).monospacedDigit()
+        Group {
+            switch library.sync {
+            case let .downloading(_, done, total, f, _):
+                Button { showDetail.toggle() } label: {
+                    HStack(spacing: 6) {
+                        ProgressView(value: f).progressViewStyle(.circular).controlSize(.small)
+                        Text(progressLine(done: done, total: total)).monospacedDigit()
+                    }
                 }
-            }
-            .help(Text("Syncing recordings from your bean"))
-            .accessibilityLabel(Text("Syncing: \(progressLine(done: done, total: total))"))
-            .popover(isPresented: $showDetail, arrowEdge: .bottom) {
-                SyncStatus(device: device, library: library)
-                    .frame(width: 260).padding(14)
-            }
-        case .listing:
-            Label { Text("Checking…") } icon: { ProgressView().controlSize(.small) }
-                .labelStyle(.titleAndIcon)
+                .help(Text("Syncing recordings from your bean"))
+                .accessibilityLabel(Text("Syncing: \(progressLine(done: done, total: total))"))
+                .macPointerCursor()
+                .popover(isPresented: $showDetail, arrowEdge: .bottom) {
+                    SyncStatus(device: device, library: library)
+                        .frame(width: 260).padding(14)
+                }
+            case .listing:
+                Button {} label: {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .rotationEffect(.degrees(spinning ? 360 : 0))
+                        .animation(
+                            spinning ? .linear(duration: 0.9).repeatForever(autoreverses: false) : .default,
+                            value: spinning
+                        )
+                        .accessibilityLabel(Text("Checking…"))
+                }
+                .disabled(true)
                 .help("Checking the recorder…")
-        case let .wifi(msg):
-            Label(msg, systemImage: "wifi").labelStyle(.titleAndIcon).lineLimit(1).frame(maxWidth: 220)
-        case .paused:
-            Label("Sync paused", systemImage: "pause.circle")
-                .labelStyle(.titleAndIcon)
-                .help("Sync paused for dictation")
-        case let .failed(e):
-            Button { Task { await library.syncAll() } } label: {
-                Label("Retry sync", systemImage: "exclamationmark.arrow.triangle.2.circlepath")
+            case let .wifi(msg):
+                Label(msg, systemImage: "wifi").labelStyle(.titleAndIcon).lineLimit(1).frame(maxWidth: 220)
+            case .paused:
+                Label("Sync paused", systemImage: "pause.circle")
                     .labelStyle(.titleAndIcon)
-            }
-            .disabled(!device.isReady || device.activity != .idle)
-            .help(String(localized: "Sync failed: \(e)"))
-        case .idle:
-            Button { Task { await library.syncAll() } } label: {
-                if pending > 0 {
-                    Label("Sync \(pending) new", systemImage: "arrow.triangle.2.circlepath").labelStyle(.titleAndIcon)
-                } else {
-                    Label("Sync", systemImage: "arrow.triangle.2.circlepath")
+                    .help("Sync paused for dictation")
+            case let .failed(e):
+                Button {
+                    userTriggeredCheck = true
+                    Task { await library.syncAll() }
+                } label: {
+                    Label("Retry sync", systemImage: "exclamationmark.arrow.triangle.2.circlepath")
+                        .labelStyle(.titleAndIcon)
                 }
+                .disabled(!device.isReady || device.activity != .idle)
+                .macPointerCursor()
+                .help(String(localized: "Sync failed: \(e)"))
+            case .idle:
+                Button {
+                    upToDateTask?.cancel()
+                    showUpToDate = false
+                    userTriggeredCheck = true
+                    Task { await library.syncAll() }
+                } label: {
+                    if pending > 0 {
+                        Label("Sync \(pending) new", systemImage: "arrow.triangle.2.circlepath").labelStyle(.titleAndIcon)
+                    } else if showUpToDate {
+                        Image(systemName: "checkmark")
+                            .foregroundStyle(MacBeanTheme.sage)
+                            .fontWeight(.semibold)
+                            .contentTransition(.symbolEffect(.replace))
+                            .accessibilityLabel(Text("Up to date"))
+                    } else {
+                        Image(systemName: "arrow.triangle.2.circlepath")
+                            .contentTransition(.symbolEffect(.replace))
+                            .accessibilityLabel(Text("Sync"))
+                    }
+                }
+                .disabled(!device.isReady || device.activity != .idle)
+                .macPointerCursor()
+                .help(idleHelp)
             }
-            .disabled(!device.isReady || device.activity != .idle)
-            .help(idleHelp)
+        }
+        .onChange(of: library.sync) { old, new in
+            switch new {
+            case .listing:
+                upToDateTask?.cancel()
+                showUpToDate = false
+                spinning = true
+            case .idle:
+                spinning = false
+                if old == .listing && userTriggeredCheck && pending == 0 {
+                    userTriggeredCheck = false
+                    showUpToDate = true
+                    upToDateTask?.cancel()
+                    upToDateTask = Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(1600))
+                        guard !Task.isCancelled else { return }
+                        withAnimation(.easeOut(duration: 0.2)) {
+                            showUpToDate = false
+                        }
+                    }
+                } else if old != .listing {
+                    userTriggeredCheck = false
+                }
+            default:
+                spinning = false
+                userTriggeredCheck = false
+            }
+        }
+        .onDisappear {
+            upToDateTask?.cancel()
+            upToDateTask = nil
         }
     }
 
@@ -591,10 +709,6 @@ struct LibraryPage: View {
                 columns
             }
         }
-        .searchable(text: $query, placement: .toolbar, prompt: "Search titles and transcripts")
-        #if DEMO || DEBUG
-        .onChange(of: DemoState.shared.query, initial: true) { _, q in query = q }
-        #endif
         .navigationTitle("Memories")
         .onAppear {
             if library.selection == nil { library.selection = library.visible.first?.id }
@@ -608,7 +722,7 @@ struct LibraryPage: View {
     private var emptyLibrary: some View {
         let device = model.device
         return ContentUnavailableView {
-            Label("No memories yet", systemImage: "waveform")
+            Label("No memories yet", systemImage: "rectangle.stack")
         } description: {
             Text(device.isReady
                  ? "Press your bean to start recording. Everything syncs and appears here automatically."
@@ -636,15 +750,30 @@ struct LibraryPage: View {
             }
             .frame(minWidth: 440, maxWidth: .infinity, maxHeight: .infinity)
             .layoutPriority(1)
-        }
-        .toolbar {
-            ToolbarItem(placement: .navigation) {
-                Button { withAnimation { listHidden.toggle() } } label: {
-                    Label(listHidden ? "Show list" : "Hide list", systemImage: "list.bullet.rectangle")
+            .overlay(alignment: .topLeading) {
+                if listHidden {
+                    Button {
+                        withAnimation(.easeOut(duration: 0.16)) { listHidden = false }
+                    } label: {
+                        Label("Show list", systemImage: "list.bullet.rectangle")
+                            .font(.caption.weight(.medium))
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .macPointerCursor()
+                    .padding(.leading, 16)
+                    .padding(.top, 12)
                 }
-                .help(listHidden ? "Show list" : "Hide list")
-                .keyboardShortcut("l", modifiers: [.command, .option])
             }
+        }
+        .background {
+            Button("Toggle list") {
+                withAnimation(.easeOut(duration: 0.16)) { listHidden.toggle() }
+            }
+            .keyboardShortcut("l", modifiers: [.command, .option])
+            .opacity(0)
+            .frame(width: 0, height: 0)
+            .accessibilityHidden(true)
         }
     }
 }

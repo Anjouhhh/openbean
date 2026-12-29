@@ -26,13 +26,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "OpenBean connects to your soundcore Work recorder to sync its recordings to this iPhone, also in the background when the recorder goes back in its case in Heart mode."
+            "value": "OpenBean connects to your Bean recorder to sync its recordings to this iPhone, also in the background when the recorder goes back in its case in Heart mode."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "OpenBean 通过蓝牙连接你的 soundcore Work 录音豆，把录音同步到这台 iPhone；心力模式下录音豆放回充电盒时，在后台也会同步。"
+            "value": "OpenBean 通过蓝牙连接你的录音豆，把录音同步到这台 iPhone；心力模式下录音豆放回充电盒时，在后台也会同步。"
           }
         }
       }

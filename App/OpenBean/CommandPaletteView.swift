@@ -37,9 +37,7 @@ struct CommandPaletteView: View {
     }
 
     private var allActions: [ActionItem] {
-        let isRecording = model.device.isRecording || model.device.info?.recording == true
-        let micLive = model.virtualMic.phase == .live
-        let dictating = model.dictation.phase != .idle
+        let isRecording = model.isUserRecording
         let boundary = DayBoundary(startHour: model.settings.dayStartHour)
         let today = boundary.day(of: Date())
         let yesterday = boundary.day(today, offsetBy: -1)
@@ -60,34 +58,27 @@ struct CommandPaletteView: View {
                         await model.device.stopRecording()
                         await model.device.refreshInfo()
                     } else {
-                        model.dictation.ignoreNextStart = true
+                        if model.isVirtualMicStreamingOnly {
+                            await model.virtualMic.stop()
+                        }
+                        model.virtualMic.ignoreNextButtonStart = true
                         await model.device.startRecording()
                         await model.device.refreshInfo()
                     }
                 }
             },
-            ActionItem(
-                id: "mic",
-                title: micLive ? String(localized: "Stop OpenBean Microphone") : String(localized: "Start OpenBean Microphone"),
-                subtitle: String(localized: "System virtual microphone for Mac voice apps"),
-                icon: "waveform.and.mic",
-                tint: micLive ? MacBeanTheme.signal : MacBeanTheme.sage,
-                keywords: "microphone virtual mic doubao wetype 麦克风 豆包 微信输入法",
-                shortcut: nil
-            ) {
-                Task { await model.virtualMic.toggle() }
-            },
-            ActionItem(
-                id: "dictate",
-                title: dictating ? String(localized: "Stop Voice Typing") : String(localized: "Start Voice Typing"),
-                subtitle: String(localized: "On-device offline dictation"),
-                icon: "mic.fill",
-                tint: MacBeanTheme.accent,
-                keywords: "voice typing dictate 语音输入 听写",
-                shortcut: model.settings.hotkeyLabel.isEmpty ? nil : model.settings.hotkeyLabel
-            ) {
-                Task { await model.dictation.toggle() }
-            },
+            // Legacy built-in voice typing action disabled.
+            // ActionItem(
+            //     id: "dictate",
+            //     title: dictating ? String(localized: "Stop Voice Typing") : String(localized: "Start Voice Typing"),
+            //     subtitle: String(localized: "On-device offline dictation"),
+            //     icon: "mic.fill",
+            //     tint: MacBeanTheme.accent,
+            //     keywords: "voice typing dictate 语音输入 听写",
+            //     shortcut: model.settings.hotkeyLabel.isEmpty ? nil : model.settings.hotkeyLabel
+            // ) {
+            //     Task { await model.dictation.toggle() }
+            // },
             ActionItem(
                 id: "sync",
                 title: String(localized: "Sync Recordings"),
@@ -152,7 +143,7 @@ struct CommandPaletteView: View {
                 id: "go-memories",
                 title: String(localized: "Go to Memories"),
                 subtitle: String(localized: "All recordings and transcripts"),
-                icon: "waveform",
+                icon: "rectangle.stack",
                 tint: MacBeanTheme.accent,
                 keywords: "memories library recordings 记忆 录音",
                 shortcut: "⌘2"
@@ -162,7 +153,7 @@ struct CommandPaletteView: View {
             ActionItem(
                 id: "go-mic",
                 title: String(localized: "Go to Microphone"),
-                subtitle: String(localized: "Virtual mic and voice typing history"),
+                subtitle: String(localized: "System virtual microphone and bean button"),
                 icon: "waveform.and.mic",
                 tint: MacBeanTheme.accent,
                 keywords: "microphone studio voice typing 麦克风",
@@ -264,6 +255,7 @@ struct CommandPaletteView: View {
                                 .foregroundStyle(MacBeanTheme.inkTertiary)
                         }
                         .buttonStyle(.plain)
+                        .macPointerCursor()
                     }
 
                     Text("esc")
@@ -279,7 +271,7 @@ struct CommandPaletteView: View {
                 MacHairline()
 
                 ScrollViewReader { proxy in
-                    ScrollView {
+                    MacQuietScrollView {
                         resultsList
                     }
                     .frame(maxHeight: 380)
