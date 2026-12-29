@@ -29,6 +29,14 @@ struct NoteRecord: Codable {
     var writtenAt: Date
 }
 
+/// 存在录音文件夹里的 AI 成稿（polished.json）
+struct StoredPolishedTranscript: Codable, Sendable {
+    var text: String
+    var createdAt: Date
+    var model: String
+    var transcriptHash: String
+}
+
 /// 录音摘要 + 知识库笔记。
 /// 任务排成一队依次执行，免得同时下载的几条录音一起压到本机模型上。
 ///
@@ -41,6 +49,10 @@ final class NoteService {
     private(set) var summarizing: [UInt32: Double] = [:]
     /// 手动摘要失败的原因（自动摘要失败只写日志）
     private(set) var errors: [UInt32: String] = [:]
+    /// 正在 AI 成稿整理的录音 → 进度（0…1）
+    private(set) var polishing: [UInt32: Double] = [:]
+    /// AI 成稿整理失败原因
+    private(set) var polishErrors: [UInt32: String] = [:]
     /// 补写笔记的进度
     private(set) var backfill: (done: Int, total: Int)?
     /// 摘要变了就加一，界面靠它刷新（缓存本身不参与观察，免得在界面刷新时改状态）
@@ -48,6 +60,8 @@ final class NoteService {
     @ObservationIgnored private var summaries: [UInt32: StoredSummary] = [:]
     /// 没有摘要的录音（免得每次刷新都去读磁盘）
     @ObservationIgnored private var noSummary: Set<UInt32> = []
+    @ObservationIgnored private var polishedCache: [UInt32: StoredPolishedTranscript] = [:]
+    @ObservationIgnored private var noPolished: Set<UInt32> = []
 
     @ObservationIgnored weak var library: LibraryStore?
     @ObservationIgnored private let settings: Settings
@@ -66,7 +80,22 @@ final class NoteService {
     // MARK: 存取
 
     private func summaryURL(_ id: UInt32) -> URL? { library?.folder(id).appendingPathComponent("summary.json") }
+    private func summaryCheckpointURL(_ id: UInt32) -> URL? { library?.folder(id).appendingPathComponent("summary-chunks.json") }
+    private func polishedURL(_ id: UInt32) -> URL? { library?.folder(id).appendingPathComponent("polished.json") }
     private func noteRecordURL(_ id: UInt32) -> URL? { library?.folder(id).appendingPathComponent("note.json") }
+
+    func polished(_ id: UInt32) -> StoredPolishedTranscript? {
+        _ = revision
+        if let p = polishedCache[id] { return p }
+        if noPolished.contains(id) { return nil }
+        guard let url = polishedURL(id), let d = try? Data(contentsOf: url),
+              let p = try? JSONDecoder().decode(StoredPolishedTranscript.self, from: d) else {
+            noPolished.insert(id)
+            return nil
+        }
+        polishedCache[id] = p
+        return p
+    }
 
     func summary(_ id: UInt32) -> RecordingSummary? {
         _ = revision
@@ -185,7 +214,10 @@ final class NoteService {
         summaries[id] = nil
         todoDone[id] = nil
         noSummary.remove(id)
+        polishedCache[id] = nil
+        noPolished.remove(id)
         errors[id] = nil
+        polishErrors[id] = nil
         revision += 1
     }
 
@@ -199,17 +231,36 @@ final class NoteService {
 
     /// 按后端的上下文长度定好分块预算的 Summarizer（读到的长度记 10 分钟，换了服务地址、模型或后端就重读）
     func summarizer(_ backend: any LLMBackend) async -> Summarizer {
-        let key = "\((backend as? LLMService)?.endpoint.absoluteString ?? "on-device")|\(backend.modelName)"
+        let overrideBudget = settings.llmChunkBudget > 0 ? settings.llmChunkBudget : nil
+        let key = "\((backend as? LLMService)?.endpoint.absoluteString ?? "on-device")|\(backend.modelName)|\(overrideBudget ?? 0)"
         let out = backend.preferredMaxOutput ?? 1000
         if let c = contextCache, c.key == key, Date().timeIntervalSince(c.at) < 600 {
-            return Summarizer(backend: backend, budget: Summarizer.budget(for: backend, contextLength: c.length, maxOutput: out),
+            return Summarizer(backend: backend,
+                              budget: Summarizer.budget(for: backend, contextLength: c.length, maxOutput: out, maxChunkOverride: overrideBudget),
                               maxOutput: out, glossary: AppPaths.readGlossary())
         }
         let n = await backend.contextLength()
         contextCache = (key, n, Date())
-        let b = Summarizer.budget(for: backend, contextLength: n, maxOutput: out)
+        let b = Summarizer.budget(for: backend, contextLength: n, maxOutput: out, maxChunkOverride: overrideBudget)
         Log.write("大模型上下文：\(n.map(String.init) ?? "读不到")，每块 \(b) token")
         return Summarizer(backend: backend, budget: b, maxOutput: out, glossary: AppPaths.readGlossary())
+    }
+
+    private func buildTimedLines(_ id: UInt32) -> [TimedLine] {
+        guard let library else { return [] }
+        let segs = library.transcript(id)
+        let hasSpeakers = segs.contains { $0.speaker != nil }
+        return segs.map { seg in
+            let prefix: String
+            if hasSpeakers, let sp = seg.speaker {
+                prefix = "[\(library.speakerLabel(id, speaker: sp))] "
+            } else if seg.isWearer == true {
+                prefix = "[\(String(localized: "Me"))] "
+            } else {
+                prefix = ""
+            }
+            return TimedLine(start: seg.start, text: prefix + seg.text)
+        }
     }
     @ObservationIgnored private var contextCache: (key: String, length: Int?, at: Date)?
 
@@ -291,12 +342,65 @@ final class NoteService {
         }
     }
 
+    /// 生成或重新生成 AI 成稿整理（不修改原始 transcript.json）
+    func polish(_ id: UInt32) {
+        guard polishing[id] == nil else { return }
+        polishing[id] = 0
+        polishErrors[id] = nil
+        enqueue { [weak self] in
+            guard let self else { return }
+            await self.runPolish(id)
+        }
+    }
+
+    private func runPolish(_ id: UInt32) async {
+        defer { polishing[id] = nil }
+        guard let library, let r = library.recordings.first(where: { $0.id == id }), canSummarize(r) else { return }
+        let lines = buildTimedLines(id)
+        guard let backend else { polishErrors[id] = Self.noBackendMessage; return }
+        let status = await backend.check()
+        guard status == .ok else {
+            polishErrors[id] = status == .unauthorized
+                ? String(localized: "The LLM service rejected the API key.")
+                : Self.unreachableMessage(backend, status)
+            return
+        }
+        polishing[id] = 0.05
+        let t0 = Date()
+        do {
+            let overrideBudget = settings.llmChunkBudget > 0 ? settings.llmChunkBudget : nil
+            let polisher = TranscriptPolisher(backend: backend, budget: overrideBudget, glossary: AppPaths.readGlossary())
+            let text = try await polisher.polish(lines) { p in
+                Task { @MainActor [weak self] in
+                    if self?.polishing[id] != nil { self?.polishing[id] = max(p, 0.05) }
+                }
+            }
+            let saved = StoredPolishedTranscript(text: text, createdAt: Date(), model: backend.modelName,
+                                                 transcriptHash: Summarizer.transcriptHash(lines))
+            polishedCache[id] = saved
+            noPolished.remove(id)
+            revision += 1
+            if let url = polishedURL(id), let d = try? JSONEncoder().encode(saved) {
+                try? d.write(to: url, options: .atomic)
+            }
+            polishErrors[id] = nil
+            Log.write("已生成 AI 成稿 \(id)：\(lines.count) 句，\(Int(Date().timeIntervalSince(t0))) 秒")
+        } catch Summarizer.Failure.tooShort {
+            polishErrors[id] = String(localized: "This recording is too short to polish.")
+        } catch {
+            Log.write("AI 成稿失败 \(id)：\(error)")
+            polishErrors[id] = error is Summarizer.Failure
+                ? String(localized: "The model's reply could not be used. Try again or use a larger model.")
+                : String(localized: "The LLM service did not answer: \(error.localizedDescription)")
+        }
+    }
+
     // MARK: 摘要
 
     private func runSummary(_ id: UInt32, manual: Bool) async {
         defer { summarizing[id] = nil }
         guard let library, let r = library.recordings.first(where: { $0.id == id }), canSummarize(r) else { return }
-        let lines = library.transcript(id).map { TimedLine(start: $0.start, text: $0.text) }
+        let lines = buildTimedLines(id)
         guard let backend else { fail(id, manual, Self.noBackendMessage); return }
         let status = await backend.check()
         guard status == .ok else {
@@ -316,7 +420,7 @@ final class NoteService {
                 // 开着每日日记：以段摘要为准，整条的摘要由它们合成（一段时直接用，多段时合并一次）
                 s = try await diary.recordingSummary(id, force: manual)
             } else {
-                s = try await summarizer(backend).summarize(lines) { p in
+                s = try await summarizer(backend).summarize(lines, checkpointURL: summaryCheckpointURL(id)) { p in
                     Task { @MainActor [weak self] in
                         if self?.summarizing[id] != nil { self?.summarizing[id] = max(p, 0.02) }
                     }

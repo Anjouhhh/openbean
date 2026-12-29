@@ -129,33 +129,56 @@ struct TodayDiarySection: View {
     let model: AppModel
     let day: Date
     let digest: DayDigest
+    @State private var showingAISetup = false
 
     private var diary: DiaryService { model.library.notes.diary }
 
     var body: some View {
         let file = diary.day(day)
-        if let file, let d = file.diary {
-            content(file, d)
-        } else if model.settings.mode.writesDiary {
-            if diary.working.contains(diary.key(day)) {
-                MacPaperCard(padding: 14) {
-                    HStack(spacing: 10) {
-                        ProgressView().controlSize(.small).tint(MacBeanTheme.accent)
-                        Text("Writing the diary for this day…")
-                            .font(.callout)
-                            .foregroundStyle(MacBeanTheme.inkSecondary)
+        Group {
+            if let file, let d = file.diary {
+                content(file, d)
+            } else if model.settings.mode.writesDiary {
+                if diary.working.contains(diary.key(day)) {
+                    MacPaperCard(padding: 14) {
+                        HStack(spacing: 10) {
+                            ProgressView().controlSize(.small).tint(MacBeanTheme.accent)
+                            Text("Writing the diary for this day…")
+                                .font(.callout)
+                                .foregroundStyle(MacBeanTheme.inkSecondary)
+                        }
+                    }
+                } else if file?.status == .brief {
+                    Text("Too little was said on this day for a diary; the conversations are listed below.")
+                        .font(.callout)
+                        .foregroundStyle(MacBeanTheme.inkTertiary)
+                        .padding(.horizontal, 4)
+                } else if digest.recordings.contains(where: \.transcribed) {
+                    if model.library.notes.backend == nil {
+                        Button {
+                            showingAISetup = true
+                        } label: {
+                            Label("Connect AI to recap today", systemImage: "sparkles")
+                                .font(.callout.weight(.medium))
+                                .foregroundStyle(MacBeanTheme.accent)
+                        }
+                        .buttonStyle(.plain)
+                        .macPointerCursor()
+                        .padding(.horizontal, 4)
+                    } else {
+                        Button("Write the diary for this day") { diary.requestDay(day) }
+                            .buttonStyle(.link)
+                            .padding(.horizontal, 4)
                     }
                 }
-            } else if file?.status == .brief {
-                Text("Too little was said on this day for a diary; the conversations are listed below.")
-                    .font(.callout)
-                    .foregroundStyle(MacBeanTheme.inkTertiary)
-                    .padding(.horizontal, 4)
-            } else if digest.recordings.contains(where: \.transcribed) {
-                Button("Write the diary for this day") { diary.requestDay(day) }
-                    .buttonStyle(.link)
-                    .padding(.horizontal, 4)
             }
+        }
+        .sheet(isPresented: $showingAISetup) {
+            QuickAISetupSheet(
+                settings: model.settings,
+                onConfigured: { diary.requestDay(day) },
+                onCopyForAI: nil
+            )
         }
     }
 

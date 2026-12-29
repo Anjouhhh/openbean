@@ -17,9 +17,12 @@ public struct TranscriptSegment: Codable, Hashable, Sendable {
     public var wearerScore: Double?
     /// 是不是佩戴者说的：true / false；nil = 没判定（太短、录音豆没戴、没开这个功能）
     public var isWearer: Bool?
+    /// 多说话人分离 ID（0 = 佩戴者本人；1, 2, 3… = 其他说话人按首次出现顺序编号；nil = 未分离）
+    public var speaker: Int?
 
     public init(start: Double, end: Double, text: String, raw: String? = nil,
-                wearerShare: Double? = nil, wearerScore: Double? = nil, isWearer: Bool? = nil) {
+                wearerShare: Double? = nil, wearerScore: Double? = nil, isWearer: Bool? = nil,
+                speaker: Int? = nil) {
         self.start = start
         self.end = end
         self.text = text
@@ -27,6 +30,7 @@ public struct TranscriptSegment: Codable, Hashable, Sendable {
         self.wearerShare = wearerShare
         self.wearerScore = wearerScore
         self.isWearer = isWearer
+        self.speaker = speaker
     }
 
     /// 清掉认佩戴者的三个字段（「忘掉我的声音」、重新判定前）
@@ -34,6 +38,11 @@ public struct TranscriptSegment: Codable, Hashable, Sendable {
         wearerShare = nil
         wearerScore = nil
         isWearer = nil
+    }
+
+    /// 清掉多说话人分离编号
+    public mutating func clearSpeaker() {
+        speaker = nil
     }
 }
 

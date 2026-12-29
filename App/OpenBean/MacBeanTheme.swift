@@ -189,24 +189,51 @@ struct MacStatusPill: View {
 
 // MARK: - Quiet Scrollbar (Things 3 / Linear / Craft pattern)
 
+/// Zero-width, non-drawing `NSScroller` subclass so even when SwiftUI `Form` tries to re-enable
+/// its backing `NSScrollView` scroller during layout or scrolling, no heavy gray bar can appear.
+final class HiddenScroller: NSScroller {
+    override class var isCompatibleWithOverlayScrollers: Bool { true }
+    override class func scrollerWidth(for controlSize: NSControl.ControlSize, scrollerStyle: NSScroller.Style) -> CGFloat { 0 }
+    override func draw(_ dirtyRect: NSRect) {}
+    override func drawKnob() {}
+    override func drawKnobSlot(in slotRect: NSRect, highlight flag: Bool) {}
+    override var alphaValue: CGFloat {
+        get { 0 }
+        set {}
+    }
+}
+
 /// Suppresses the backing AppKit `NSScrollView`'s heavy system scroller so macOS never shows
 /// a persistent gray track or flashes a dark bar on tab switch.
 struct QuietScrollerSuppressor: NSViewRepresentable {
+    var suppressDescendants: Bool = false
+
     func makeNSView(context: Context) -> SuppressorView {
-        SuppressorView()
+        let view = SuppressorView()
+        view.suppressDescendants = suppressDescendants
+        return view
     }
 
     func updateNSView(_ nsView: SuppressorView, context: Context) {
+        nsView.suppressDescendants = suppressDescendants
         nsView.suppressEnclosingScrollView()
     }
 
     final class SuppressorView: NSView {
+        var suppressDescendants: Bool = false
+
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             suppressEnclosingScrollView()
             DispatchQueue.main.async { [weak self] in
+                self?.suppressEnclosingScrollView()
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+                self?.suppressEnclosingScrollView()
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
                 self?.suppressEnclosingScrollView()
             }
         }
@@ -222,18 +249,39 @@ struct QuietScrollerSuppressor: NSViewRepresentable {
         }
 
         func suppressEnclosingScrollView() {
-            guard let sv = findScrollView() else { return }
+            if let sv = findScrollView() {
+                Self.suppress(sv)
+            }
+            if suppressDescendants, let root = superview ?? window?.contentView {
+                Self.suppressTree(root)
+            }
+        }
+
+        static func suppress(_ sv: NSScrollView) {
+            if !(sv.verticalScroller is HiddenScroller) {
+                sv.verticalScroller = HiddenScroller()
+            }
+            if !(sv.horizontalScroller is HiddenScroller) {
+                sv.horizontalScroller = HiddenScroller()
+            }
             if sv.hasVerticalScroller { sv.hasVerticalScroller = false }
             if sv.hasHorizontalScroller { sv.hasHorizontalScroller = false }
             if !sv.autohidesScrollers { sv.autohidesScrollers = true }
             if sv.scrollerStyle != .overlay { sv.scrollerStyle = .overlay }
             if let v = sv.verticalScroller {
                 v.isHidden = true
-                v.alphaValue = 0
             }
             if let h = sv.horizontalScroller {
                 h.isHidden = true
-                h.alphaValue = 0
+            }
+        }
+
+        static func suppressTree(_ view: NSView) {
+            if let sv = view as? NSScrollView {
+                suppress(sv)
+            }
+            for sub in view.subviews {
+                suppressTree(sub)
             }
         }
 
@@ -336,6 +384,92 @@ struct MacQuietScrollView<Content: View>: View {
                 isVisible = false
             }
         }
+    }
+}
+
+/// Applies OpenBean's whisper-thin 3pt translucent quiet scrollbar directly onto a SwiftUI `Form`
+/// (suppressing the backing `NSScrollView` track and fading the indicator in only while scrolling).
+struct MacQuietFormScrollModifier: ViewModifier {
+    @State private var metrics = QuietScrollMetrics()
+    @State private var hasMounted = false
+    @State private var isVisible = false
+    @State private var hideTask: Task<Void, Never>?
+
+    func body(content: Content) -> some View {
+        content
+            .scrollIndicators(.hidden)
+            .background(QuietScrollerSuppressor(suppressDescendants: true))
+            .onScrollGeometryChange(for: QuietScrollMetrics.self) { geo in
+                QuietScrollMetrics(
+                    offsetY: geo.contentOffset.y + geo.contentInsets.top,
+                    contentHeight: geo.contentSize.height,
+                    viewportHeight: max(1, geo.containerSize.height - geo.contentInsets.top - geo.contentInsets.bottom)
+                )
+            } action: { old, new in
+                metrics = new
+                guard hasMounted else {
+                    hasMounted = true
+                    return
+                }
+                guard abs(new.offsetY - old.offsetY) >= 0.5,
+                      new.contentHeight > new.viewportHeight + 4 else {
+                    return
+                }
+                revealTemporarily()
+            }
+            .overlay(alignment: .trailing) {
+                indicatorOverlay
+                    .allowsHitTesting(false)
+            }
+            .onDisappear {
+                hideTask?.cancel()
+                hideTask = nil
+                isVisible = false
+            }
+    }
+
+    @ViewBuilder
+    private var indicatorOverlay: some View {
+        if metrics.contentHeight > metrics.viewportHeight + 4 {
+            GeometryReader { geo in
+                let trackPadding: CGFloat = 10
+                let trackHeight = max(1, geo.size.height - trackPadding * 2)
+                let visibleRatio = min(1, metrics.viewportHeight / max(metrics.contentHeight, 1))
+                let thumbHeight = max(28, min(trackHeight, trackHeight * visibleRatio))
+                let maxScroll = max(1, metrics.contentHeight - metrics.viewportHeight)
+                let progress = min(1, max(0, metrics.offsetY / maxScroll))
+                let thumbY = trackPadding + (trackHeight - thumbHeight) * progress
+
+                Capsule()
+                    .fill(MacBeanTheme.inkTertiary.opacity(0.32))
+                    .frame(width: 3, height: thumbHeight)
+                    .position(x: geo.size.width - 5.5, y: thumbY + thumbHeight / 2)
+                    .opacity(isVisible ? 1 : 0)
+            }
+            .frame(width: 12)
+        }
+    }
+
+    private func revealTemporarily() {
+        hideTask?.cancel()
+        if !isVisible {
+            withAnimation(.easeOut(duration: 0.14)) {
+                isVisible = true
+            }
+        }
+        hideTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(650))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.35)) {
+                isVisible = false
+            }
+        }
+    }
+}
+
+extension View {
+    func macQuietFormScroll() -> some View {
+        modifier(MacQuietFormScrollModifier())
     }
 }
 

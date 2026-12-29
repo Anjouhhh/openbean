@@ -48,28 +48,54 @@ public final class SentenceRecognizer {
     private var emitted = 0
 
     /// - Parameters:
-    ///   - modelsDir: 含 `sensevoice/model.int8.onnx`、`sensevoice/tokens.txt`、`vad/silero_vad.onnx`
+    ///   - modelsDir: 含 `vad/silero_vad.onnx` 以及所选 `model` 的文件
+    ///   - model: 离线识别模型（默认 `.senseVoice`；也可切换 `.fireRedASR2` / `.whisperTurbo`）
     ///   - minSilence: 停顿多久算一句结束（秒）
-    public init(modelsDir: URL, minSilence: Float = 0.5, threads: Int32 = 4) throws {
-        let sv = modelsDir.appendingPathComponent("sensevoice")
+    public init(modelsDir: URL, model: LocalASRModel = .senseVoice, minSilence: Float = 0.5, threads: Int32 = 4) throws {
         let vadPath = modelsDir.appendingPathComponent("vad/silero_vad.onnx").path
-        for p in [sv.appendingPathComponent("model.int8.onnx").path, sv.appendingPathComponent("tokens.txt").path, vadPath]
-        where !FileManager.default.fileExists(atPath: p) {
+        let requiredPaths = model.files.map { modelsDir.appendingPathComponent($0.path).path } + [vadPath]
+        for p in requiredPaths where !FileManager.default.fileExists(atPath: p) {
             throw VoiceError.missingModel(p)
         }
 
         // C 结构体里的字符串指针只需在 Create 调用期间有效
-        let r: OpaquePointer? = sv.appendingPathComponent("model.int8.onnx").path.withCString { model in
-            sv.appendingPathComponent("tokens.txt").path.withCString { tokens in
-                "zh".withCString { lang in
+        let r: OpaquePointer?
+        switch model {
+        case .senseVoice:
+            let modelPath = modelsDir.appendingPathComponent("sensevoice/model.int8.onnx").path
+            let tokensPath = modelsDir.appendingPathComponent("sensevoice/tokens.txt").path
+            r = modelPath.withCString { modelStr in
+                tokensPath.withCString { tokens in
+                    "zh".withCString { lang in
+                        "greedy_search".withCString { method in
+                            "cpu".withCString { provider in
+                                var c = SherpaOnnxOfflineRecognizerConfig()
+                                c.feat_config.sample_rate = 16000
+                                c.feat_config.feature_dim = 80
+                                c.model_config.sense_voice.model = modelStr
+                                c.model_config.sense_voice.language = lang
+                                c.model_config.sense_voice.use_itn = 1
+                                c.model_config.tokens = tokens
+                                c.model_config.num_threads = threads
+                                c.model_config.provider = provider
+                                c.decoding_method = method
+                                return SherpaOnnxCreateOfflineRecognizer(&c)
+                            }
+                        }
+                    }
+                }
+            }
+        case .fireRedASR2:
+            let modelPath = modelsDir.appendingPathComponent("firered-asr2/model.int8.onnx").path
+            let tokensPath = modelsDir.appendingPathComponent("firered-asr2/tokens.txt").path
+            r = modelPath.withCString { modelStr in
+                tokensPath.withCString { tokens in
                     "greedy_search".withCString { method in
                         "cpu".withCString { provider in
                             var c = SherpaOnnxOfflineRecognizerConfig()
                             c.feat_config.sample_rate = 16000
                             c.feat_config.feature_dim = 80
-                            c.model_config.sense_voice.model = model
-                            c.model_config.sense_voice.language = lang
-                            c.model_config.sense_voice.use_itn = 1
+                            c.model_config.fire_red_asr_ctc.model = modelStr
                             c.model_config.tokens = tokens
                             c.model_config.num_threads = threads
                             c.model_config.provider = provider
@@ -79,8 +105,39 @@ public final class SentenceRecognizer {
                     }
                 }
             }
+        case .whisperTurbo:
+            let encPath = modelsDir.appendingPathComponent("whisper-turbo/turbo-encoder.int8.onnx").path
+            let decPath = modelsDir.appendingPathComponent("whisper-turbo/turbo-decoder.int8.onnx").path
+            let tokensPath = modelsDir.appendingPathComponent("whisper-turbo/turbo-tokens.txt").path
+            r = encPath.withCString { enc in
+                decPath.withCString { dec in
+                    tokensPath.withCString { tokens in
+                        "".withCString { lang in
+                            "transcribe".withCString { task in
+                                "greedy_search".withCString { method in
+                                    "cpu".withCString { provider in
+                                        var c = SherpaOnnxOfflineRecognizerConfig()
+                                        c.feat_config.sample_rate = 16000
+                                        c.feat_config.feature_dim = 80
+                                        c.model_config.whisper.encoder = enc
+                                        c.model_config.whisper.decoder = dec
+                                        c.model_config.whisper.language = lang
+                                        c.model_config.whisper.task = task
+                                        c.model_config.whisper.tail_paddings = -1
+                                        c.model_config.tokens = tokens
+                                        c.model_config.num_threads = threads
+                                        c.model_config.provider = provider
+                                        c.decoding_method = method
+                                        return SherpaOnnxCreateOfflineRecognizer(&c)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
-        guard let r else { throw VoiceError.initFailed("SenseVoice") }
+        guard let r else { throw VoiceError.initFailed(model.displayName) }
         recognizer = r
 
         self.vadPath = vadPath

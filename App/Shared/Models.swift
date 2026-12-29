@@ -17,6 +17,75 @@ final class ModelStore: NSObject, URLSessionDownloadDelegate {
 
     private(set) var state: State = .checking
     private(set) var appleReady = false
+    /// 其他可选本机 ASR 模型（FireRedASR2-CTC / Whisper Large-v3-Turbo）的下载状态
+    private(set) var extraModels: [LocalASRModel: State] = [:]
+    private var fetchingExtraModel: LocalASRModel?
+    private var extraDoneBytes: Int64 = 0
+    private var extraTotalBytes: Int64 = 0
+
+    func state(for model: LocalASRModel) -> State {
+        if model == .senseVoice { return state }
+        return extraModels[model] ?? (model.isInstalled(in: AppPaths.models) ? .ready : .missing)
+    }
+
+    func isReady(_ model: LocalASRModel) -> Bool {
+        state(for: model) == .ready
+    }
+
+    func download(_ model: LocalASRModel, wifiOnly: Bool = false) async {
+        if model == .senseVoice {
+            await download(wifiOnly: wifiOnly)
+            return
+        }
+        guard state(for: model) != .ready, fetchingExtraModel == nil else { return }
+        while isDownloading || fetchingSpeaker { try? await Task.sleep(nanoseconds: 500_000_000) }
+        fetchingExtraModel = model
+        defer { fetchingExtraModel = nil }
+
+        let vadItem = items.last!
+        var needed = model.files.map { Item(url: $0.url, path: $0.path, bytes: $0.bytes) }
+        if !FileManager.default.fileExists(atPath: AppPaths.models.appendingPathComponent(vadItem.path).path) {
+            needed.append(vadItem)
+        }
+        extraTotalBytes = max(1, needed.reduce(0) { $0 + $1.bytes })
+        extraDoneBytes = 0
+        extraModels[model] = .downloading(0)
+
+        let cfg = URLSessionConfiguration.default
+        if wifiOnly {
+            cfg.allowsCellularAccess = false
+            cfg.allowsExpensiveNetworkAccess = false
+        }
+        let session = URLSession(configuration: cfg, delegate: self, delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
+        do {
+            for item in needed {
+                if FileManager.default.fileExists(atPath: AppPaths.models.appendingPathComponent(item.path).path) {
+                    extraDoneBytes += item.bytes
+                    continue
+                }
+                try await fetch(item, session: session)
+                extraDoneBytes += item.bytes
+            }
+            extraModels[model] = .ready
+            Log.write("已下载本机识别模型：\(model.displayName)")
+            onReady()
+        } catch {
+            if wifiOnly, let u = error as? URLError, u.networkUnavailableReason == .cellular || u.networkUnavailableReason == .expensive {
+                extraModels[model] = .failed(String(localized: "Connect to Wi‑Fi to download the speech model, or turn off Wi‑Fi only."))
+            } else {
+                extraModels[model] = .failed(error.localizedDescription)
+            }
+        }
+    }
+
+    func remove(_ model: LocalASRModel) {
+        guard model != .senseVoice, fetchingExtraModel != model else { return }
+        let dir = AppPaths.models.appendingPathComponent(model.folderName)
+        try? FileManager.default.removeItem(at: dir)
+        extraModels[model] = .missing
+        Log.write("已移除本机识别模型：\(model.displayName)")
+    }
 
     struct Item { let url: String; let path: String; let bytes: Int64 }
     private let items = [
@@ -60,6 +129,9 @@ final class ModelStore: NSObject, URLSessionDownloadDelegate {
         let fm = FileManager.default
         let ok = items.allSatisfy { fm.fileExists(atPath: AppPaths.models.appendingPathComponent($0.path).path) }
         state = ok ? .ready : .missing
+        for model in LocalASRModel.allCases where model != .senseVoice {
+            extraModels[model] = model.isInstalled(in: AppPaths.models) ? .ready : .missing
+        }
         checkSpeaker()
         Task { await checkApple() }
     }
@@ -79,7 +151,7 @@ final class ModelStore: NSObject, URLSessionDownloadDelegate {
     func download(wifiOnly: Bool = false) async {
         guard state != .ready else { return }
         // 两个下载共用一个会话代理：声纹模型正在下就等它
-        while fetchingSpeaker { try? await Task.sleep(nanoseconds: 500_000_000) }
+        while fetchingSpeaker || fetchingExtraModel != nil { try? await Task.sleep(nanoseconds: 500_000_000) }
         doneBytes = 0
         state = .downloading(0)
         let cfg = URLSessionConfiguration.default
@@ -157,7 +229,7 @@ final class ModelStore: NSObject, URLSessionDownloadDelegate {
     func downloadSpeaker(wifiOnly: Bool = false) async {
         checkSpeaker()
         guard speaker != .ready, !fetchingSpeaker else { return }
-        while isDownloading { try? await Task.sleep(nanoseconds: 1_000_000_000) }
+        while isDownloading || fetchingExtraModel != nil { try? await Task.sleep(nanoseconds: 1_000_000_000) }
         fetchingSpeaker = true
         defer { fetchingSpeaker = false }
         speaker = .downloading(0)
@@ -213,6 +285,8 @@ final class ModelStore: NSObject, URLSessionDownloadDelegate {
         Task { @MainActor in
             if fetchingSpeaker {
                 speaker = .downloading(Double(totalBytesWritten) / Double(Self.speakerItem.bytes))
+            } else if let m = fetchingExtraModel {
+                extraModels[m] = .downloading(min(1.0, Double(extraDoneBytes + totalBytesWritten) / Double(extraTotalBytes)))
             } else {
                 state = .downloading(Double(doneBytes + totalBytesWritten) / Double(totalBytes))
             }

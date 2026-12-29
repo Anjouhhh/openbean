@@ -18,14 +18,19 @@ struct MyVoiceSection: View {
     var body: some View {
         Section {
             #if os(macOS)
+            Toggle(isOn: $speakers.diarizeEnabled) {
+                Text("Separate speakers")
+                Text("Labels each turn as Speaker 1, Speaker 2, and so on. Click any label in a transcript to rename it.")
+            }
             Toggle(isOn: $speakers.enabled) {
                 Text("Recognise my voice")
                 Text(explanation)
             }
             #else
+            Toggle("Separate speakers", isOn: $speakers.diarizeEnabled)
             Toggle("Recognise my voice", isOn: $speakers.enabled)
             #endif
-            if speakers.enabled { statusRow }
+            if speakers.enabled || speakers.diarizeEnabled { statusRow }
             if speakers.voiceprint != nil {
                 Button("Forget my voice", role: .destructive) { confirmForget = true }
                     .confirmationDialog("Forget your voice?", isPresented: $confirmForget) {
@@ -35,7 +40,7 @@ struct MyVoiceSection: View {
                     }
             }
         } header: {
-            Text("My voice")
+            Text("Speakers")
         } footer: {
             #if os(iOS)
             Text(explanation)

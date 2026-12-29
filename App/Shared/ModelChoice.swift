@@ -5,8 +5,10 @@ import OpenBeanVoice
 
 /// 「整理」（摘要、段摘要、日记）用哪个模型（规则在 OpenBeanVoice 的 LLMChoiceRule）。
 ///
-/// Mac 版只有 OpenAI 兼容服务这一种（设置 → 润色里的地址、模型、密钥），行为和以前完全一样。
-/// iOS 版可以选苹果端侧模型或云端服务：没选过时，端侧模型能用就用端侧，不能用就不整理（绝不默认连云端）。
+/// Mac 与 iOS 均支持苹果端侧模型与 OpenAI 兼容服务：
+/// - 未显式选择过时，如果用户已配置真实服务（或填了 Key）就沿用该服务；
+/// - 否则只要 Apple Intelligence 端侧模型可用就默认走端侧模型（零配置开箱即用）；
+/// - 两者都不可用则返回 `.none`，绝不默认连死掉的本地端口或任何云端服务。
 
 /// 整理时文字去哪里：设置页、心力模式引导页都从这里读，说法保持一致
 struct LLMDisclosure: Equatable, Sendable {
@@ -22,13 +24,25 @@ struct LLMDisclosure: Equatable, Sendable {
     var sentence: String {
         switch choice {
         case .onDevice:
+            #if os(macOS)
+            return String(localized: "Summaries are written by Apple Intelligence on this Mac. Nothing leaves this Mac.")
+            #else
             return String(localized: "Summaries are written by Apple's on-device model. Nothing leaves this iPhone.")
+            #endif
         case .service where !serviceReady || serviceName == nil:
             return String(localized: "No service is set up yet, so nothing is sent anywhere.")
         case .service where sendsTextOffDevice:
+            #if os(macOS)
+            return String(localized: "Transcripts are sent to \(serviceName ?? "") to write summaries. Audio never leaves this Mac.")
+            #else
             return String(localized: "Transcripts are sent to \(serviceName ?? "") to write summaries. Audio never leaves this iPhone.")
+            #endif
         case .service:
+            #if os(macOS)
+            return String(localized: "Transcripts are sent to \(serviceName ?? "") on your local network. Audio never leaves this Mac.")
+            #else
             return String(localized: "Transcripts are sent to \(serviceName ?? "") on your local network. Audio never leaves this iPhone.")
+            #endif
         case .none:
             return String(localized: "No model is set up for summaries. Choose one in Settings.")
         }
@@ -39,7 +53,23 @@ struct LLMDisclosure: Equatable, Sendable {
 extension Settings {
     var llmChoice: LLMChoice {
         #if os(macOS)
-        return .service
+        switch llmChoiceStored {
+        case LLMChoice.onDevice.rawValue:
+            return .onDevice
+        case LLMChoice.service.rawValue:
+            return .service
+        case LLMChoice.none.rawValue:
+            return .none
+        default:
+            let ep = polishEndpoint.trimmingCharacters(in: .whitespacesAndNewlines)
+            if (!ep.isEmpty && ep != "http://127.0.0.1:8092") || !polishAPIKey.isEmpty {
+                return .service
+            }
+            if OnDeviceLLM.availability.isAvailable {
+                return .onDevice
+            }
+            return .none
+        }
         #else
         return LLMChoiceRule.resolve(stored: llmChoiceStored, onDevice: OnDeviceLLM.availability, isMac: false)
         #endif
@@ -50,7 +80,7 @@ extension Settings {
         let t = polishEndpoint.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty, let u = URL(string: t), u.scheme != nil, u.host != nil else { return nil }
         var s = LLMService(endpoint: u, apiKey: polishAPIKey, model: polishModel)
-        // 选的是预置服务、地址也是它的：按那家的方言发（关掉整理用不着的思考）。Mac 不走这里，靠 LLMService 按地址认
+        // 选的是预置服务、地址也是它的：按那家的方言发（关掉整理用不着的思考）
         if let p = CloudPreset.with(id: cloudProvider), !p.isCustom, p.endpoint == t { s.dialect = p.dialect }
         return s
     }
@@ -58,16 +88,17 @@ extension Settings {
     /// 整理用的后端；没有可用的返回 nil
     var llmBackend: (any LLMBackend)? {
         switch llmChoice {
-        case .onDevice: return OnDeviceLLM()
+        case .onDevice:
+            return OnDeviceLLM()
         case .service:
             #if os(macOS)
-            // Mac 和以前一样：地址能解析就用（URL(string:) 能解析的都算）
-            return URL(string: polishEndpoint).map { LLMService(endpoint: $0, apiKey: polishAPIKey, model: polishModel) }
+            return llmService
             #else
             let out = LLMChoiceRule.sendsTextOffDevice(.service, endpoint: polishEndpoint)
             return LLMChoiceRule.usable(.service, sendsOut: out, confirmed: cloudConfirmed) ? llmService : nil
             #endif
-        case .none: return nil
+        case .none:
+            return nil
         }
     }
 
@@ -83,7 +114,6 @@ extension Settings {
         }
     }
 
-    #if os(iOS)
     /// 选一个预置服务：把当前服务的密钥、模型名（和自定义地址）各自存好，换成新服务的
     func selectProvider(_ id: String) {
         guard let p = CloudPreset.with(id: id) else { return }
@@ -101,5 +131,4 @@ extension Settings {
 
     /// 每个服务的密钥各存一份（换服务再换回来不用重填）
     static func keyAccount(_ provider: String) -> String { "llmKey." + provider }
-    #endif
 }

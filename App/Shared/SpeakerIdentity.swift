@@ -24,6 +24,7 @@ final class SpeakerIdentity {
     @ObservationIgnored weak var models: ModelStore?
     private let d = Flavor.defaults
     static let enabledKey = "recognizeMyVoice"
+    static let diarizeKey = "diarizeSpeakers"
 
     /// 用户的开关
     var enabled: Bool {
@@ -31,9 +32,20 @@ final class SpeakerIdentity {
             guard enabled != oldValue else { return }
             d.set(enabled, forKey: Self.enabledKey)
             Log.write(enabled ? "认出我的声音：打开" : "认出我的声音：关闭")
-            if enabled { start() } else { stopBackfill() }
+            if enabled { start() } else if !diarizeEnabled { stopBackfill() }
         }
     }
+    /// 多说话人分离开关（复用同一个 28 MB 声纹模型）
+    var diarizeEnabled: Bool {
+        didSet {
+            guard diarizeEnabled != oldValue else { return }
+            d.set(diarizeEnabled, forKey: Self.diarizeKey)
+            Log.write(diarizeEnabled ? "多说话人分离：打开" : "多说话人分离：关闭")
+            if diarizeEnabled { start() }
+        }
+    }
+    /// 正在按录音手动跑多说话人分离的 ID
+    private(set) var diarizing: Set<UInt32> = []
     private(set) var voiceprint: Voiceprint?
     /// 补算进度（只在补算时有值）
     private(set) var backfillProgress: (done: Int, total: Int)?
@@ -45,14 +57,17 @@ final class SpeakerIdentity {
 
     init() {
         enabled = Flavor.defaults.bool(forKey: Self.enabledKey)
+        diarizeEnabled = Flavor.defaults.bool(forKey: Self.diarizeKey)
         voiceprint = Self.load()
     }
 
     var modelReady: Bool { FileManager.default.fileExists(atPath: AppPaths.models.appendingPathComponent(SpeakerEmbedder.modelPath).path) }
     /// 开着、模型也在：转写和补算才做
     var active: Bool { enabled && modelReady && !Flavor.isFake }
+    var diarizeActive: Bool { diarizeEnabled && modelReady && !Flavor.isFake }
     /// 界面上显示标记：开着就显示（模型没了也显示已有的结果）
     var showsMarks: Bool { enabled }
+    var showsSpeakers: Bool { diarizeEnabled }
 
     private static func load() -> Voiceprint? {
         guard let v = Voiceprint.read(fileURL) else { return nil }
@@ -84,22 +99,22 @@ final class SpeakerIdentity {
 
     /// App 启动、开关打开、模型下好之后
     func start() {
-        guard enabled, !Flavor.isFake else { return }
+        guard (enabled || diarizeEnabled), !Flavor.isFake else { return }
         if !modelReady {
             Task { [weak self] in
                 guard let self, let models = self.models else { return }
                 await models.downloadSpeaker(wifiOnly: self.library?.settings.modelWifiOnly ?? false)
-                if self.modelReady { self.startBackfill() }
+                if self.modelReady && self.enabled { self.startBackfill() }
             }
             return
         }
-        startBackfill()
+        if enabled { startBackfill() }
     }
 
     // MARK: 新转写
 
     /// 转写这条时要不要顺手算窗口
-    func wantsWindows(_ r: Recording) -> Bool { active && !r.isDictation }
+    func wantsWindows(_ r: Recording) -> Bool { (active || diarizeActive) && !r.isDictation }
 
     /// 后台线程用：建扫描器（加载模型约 0.1 秒）；失败返回 nil，转写照常
     nonisolated static func makeScanner(models: URL) -> SpeakerScanner? {
@@ -109,28 +124,89 @@ final class SpeakerIdentity {
         }
     }
 
-    /// 一条录音的窗口算完（主线程）：交候选、判定每句，必要时写声纹文件。关掉了（或忘掉了）返回 nil，句子不动
+    /// 一条录音的窗口算完（主线程）：交候选、判定每句、按需做多说话人分离，必要时写声纹文件。
     func finish(_ r: Recording, windows: SpeakerWindows, candidate: SpeakerID.Candidate?,
                 segments: inout [TranscriptSegment], seconds: Double) -> SpeakerScan? {
-        guard active, let library else { return nil }
-        var v = voiceprint ?? Voiceprint(dim: windows.dim)
-        let wasReady = v.isReady
-        let rec = SpeakerPass.Recording(id: r.id, day: library.dayBoundary.day(of: r.start),
-                                        enrols: SpeakerPass.Recording.enrols(heart: r.recordingSource == .heart, duration: r.duration))
-        let result = SpeakerPass.run(windows: windows, candidate: candidate, recording: rec, voiceprint: &v, segments: &segments)
-        if result.voiceprintChanged || voiceprint == nil {
-            voiceprint = v
-            save()
+        guard (active || diarizeActive), let library else { return nil }
+        var s: SpeakerScan?
+        if active {
+            var v = voiceprint ?? Voiceprint(dim: windows.dim)
+            let wasReady = v.isReady
+            let rec = SpeakerPass.Recording(id: r.id, day: library.dayBoundary.day(of: r.start),
+                                            enrols: SpeakerPass.Recording.enrols(heart: r.recordingSource == .heart, duration: r.duration))
+            let result = SpeakerPass.run(windows: windows, candidate: candidate, recording: rec, voiceprint: &v, segments: &segments)
+            if result.voiceprintChanged || voiceprint == nil {
+                voiceprint = v
+                save()
+            }
+            s = result.scan
+            Log.write(String(format: "认出我的声音 %u：%d 窗口，%@，%@，%d 句中 %d 句为本人，用时 %.1f 秒",
+                             r.id, windows.count, candidate.map { "主声音 \($0.windows) 窗口" } ?? "没有明显的主声音",
+                             Self.describe(result), s?.lines ?? 0, s?.wearerLines ?? 0, seconds))
+            if !wasReady, v.isReady {
+                Log.write("认出我的声音：声纹已确认（\(v.recordings) 段录音、\(v.sampleCount) 个窗口），开始补算已有的录音")
+                startBackfill()
+            }
         }
-        let s = result.scan
-        Log.write(String(format: "认出我的声音 %u：%d 窗口，%@，%@，%d 句中 %d 句为本人，用时 %.1f 秒",
-                         r.id, windows.count, candidate.map { "主声音 \($0.windows) 窗口" } ?? "没有明显的主声音",
-                         Self.describe(result), s.lines ?? 0, s.wearerLines ?? 0, seconds))
-        if !wasReady, v.isReady {
-            Log.write("认出我的声音：声纹已确认（\(v.recordings) 段录音、\(v.sampleCount) 个窗口），开始补算已有的录音")
-            startBackfill()
+        if diarizeActive {
+            let labels = SpeakerDiarizer.cluster(
+                windows: windows,
+                times: segments.map { ($0.start, $0.end) },
+                wearerVector: active ? voiceprint?.vector : nil,
+                isWearer: active ? segments.map(\.isWearer) : nil
+            )
+            for i in segments.indices { segments[i].speaker = labels[i] }
+            let distinct = Set(labels.compactMap { $0 }).count
+            Log.write("多说话人分离 \(r.id)：识别出 \(distinct) 位说话人")
         }
         return s
+    }
+
+    /// 对已有转写的一条录音单独执行多说话人分离（需要本机音频还在）
+    func diarizeRecording(_ id: UInt32) async {
+        guard !diarizing.contains(id), let library,
+              let r = library.recordings.first(where: { $0.id == id }),
+              r.transcribed, !r.audioRemoved, !Flavor.isFake else { return }
+        if !modelReady {
+            await models?.downloadSpeaker(wifiOnly: library.settings.modelWifiOnly)
+        }
+        guard modelReady else { return }
+        let audio = library.audioURL(id)
+        guard FileManager.default.fileExists(atPath: audio.path) else { return }
+        let segs = library.transcript(id)
+        guard !segs.isEmpty else { return }
+        diarizing.insert(id)
+        defer { diarizing.remove(id) }
+
+        let times = segs.map { ($0.start, $0.end) }
+        let modelsDir = AppPaths.models
+        let windows: SpeakerWindows? = await Task.detached(priority: .userInitiated) {
+            guard let scanner = Self.makeScanner(models: modelsDir) else { return nil }
+            var slicer = SentenceAudioSlicer(times: times)
+            do {
+                try AudioFile16k.read(audio) { chunk, _ in
+                    slicer.feed(chunk) { scanner.add(sentence: $0, samples: $1) }
+                }
+            } catch {
+                Log.write("多说话人分离 \(id) 读音频失败：\(error.localizedDescription)")
+                return nil
+            }
+            slicer.finish { scanner.add(sentence: $0, samples: $1) }
+            return scanner.windows
+        }.value
+        guard let windows else { return }
+        var updated = library.transcript(id)
+        guard updated.count == segs.count else { return }
+        let labels = SpeakerDiarizer.cluster(
+            windows: windows,
+            times: updated.map { ($0.start, $0.end) },
+            wearerVector: active ? voiceprint?.vector : nil,
+            isWearer: active ? updated.map(\.isWearer) : nil
+        )
+        for i in updated.indices { updated[i].speaker = labels[i] }
+        let distinct = Set(labels.compactMap { $0 }).count
+        Log.write("多说话人分离 \(id)：识别出 \(distinct) 位说话人")
+        library.storeSpeakerLabels(id, segments: updated)
     }
 
     private static func describe(_ r: SpeakerPass.Result) -> String {
@@ -271,7 +347,7 @@ final class SpeakerIdentity {
     }
 
     var status: Status {
-        guard enabled else { return .off }
+        guard enabled || diarizeEnabled else { return .off }
         if !modelReady {
             switch models?.speaker {
             case let .downloading(p)?: return .downloadingModel(p)
@@ -279,6 +355,7 @@ final class SpeakerIdentity {
             default: return .needsModel
             }
         }
+        guard enabled else { return .off }
         guard let v = voiceprint, v.isReady, let since = v.confirmedAt else {
             let p = voiceprint?.pending ?? []
             return .learning(candidates: p.count, days: Set(p.map(\.day)).count)

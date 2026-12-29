@@ -21,6 +21,8 @@ public protocol LLMBackend: Sendable {
     var promptOverhead: Int { get }
     /// 每次请求的输出上限（nil：用调用方的默认值）
     var preferredMaxOutput: Int? { get }
+    /// 长录音分块的单块上限（token）：本机模型默认更保守，避免预填充超时
+    var maxChunkBudget: Int { get }
     /// Summarizer.estimateTokens 比这个模型的分词器多算几倍（≥ 1）。估算是为各种本机模型定的、偏保守
     /// （中文按一字 1.5 个）；分词器已知的后端可以放宽，分块就能放更多字。估少了有「超出上下文就缩小重来」兜底
     var tokenEstimateSlack: Double { get }
@@ -30,6 +32,10 @@ public protocol LLMBackend: Sendable {
     func contextLength() async -> Int?
     /// 开一个通道（一次整理用一个）
     func open(timeout: TimeInterval) -> any LLMChannel
+}
+
+public extension LLMBackend {
+    var maxChunkBudget: Int { 24_000 }
 }
 
 /// 一次整理里发请求用的通道
@@ -147,9 +153,10 @@ public enum LLMBackendError: Error, Equatable, LocalizedError, CustomStringConve
 extension LLMService: LLMBackend {
     public var modelName: String { model }
     public var sendsTextOffDevice: Bool { !isLocal }
-    public var defaultTimeout: TimeInterval { isLocal ? 300 : 120 }
+    public var defaultTimeout: TimeInterval { isLocal ? 600 : 120 }
     public var promptOverhead: Int { 0 }
     public var preferredMaxOutput: Int? { nil }
+    public var maxChunkBudget: Int { isLocal ? 4_000 : 24_000 }
     public var tokenEstimateSlack: Double { 1 }
 
     public func open(timeout: TimeInterval) -> any LLMChannel {
@@ -161,10 +168,18 @@ extension LLMService: LLMBackend {
         let session: URLSession
 
         func complete(_ r: LLMRequest) async throws -> LLMReply {
-            // 本机服务（llama-server 等）关掉思考模式，免得思考把输出额度用光；云端不认识这个参数，不发
-            let extra: [String: Any] = service.isLocal ? ["chat_template_kwargs": ["enable_thinking": false]] : [:]
-            return try await service.chatReply(system: r.system, user: r.user, maxTokens: r.maxTokens, temperature: r.temperature,
-                                          extra: extra, session: session)
+            // 本机服务（llama-server / vLLM / Ollama）关掉思考模式，免得思考把输出额度用光或拖到超时；云端不认识这个参数，不发
+            let extra: [String: Any] = service.isLocal
+                ? ["chat_template_kwargs": ["enable_thinking": false], "think": false]
+                : [:]
+            do {
+                return try await service.chatReply(system: r.system, user: r.user, maxTokens: r.maxTokens, temperature: r.temperature,
+                                                   extra: extra, session: session)
+            } catch let LLMService.Failure.http(code) where !extra.isEmpty && (code == 400 || code == 422) {
+                // 严格校验字段的本机服务可能拒收未知参数：去掉 extra 重试一次
+                return try await service.chatReply(system: r.system, user: r.user, maxTokens: r.maxTokens, temperature: r.temperature,
+                                                   extra: [:], session: session)
+            }
         }
     }
 }

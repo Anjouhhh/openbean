@@ -162,7 +162,11 @@ final class OnDeviceLLMTests: XCTestCase {
         XCTAssertEqual(budget, Int(Double(4096 - 700 - 700 - 350) * 0.85))
         XCTAssertEqual(Summarizer.budget(for: b, contextLength: 4096, maxOutput: 700), Int(Double(budget) * 1.3))
         let svc = LLMService(endpoint: URL(string: "http://127.0.0.1:8092")!)
-        XCTAssertEqual(Summarizer.budget(for: svc, contextLength: 8192, maxOutput: 1000), Summarizer.budget(contextLength: 8192))
+        // 本机服务默认封顶 4000 token，防止 27B/32B 大模型长录音预填充超时
+        XCTAssertEqual(Summarizer.budget(for: svc, contextLength: 8192, maxOutput: 1000), svc.maxChunkBudget)
+        // 云端服务仍沿用完整公式
+        let cloud = LLMService(endpoint: URL(string: "https://api.example.com/v1")!)
+        XCTAssertEqual(Summarizer.budget(for: cloud, contextLength: 8192, maxOutput: 1000), Summarizer.budget(contextLength: 8192))
         // Mac 的默认不变：没有 overhead 时和以前同一个公式
         XCTAssertEqual(Summarizer.budget(contextLength: 8192), Int(Double(8192 - 1000 - 700) * 0.85))
         XCTAssertEqual(Summarizer.budget(contextLength: nil), Summarizer.defaultBudget)

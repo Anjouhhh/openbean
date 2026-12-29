@@ -26,6 +26,10 @@ public struct CloudPreset: Sendable, Hashable, Identifiable {
     public static let deepseek = CloudPreset(id: "deepseek", name: "DeepSeek", endpoint: "https://api.deepseek.com",
                                              models: ["deepseek-flash", "deepseek-v4-pro"],
                                              keyPage: "https://platform.deepseek.com/api_keys", dialect: .deepseek)
+    public static let qwen = CloudPreset(id: "qwen", name: "Qwen (DashScope)",
+                                         endpoint: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+                                         models: ["qwen-plus", "qwen-turbo"],
+                                         keyPage: "https://bailian.console.aliyun.com/", dialect: .standard)
     public static let openai = CloudPreset(id: "openai", name: "OpenAI", endpoint: "https://api.openai.com/v1",
                                            models: ["gpt-6-luna", "gpt-6.1-terra"],
                                            keyPage: "https://platform.openai.com/api-keys", dialect: .openai)
@@ -35,7 +39,7 @@ public struct CloudPreset: Sendable, Hashable, Identifiable {
     /// 自定义地址：别的云端服务，或局域网里自己的服务（家里电脑上的 llama-server、Ollama）
     public static let custom = CloudPreset(id: "custom", name: "Custom", endpoint: "", models: [], keyPage: nil)
 
-    public static let all: [CloudPreset] = [.deepseek, .openai, .openrouter, .custom]
+    public static let all: [CloudPreset] = [.deepseek, .qwen, .openai, .openrouter, .custom]
 
     public static func with(id: String) -> CloudPreset? { all.first { $0.id == id } }
 

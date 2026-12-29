@@ -111,6 +111,10 @@ final class Settings {
     var polishModel: String { didSet { d.set(polishModel, forKey: "polishModel") } }
     /// 云端润色服务的 Key，存钥匙串，不进 UserDefaults
     var polishAPIKey: String { didSet { Keychain.set(polishAPIKey, for: "polishAPIKey") } }
+    /// 长录音分块上限（token；0 = 自动，本机 4k / 云端 24k）
+    var llmChunkBudget: Int { didSet { d.set(llmChunkBudget, forKey: "llmChunkBudget") } }
+    /// 本机离线语音识别模型（默认 SenseVoice，可切换 FireRedASR2-CTC / Whisper Large-v3-Turbo）
+    var localASRModel: LocalASRModel { didSet { d.set(localASRModel.rawValue, forKey: "localASRModel") } }
     /// 整理用哪种后端："onDevice" / "service" / 空（没选过：iOS 上端侧能用就用端侧，否则不整理；Mac 不看它）
     var llmChoiceStored: String { didSet { d.set(llmChoiceStored, forKey: "llmBackend") } }
     /// 选的预置服务（CloudPreset.id）；空 = 没选过
@@ -251,12 +255,8 @@ final class Settings {
     var deleteDictationAudio: Bool { didSet { d.set(deleteDictationAudio, forKey: "deleteDictationAudio") } }
     @ObservationIgnored var onHotkeyChange: (() -> Void)?
 
-    /// 大模型服务地址的默认值：Mac 上是 App 自己起的本机 llama-server；手机上没有本机服务，默认空（选服务时填）
-    #if os(macOS)
-    static let defaultEndpoint = "http://127.0.0.1:8092"
-    #else
+    /// 大模型服务地址的默认值：不再预设不存在的本地端口，留空由端侧模型或自动探测/预设接管
     static let defaultEndpoint = ""
-    #endif
 
     /// 「语音输入后删设备文件」的默认值（只改这一处）
     static let deleteDictationAudioDefault = true
@@ -275,6 +275,8 @@ final class Settings {
         d.register(defaults: [ModeKeys.heartMode: true, ModeKeys.heartIntroSeen: true])
         d.register(defaults: ["typeIntoApp": true, "polishEnabled": false,
                               "polishEndpoint": Self.defaultEndpoint, "polishModel": "local",
+                              "llmChunkBudget": 0,
+                              "localASRModel": LocalASRModel.senseVoice.rawValue,
                               "llmBackend": "", "cloudProvider": "", "cloudConfirmed": false, "modelWifiOnly": true,
                               "transcriptionEngine": TranscriptionEngine.onDevice.rawValue,
                               "cloudASRProvider": "", "cloudASREndpoint": "", "cloudASRModel": "", "cloudASRLanguage": "",
@@ -304,6 +306,8 @@ final class Settings {
         polishEndpoint = d.string(forKey: "polishEndpoint") ?? ""
         polishModel = d.string(forKey: "polishModel") ?? "local"
         polishAPIKey = Keychain.get("polishAPIKey") ?? ""
+        llmChunkBudget = d.integer(forKey: "llmChunkBudget")
+        localASRModel = LocalASRModel(rawValue: d.string(forKey: "localASRModel") ?? "") ?? .senseVoice
         llmChoiceStored = d.string(forKey: "llmBackend") ?? ""
         cloudProvider = d.string(forKey: "cloudProvider") ?? ""
         cloudConfirmed = d.bool(forKey: "cloudConfirmed")

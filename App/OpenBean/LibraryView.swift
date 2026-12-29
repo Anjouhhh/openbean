@@ -545,7 +545,13 @@ struct RecordingDetail: View {
     @State private var saveNote = false
     @State private var editingTitle = false
     @State private var copiedAI = false
+    @State private var showPolished = false
+    @State private var copiedPolished = false
+    @State private var showingAISetup = false
+    @State private var pendingAIAction: PendingAIAction?
     @FocusState private var titleFocused: Bool
+
+    private enum PendingAIAction { case polish, summarize }
     /// 保留兼容性
     private var heart: Bool { library.settings.mode.callsDeviceHeartBean }
     private var player: PlayerModel { globalPlayer?.player ?? localPlayer }
@@ -659,6 +665,28 @@ struct RecordingDetail: View {
             }
             return .handled
         })
+        .sheet(isPresented: $showingAISetup) {
+            QuickAISetupSheet(
+                settings: library.settings,
+                onConfigured: {
+                    switch pendingAIAction {
+                    case .polish:
+                        library.notes.polish(recording.id)
+                        showPolished = true
+                    case .summarize:
+                        library.notes.summarize(recording.id)
+                    case nil:
+                        break
+                    }
+                    pendingAIAction = nil
+                },
+                onCopyForAI: {
+                    let md = library.markdown(recording.id)
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(md, forType: .string)
+                }
+            )
+        }
         .overlay(alignment: .bottom) {
             if recording.audioRemoved {
                 Label("Audio removed to save space. Transcript is kept.", systemImage: "waveform.slash")
@@ -866,8 +894,19 @@ struct RecordingDetail: View {
             Menu {
                 if recording.transcribed && !recording.audioRemoved {
                     Button { Task { await library.transcribe(recording.id) } } label: {
-                        Label("Transcribe again", systemImage: "text.bubble")
+                        Label("Transcribe again (\(library.settings.transcriptionEngine == .cloudAPI ? String(localized: "Cloud") : library.settings.localASRModel.displayName))",
+                              systemImage: "text.bubble")
                     }
+                    Button {
+                        AppModel.shared.openSettings(.voiceTyping(cleanUp: false))
+                        AppModel.shared.nav.settingsTab = .intelligence
+                    } label: {
+                        Label("Switch recognition model…", systemImage: "waveform.badge.magnifyingglass")
+                    }
+                    Button { Task { await library.speakers.diarizeRecording(recording.id) } } label: {
+                        Label("Identify speakers", systemImage: "person.2.wave.2")
+                    }
+                    .disabled(library.speakers.diarizing.contains(recording.id))
                     Divider()
                 }
                 Button { startEditing() } label: {
@@ -907,31 +946,152 @@ struct RecordingDetail: View {
                 }
             }
         } else {
+            let polished = library.notes.polished(recording.id)
+            let polishProgress = library.notes.polishing[recording.id]
+            let polishError = library.notes.polishErrors[recording.id]
+            let hasSpeakers = segs.contains { $0.speaker != nil }
+            let diarizingNow = library.speakers.diarizing.contains(recording.id)
+
             VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Text("Transcript").font(.headline)
-                    Spacer()
-                    TranscriptStylePicker(settings: library.settings)
-                }
-                LazyVStack(alignment: .leading, spacing: 14) {
-                    ForEach(paras.indices, id: \.self) { p in
-                        let r = paras[p]
-                        let pMarks = marks.filter { r.contains($0.key) }
-                        VStack(alignment: .leading, spacing: 14) {
-                            // 一段对话的第一个段落前放这段的小标题（只有一段对话时没有）
-                            if let c = sections.heading(before: p) {
-                                ConversationHeading(conversation: c).padding(.top, p == 0 ? 0 : 12)
-                            }
-                            // 干净版里整段都是语气词（又没有标记）时不显示这段
-                            if !pMarks.isEmpty || shown[r].contains(where: { !$0.isEmpty }) {
-                                TranscriptParagraph(segments: Array(segs[r]), texts: Array(shown[r]), first: r.lowerBound,
-                                                    current: current.flatMap { r.contains($0) ? $0 : nil },
-                                                    marks: pMarks, heart: heart,
-                                                    wearer: library.speakers.showsMarks)
-                                    .equatable()
-                            }
+                HStack(spacing: 10) {
+                    if polished != nil {
+                        Picker("View", selection: $showPolished) {
+                            Text("Transcript").tag(false)
+                            Text("Polished").tag(true)
                         }
-                        .id(p)
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .fixedSize()
+                    } else {
+                        Text("Transcript").font(.headline)
+                    }
+                    if diarizingNow {
+                        HStack(spacing: 5) {
+                            ProgressView().controlSize(.small)
+                            Text("Identifying speakers…").font(.caption).foregroundStyle(.secondary)
+                        }
+                    } else if !hasSpeakers && !recording.audioRemoved {
+                        Button {
+                            Task { await library.speakers.diarizeRecording(recording.id) }
+                        } label: {
+                            Label("Identify speakers", systemImage: "person.2.wave.2")
+                                .font(.caption.weight(.medium))
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .macPointerCursor()
+                    }
+                    Spacer()
+                    if let polishProgress {
+                        HStack(spacing: 6) {
+                            ProgressView(value: polishProgress)
+                                .frame(width: 72)
+                                .controlSize(.small)
+                            Text("\(Int(polishProgress * 100))%")
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                    } else if let polished, showPolished {
+                        Button {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(polished.text, forType: .string)
+                            copiedPolished = true
+                            Task {
+                                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                                copiedPolished = false
+                            }
+                        } label: {
+                            Label(copiedPolished ? "Copied" : "Copy", systemImage: copiedPolished ? "checkmark" : "doc.on.doc")
+                                .font(.caption.weight(.medium))
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .macPointerCursor()
+
+                        Button {
+                            if library.notes.backend == nil {
+                                pendingAIAction = .polish
+                                showingAISetup = true
+                            } else {
+                                library.notes.polish(recording.id)
+                            }
+                        } label: {
+                            Label("Re-polish", systemImage: "sparkles")
+                                .font(.caption.weight(.medium))
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .macPointerCursor()
+                    } else {
+                        Button {
+                            if library.notes.backend == nil {
+                                pendingAIAction = .polish
+                                showingAISetup = true
+                            } else {
+                                library.notes.polish(recording.id)
+                                showPolished = true
+                            }
+                        } label: {
+                            Label(polished == nil ? "Polish draft" : "Polished", systemImage: "sparkles")
+                                .font(.caption.weight(.medium))
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .macPointerCursor()
+                        .disabled(!library.notes.canSummarize(recording))
+                    }
+                    if !showPolished || polished == nil {
+                        TranscriptStylePicker(settings: library.settings)
+                    }
+                }
+
+                if let polishError {
+                    Label(polishError, systemImage: "exclamationmark.triangle")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
+
+                if showPolished, let polished {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text((try? AttributedString(markdown: polished.text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(polished.text))
+                            .font(.system(size: 15))
+                            .lineSpacing(6)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text("Polished with \(polished.model) · Original transcript & timestamps are unchanged.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(16)
+                    .background(RoundedRectangle(cornerRadius: MacBeanTheme.cardRadius, style: .continuous).fill(MacBeanTheme.surface))
+                    .overlay(RoundedRectangle(cornerRadius: MacBeanTheme.cardRadius, style: .continuous).strokeBorder(MacBeanTheme.hairline, lineWidth: 1))
+                } else {
+                    LazyVStack(alignment: .leading, spacing: 14) {
+                        ForEach(paras.indices, id: \.self) { p in
+                            let r = paras[p]
+                            let pMarks = marks.filter { r.contains($0.key) }
+                            let turnSpeaker = hasSpeakers ? segs[r].compactMap(\.speaker).first : nil
+                            let prevTurnSpeaker = (hasSpeakers && p > 0) ? segs[paras[p - 1]].compactMap(\.speaker).last : nil
+                            VStack(alignment: .leading, spacing: 10) {
+                                // 一段对话的第一个段落前放这段的小标题（只有一段对话时没有）
+                                if let c = sections.heading(before: p) {
+                                    ConversationHeading(conversation: c).padding(.top, p == 0 ? 0 : 12)
+                                }
+                                if let sp = turnSpeaker, sp != prevTurnSpeaker {
+                                    SpeakerTurnChip(recordingID: recording.id, speaker: sp, library: library)
+                                        .padding(.leading, 60)
+                                }
+                                // 干净版里整段都是语气词（又没有标记）时不显示这段
+                                if !pMarks.isEmpty || shown[r].contains(where: { !$0.isEmpty }) {
+                                    TranscriptParagraph(segments: Array(segs[r]), texts: Array(shown[r]), first: r.lowerBound,
+                                                        current: current.flatMap { r.contains($0) ? $0 : nil },
+                                                        marks: pMarks, heart: heart,
+                                                        wearer: library.speakers.showsMarks && !hasSpeakers)
+                                        .equatable()
+                                }
+                            }
+                            .id(p)
+                        }
                     }
                 }
             }
@@ -1073,6 +1233,65 @@ struct TranscriptParagraph: View, Equatable {
             out += piece
         }
         return out
+    }
+}
+
+/// 说话人标签胶囊：点击可弹出小卡片重命名该录音中的这位说话人
+private struct SpeakerTurnChip: View {
+    let recordingID: UInt32
+    let speaker: Int
+    let library: LibraryStore
+    @State private var editing = false
+    @State private var draft = ""
+
+    private var tint: Color {
+        switch speaker {
+        case 0: return MacBeanTheme.accent
+        case 1: return MacBeanTheme.sage
+        case 2: return MacBeanTheme.ochre
+        default: return MacBeanTheme.slate
+        }
+    }
+
+    var body: some View {
+        let label = library.speakerLabel(recordingID, speaker: speaker)
+        Button {
+            draft = library.speakerNames(recordingID)[speaker] ?? ""
+            editing = true
+        } label: {
+            HStack(spacing: 5) {
+                Circle().fill(tint).frame(width: 6, height: 6)
+                Text(label).font(.caption.weight(.semibold)).foregroundStyle(tint)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(Capsule().fill(tint.opacity(0.12)))
+        }
+        .buttonStyle(.plain)
+        .macPointerCursor()
+        .help("Click to rename this speaker")
+        .popover(isPresented: $editing, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Rename speaker").font(.headline)
+                TextField(library.speakerLabel(recordingID, speaker: speaker), text: $draft,
+                          prompt: Text(speaker == 0 ? String(localized: "Me") : String(localized: "Speaker \(speaker)")))
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 190)
+                    .onSubmit { save() }
+                HStack {
+                    Spacer()
+                    Button("Cancel") { editing = false }
+                    Button("Save") { save() }
+                        .keyboardShortcut(.defaultAction)
+                }
+            }
+            .padding(14)
+        }
+    }
+
+    private func save() {
+        library.setSpeakerName(recordingID, speaker: speaker, name: draft)
+        editing = false
     }
 }
 

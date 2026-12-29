@@ -179,7 +179,8 @@ public struct LLMService: Sendable {
     /// 服务给这个模型开的上下文长度（token）；读不到返回 nil，调用方用保守的默认值。依次试：
     /// - llama.cpp：`GET /props` 的 `default_generation_settings.n_ctx`（每个请求能用的长度）或顶层 `n_ctx`；
     /// - OpenAI 兼容的 `GET /v1/models`：这个模型条目里的 `context_length` / `max_context_length` / `max_model_len` / `context_window`；
-    /// - LM Studio：`GET /api/v0/models` 的 `loaded_context_length`。
+    /// - LM Studio：`GET /api/v0/models` 的 `loaded_context_length`；
+    /// - Ollama：`POST /api/show` 的 `parameters` 中显式 `num_ctx`，否则 `model_info.*.context_length`（限 8192）。
     /// 不用训练长度（`n_ctx_train` 之类）：服务实际开的往往小得多。
     public func contextLength() async -> Int? {
         let s = makeSession(timeout: isLocal ? 2 : 6)
@@ -197,12 +198,47 @@ public struct LLMService: Sendable {
                 if let n = Self.int(entry[k]), n > 0 { return n }
             }
         }
+        if isLocal, let o = await postJSON(root.appendingPathComponent("api/show"), body: ["name": model], s) as? [String: Any],
+           let n = Self.parseOllamaContext(o) {
+            return n
+        }
+        return nil
+    }
+
+    /// 解析 Ollama `/api/show` 返回的上下文长度：优先取 `parameters` 里的 `num_ctx`，否则取 `model_info` 里的 `.context_length`（默认上限 8192）
+    static func parseOllamaContext(_ obj: [String: Any]) -> Int? {
+        if let params = obj["parameters"] as? String {
+            for rawLine in params.split(whereSeparator: \.isNewline) {
+                let parts = rawLine.split(whereSeparator: { $0.isWhitespace })
+                if parts.count >= 2, parts[0] == "num_ctx", let n = Int(parts[1]), n > 0 {
+                    return n
+                }
+            }
+        }
+        if let info = obj["model_info"] as? [String: Any] {
+            for (k, v) in info where k.hasSuffix(".context_length") {
+                if let n = int(v), n > 0 {
+                    return min(n, 8192)
+                }
+            }
+        }
         return nil
     }
 
     private func getJSON(_ url: URL, _ s: URLSession) async -> Any? {
         var req = URLRequest(url: url)
         if let apiKey { req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization") }
+        guard let (d, r) = try? await s.data(for: req), (r as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return try? JSONSerialization.jsonObject(with: d)
+    }
+
+    private func postJSON(_ url: URL, body: [String: Any], _ s: URLSession) async -> Any? {
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let apiKey { req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization") }
+        guard let payload = try? JSONSerialization.data(withJSONObject: body) else { return nil }
+        req.httpBody = payload
         guard let (d, r) = try? await s.data(for: req), (r as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         return try? JSONSerialization.jsonObject(with: d)
     }

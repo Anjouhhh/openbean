@@ -408,6 +408,54 @@ final class LibraryStore {
         update(id) { $0.speakerScan = scan }
     }
 
+    /// 写回多说话人分离标签（不改动 speakerScan）
+    func storeSpeakerLabels(_ id: UInt32, segments: [TranscriptSegment]) {
+        guard (try? JSONEncoder().encode(segments).write(to: transcriptURL(id), options: .atomic)) != nil else {
+            Log.write("多说话人分离：写 \(id) 的转写失败")
+            return
+        }
+        transcripts[id] = segments
+    }
+
+    // MARK: 自定义说话人名称（<录音>/speakers.json）
+
+    @ObservationIgnored private var speakerNameCache: [UInt32: [Int: String]] = [:]
+    private(set) var speakerNameRevision = 0
+
+    private func speakersURL(_ id: UInt32) -> URL { folder(id).appendingPathComponent("speakers.json") }
+
+    func speakerNames(_ id: UInt32) -> [Int: String] {
+        _ = speakerNameRevision
+        if let cached = speakerNameCache[id] { return cached }
+        let loaded: [Int: String] = (try? Data(contentsOf: speakersURL(id)))
+            .flatMap { try? JSONDecoder().decode([String: String].self, from: $0) }
+            .map { dict in
+                var out: [Int: String] = [:]
+                for (k, v) in dict { if let i = Int(k) { out[i] = v } }
+                return out
+            } ?? [:]
+        speakerNameCache[id] = loaded
+        return loaded
+    }
+
+    func setSpeakerName(_ id: UInt32, speaker: Int, name: String) {
+        var names = speakerNames(id)
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { names.removeValue(forKey: speaker) } else { names[speaker] = trimmed }
+        speakerNameCache[id] = names
+        let raw = Dictionary(uniqueKeysWithValues: names.map { (String($0.key), $0.value) })
+        if let d = try? JSONEncoder().encode(raw) {
+            try? d.write(to: speakersURL(id), options: .atomic)
+        }
+        speakerNameRevision += 1
+    }
+
+    func speakerLabel(_ id: UInt32, speaker: Int) -> String {
+        if let custom = speakerNames(id)[speaker], !custom.isEmpty { return custom }
+        if speaker == 0 { return String(localized: "Me") }
+        return String(localized: "Speaker \(speaker)")
+    }
+
     /// 「忘掉我的声音」之后：这些录音的转写已经清掉了标签，丢掉缓存；所有录音的扫描记录都清掉
     func clearSpeakerScans(_ rewritten: [UInt32]) {
         for id in rewritten { transcripts[id] = nil }
@@ -419,6 +467,7 @@ final class LibraryStore {
     func deleteLocal(_ id: UInt32) {
         try? FileManager.default.removeItem(at: folder(id))
         transcripts[id] = nil
+        speakerNameCache[id] = nil
         markCache[id] = nil
         fieldNoteCache[id] = nil
         conversations.forget(id)
@@ -1277,13 +1326,14 @@ final class LibraryStore {
         }
 
         let models = AppPaths.models
-        // 「认出我的声音」开着：转写时顺手算每句的声纹窗口（用转写已经解码好的采样）
+        let chosenModel = settings.localASRModel.isInstalled(in: models) ? settings.localASRModel : .senseVoice
+        // 「认出我的声音」或「多说话人分离」开着：转写时顺手算每句的声纹窗口（用转写已经解码好的采样）
         let speaker = recordings.first(where: { $0.id == id }).map(speakers.wantsWindows) ?? false
         let result: Result<FileTranscriber.Output, Error> = await withCheckedContinuation { c in
             work.async {
                 c.resume(returning: Result {
                     let scanner = speaker ? SpeakerIdentity.makeScanner(models: models) : nil
-                    return try FileTranscriber.transcribe(url: url, models: models, glossary: glossary, speaker: scanner) { p in
+                    return try FileTranscriber.transcribe(url: url, models: models, model: chosenModel, glossary: glossary, speaker: scanner) { p in
                         DispatchQueue.main.async { [weak self] in self?.transcribing[id] = p }
                     }
                 })
@@ -1298,7 +1348,7 @@ final class LibraryStore {
             if let w = output.speaker, let r = recordings.first(where: { $0.id == id }) {
                 scan = speakers.finish(r, windows: w.windows, candidate: w.candidate, segments: &segs, seconds: w.seconds)
             }
-            finishTranscriptionSuccess(id, segments: segs, scan: scan, via: "本机转写")
+            finishTranscriptionSuccess(id, segments: segs, scan: scan, via: "本机转写（\(chosenModel.displayName)）")
         case let .failure(e):
             Log.write("转写失败 \(id)：\(e)")
             progress.transcribed(id, ok: false)
@@ -1348,8 +1398,16 @@ final class LibraryStore {
             s += "## Transcript\n\n"
         }
         // 转写跟着「去掉语气词」的设置；干净版里空了的句子不写
+        var lastSpeaker: Int?
         for (seg, text) in zip(transcript(id), readingLines(id)) where !text.isEmpty {
-            s += "**[\(Self.clock(seg.start))]** \(text)\n\n"
+            let speakerTag: String
+            if let sp = seg.speaker, sp != lastSpeaker {
+                speakerTag = "\(speakerLabel(id, speaker: sp)) · "
+                lastSpeaker = sp
+            } else {
+                speakerTag = ""
+            }
+            s += "**[\(Self.clock(seg.start))]** \(speakerTag)\(text)\n\n"
         }
         return s
     }
@@ -1394,14 +1452,15 @@ enum FileTranscriber {
         var speaker: (windows: SpeakerWindows, candidate: SpeakerID.Candidate?, seconds: Double)?
     }
 
-    static func transcribe(url: URL, models: URL, glossary: GlossaryCorrector, progress: (Double) -> Void) throws -> [TranscriptSegment] {
-        try transcribe(url: url, models: models, glossary: glossary, speaker: nil, progress: progress).segments
+    static func transcribe(url: URL, models: URL, model: LocalASRModel = .senseVoice, glossary: GlossaryCorrector,
+                           progress: (Double) -> Void) throws -> [TranscriptSegment] {
+        try transcribe(url: url, models: models, model: model, glossary: glossary, speaker: nil, progress: progress).segments
     }
 
     /// - speaker：给了就每句交给它算窗口（句子的原始采样，转写已经解码好的）
-    static func transcribe(url: URL, models: URL, glossary: GlossaryCorrector, speaker: SpeakerScanner?,
-                           progress: (Double) -> Void) throws -> Output {
-        let recognizer = try SentenceRecognizer(modelsDir: models, minSilence: 0.6)
+    static func transcribe(url: URL, models: URL, model: LocalASRModel = .senseVoice, glossary: GlossaryCorrector,
+                           speaker: SpeakerScanner?, progress: (Double) -> Void) throws -> Output {
+        let recognizer = try SentenceRecognizer(modelsDir: models, model: model, minSilence: 0.6)
         recognizer.keepSamples = speaker != nil
         // 整个文件都在手里：先走一遍测音量，小声的录音给 VAD 一个固定增益（不然整段会被当成静音）
         let level = try AudioFile16k.stats(url)

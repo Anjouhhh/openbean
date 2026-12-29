@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
+import CryptoKit
 import Foundation
 
 /// 一句带时间的转写（秒）
@@ -69,10 +70,40 @@ public struct Summarizer: Sendable {
         return min(max(Int(usable), 600), 24_000)
     }
 
-    /// 按后端定预算：扣掉它额外占的 token，再按它的分词器放宽（OpenAI 兼容服务：和 budget(contextLength:) 一样）
+    /// 按后端定预算：扣掉它额外占的 token，再按它的分词器放宽，最后不超过后端的默认分块上限（本机 4k，云端 24k）
     public static func budget(for backend: any LLMBackend, contextLength: Int?, maxOutput: Int) -> Int {
-        let b = budget(contextLength: contextLength, maxOutput: maxOutput, overhead: backend.promptOverhead)
-        return backend.tokenEstimateSlack > 1 ? Int(Double(b) * backend.tokenEstimateSlack) : b
+        budget(for: backend, contextLength: contextLength, maxOutput: maxOutput, maxChunkOverride: nil)
+    }
+
+    /// 同上，可显式覆盖分块上限（限制在 600…24000 之间）
+    public static func budget(for backend: any LLMBackend, contextLength: Int?, maxOutput: Int, maxChunkOverride: Int?) -> Int {
+        let base = budget(contextLength: contextLength, maxOutput: maxOutput, overhead: backend.promptOverhead)
+        let scaled = backend.tokenEstimateSlack > 1 ? Int(Double(base) * backend.tokenEstimateSlack) : base
+        let ceiling = maxChunkOverride.map { min(max($0, 600), 24_000) } ?? backend.maxChunkBudget
+        return min(scaled, ceiling)
+    }
+
+    /// 长录音分块摘要的磁盘断点记录，避免中断后整条重跑
+    public struct ChunkCheckpoint: Codable, Sendable {
+        public var transcriptHash: String
+        public var model: String
+        public var budget: Int
+        public var totalChunks: Int
+        public var parts: [Int: RecordingSummary]
+
+        public init(transcriptHash: String, model: String, budget: Int, totalChunks: Int, parts: [Int: RecordingSummary]) {
+            self.transcriptHash = transcriptHash
+            self.model = model
+            self.budget = budget
+            self.totalChunks = totalChunks
+            self.parts = parts
+        }
+    }
+
+    /// 对转写全文做确定性哈希，用于判断断点或成稿缓存是否过期
+    public static func transcriptHash(_ lines: [TimedLine]) -> String {
+        let joined = lines.map { "\($0.start):\($0.text)" }.joined(separator: "\n")
+        return SHA256.hash(data: Data(joined.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
     /// 先问后端的上下文长度，再按它建一个 Summarizer（整条摘要、段摘要、日记都用这一个入口）
@@ -352,16 +383,16 @@ public struct Summarizer: Sendable {
         }
     }
 
-    /// 生成摘要。progress 报告已完成的请求比例（0…1）。
+    /// 生成摘要。progress 报告已完成的请求比例（0…1）；提供 checkpointURL 时多块摘要会逐块落盘并在中断后自动续跑。
     /// 服务不通时抛网络错误；模型回复不可用时抛 `Failure.unusable`（调用方不写入任何摘要）。
-    public func summarize(_ lines: [TimedLine], progress: (@Sendable (Double) -> Void)? = nil) async throws -> RecordingSummary {
-        do { return try await summarizeOnce(lines, progress: progress) } catch let e as LLMBackendError where e.shrinkable {
+    public func summarize(_ lines: [TimedLine], checkpointURL: URL? = nil, progress: (@Sendable (Double) -> Void)? = nil) async throws -> RecordingSummary {
+        do { return try await summarizeOnce(lines, checkpointURL: checkpointURL, progress: progress) } catch let e as LLMBackendError where e.shrinkable {
             guard let smaller = shrunk() else { throw e }
-            return try await smaller.summarize(lines, progress: progress)
+            return try await smaller.summarize(lines, checkpointURL: checkpointURL, progress: progress)
         }
     }
 
-    private func summarizeOnce(_ lines: [TimedLine], progress: (@Sendable (Double) -> Void)?) async throws -> RecordingSummary {
+    private func summarizeOnce(_ lines: [TimedLine], checkpointURL: URL?, progress: (@Sendable (Double) -> Void)?) async throws -> RecordingSummary {
         let chunks = Self.chunk(lines, budget: budget)
         guard !chunks.isEmpty else { throw Failure.empty }
         guard Self.estimateTokens(lines.map(\.text).joined()) >= Self.minTokens else { throw Failure.tooShort }
@@ -375,21 +406,44 @@ public struct Summarizer: Sendable {
 
         if chunks.count == 1 {
             let user = "Transcript:\n" + chunks[0].map(Self.line).joined(separator: "\n")
-            // 回复不可用时再试一次（网络错误直接抛出）
-            let s: RecordingSummary
             // 回复不可用时 LLMAsk 会再问一次；截断时加大输出上限（网络错误直接抛出）
-            s = try await ask(Self.chunkPrompt + "\n" + lang, user, session: session)
+            let s = try await ask(Self.chunkPrompt + "\n" + lang, user, session: session)
             progress?(1)
             return Self.corrected(s, with: corrector)
         }
 
-        // 各块的局部摘要；某一块失败就重试一次，再不行跳过（只要还有别的块）
+        // 多块摘要：读已有断点，逐块落盘，支持超长录音断点续跑
+        let hash = Self.transcriptHash(lines)
+        var completedParts: [Int: RecordingSummary] = [:]
+        if let checkpointURL,
+           let data = try? Data(contentsOf: checkpointURL),
+           let saved = try? JSONDecoder().decode(ChunkCheckpoint.self, from: data),
+           saved.transcriptHash == hash, saved.model == backend.modelName,
+           saved.budget == budget, saved.totalChunks == chunks.count {
+            completedParts = saved.parts
+        }
+
         var parts: [RecordingSummary] = []
         for (i, c) in chunks.enumerated() {
+            if let cached = completedParts[i] {
+                parts.append(cached)
+                step()
+                continue
+            }
             let user = "Part \(i + 1) of \(chunks.count). Transcript:\n" + c.map(Self.line).joined(separator: "\n")
             // 不可用时 LLMAsk 里已经再问过一次
             let got = try await Self.skippable { try await ask(Self.partPrompt + "\n" + lang, user, session: session) }
-            if let got { parts.append(got) } else if await backend.check() != .ok {
+            if let got {
+                parts.append(got)
+                completedParts[i] = got
+                if let checkpointURL {
+                    let cp = ChunkCheckpoint(transcriptHash: hash, model: backend.modelName, budget: budget,
+                                             totalChunks: chunks.count, parts: completedParts)
+                    if let encoded = try? JSONEncoder().encode(cp) {
+                        try? encoded.write(to: checkpointURL, options: .atomic)
+                    }
+                }
+            } else if await backend.check() != .ok {
                 throw URLError(.cannotConnectToHost)
             }
             step()
@@ -407,7 +461,11 @@ public struct Summarizer: Sendable {
                 merged.append(try await ask(Self.mergePrompt + "\n" + lang, user, session: session))
                 step()
             }
-            if merged.count == 1 { progress?(1); return Self.corrected(Self.capped(merged[0]), with: corrector) }
+            if merged.count == 1 {
+                if let checkpointURL { try? FileManager.default.removeItem(at: checkpointURL) }
+                progress?(1)
+                return Self.corrected(Self.capped(merged[0]), with: corrector)
+            }
             parts = merged
         }
     }
