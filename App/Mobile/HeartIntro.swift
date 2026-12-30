@@ -88,7 +88,7 @@ struct HeartIntroSheet: View {
                 }
                 .buttonStyle(.beanPrimary)
             } else {
-                Button("Turn on Heart mode") { turnOnNow() }
+                Button("Turn on all-day journal") { turnOnNow() }
                     .buttonStyle(.beanPrimary)
             }
         }
@@ -117,7 +117,7 @@ struct HeartIntroSheet: View {
         return VStack(alignment: .leading, spacing: 20) {
             BeanDeviceThumb(finish: BeanFinish(color: model.device.info?.deviceColor), size: 150)
                 .frame(maxWidth: .infinity)
-            header("Meet Heart mode",
+            header("Meet all-day journal",
                    "Wear the recorder through the day. Put it back in its case and OpenBean takes care of the rest, even with your iPhone in your pocket.")
             VStack(spacing: 0) {
                 IntroRow("arrow.triangle.2.circlepath", "Syncs over Bluetooth by itself when the recorder is back in its case.")
@@ -165,7 +165,7 @@ struct HeartIntroSheet: View {
 
     private var turnOn: some View {
         VStack(alignment: .leading, spacing: 20) {
-            header("Ready to turn on Heart mode", "Here's what happens from now on.")
+            header("Ready to turn on all-day journal", "Here's what happens from now on.")
             VStack(spacing: 0) {
                 IntroRow("arrow.triangle.2.circlepath", "Syncs automatically when the recorder goes back in its case")
                 BeanHairline()

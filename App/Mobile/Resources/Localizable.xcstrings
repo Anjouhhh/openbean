@@ -163,16 +163,6 @@
         }
       }
     },
-    "%lld of them only have a transcript left: their audio was removed under Heart mode's audio retention.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "其中 %lld 条只剩转写：音频已按心力模式的音频保留设置删掉。"
-          }
-        }
-      }
-    },
     "%lld recordings": {
       "localizations": {
         "zh-Hans": {
@@ -653,16 +643,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "这台 iPhone 上的音频转写完就删除。"
-          }
-        }
-      }
-    },
-    "Audio removed on %@ under Heart mode's audio retention. The transcript and summary are kept.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "音频已于 %@ 按心力模式的音频保留设置删掉，转写和摘要还在。"
           }
         }
       }
@@ -1882,16 +1862,6 @@
         }
       }
     },
-    "Its audio was already removed under Heart mode's audio retention; this deletes the transcript, summary and to-dos left on this iPhone.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "它的音频已按心力模式的音频保留设置删掉；这会删除这台 iPhone 上剩下的转写、摘要和待办。"
-          }
-        }
-      }
-    },
     "Jump to %@": {
       "localizations": {
         "zh-Hans": {
@@ -2128,16 +2098,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "我"
-          }
-        }
-      }
-    },
-    "Meet Heart mode": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "认识心力模式"
           }
         }
       }
@@ -3010,16 +2970,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "准备连接"
-          }
-        }
-      }
-    },
-    "Ready to turn on Heart mode": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "准备打开心力模式"
           }
         }
       }
@@ -4016,16 +3966,6 @@
         }
       }
     },
-    "The audio was removed from this iPhone as set in Heart mode. The transcript is kept.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "按心力模式的设置，音频已从这台 iPhone 上删除，转写还在。"
-          }
-        }
-      }
-    },
     "The bundled speech recognition model is missing from this build.": {
       "localizations": {
         "zh-Hans": {
@@ -4613,16 +4553,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "在控制中心或「设置」里打开蓝牙，打开后 OpenBean 会马上连接。"
-          }
-        }
-      }
-    },
-    "Turn on Heart mode": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "开启心力模式"
           }
         }
       }
@@ -9099,6 +9029,83 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法开启实时音频流。"
+          }
+        }
+      }
+    },
+    "Turn on all-day journal": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启全天记录"
+          }
+        }
+      }
+    },
+    "Meet all-day journal": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "认识全天记录"
+          }
+        }
+      }
+    },
+    "Ready to turn on all-day journal": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "准备开启全天记录"
+          }
+        }
+      }
+    },
+    "Its audio was already removed under all-day journal audio retention; this deletes the transcript, summary and to-dos left on this iPhone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它的音频已按全天记录的音频保留设置删掉；这会删除这台 iPhone 上剩下的转写、摘要和待办。"
+          }
+        }
+      }
+    },
+    "%lld of them only have a transcript left: their audio was removed under all-day journal audio retention.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其中 %lld 条只剩转写：音频已按全天记录的音频保留设置删掉。"
+          }
+        }
+      }
+    },
+    "Audio removed on %@ under all-day journal audio retention. The transcript and summary are kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音频已于 %@ 按全天记录的音频保留设置删掉，转写和摘要还在。"
+          }
+        }
+      }
+    },
+    "The audio was removed from this iPhone as set in all-day journal. The transcript is kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按全天记录的设置，音频已从这台 iPhone 上删除，转写还在。"
           }
         }
       }

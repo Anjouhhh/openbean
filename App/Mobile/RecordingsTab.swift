@@ -508,13 +508,13 @@ enum DeleteText {
         let noAudio = rs.filter(\.audioRemoved).count
         if rs.count == 1, let r = rs.first {
             if r.audioRemoved {
-                lines.append(String(localized: "Its audio was already removed under Heart mode's audio retention; this deletes the transcript, summary and to-dos left on this iPhone."))
+                lines.append(String(localized: "Its audio was already removed under all-day journal audio retention; this deletes the transcript, summary and to-dos left on this iPhone."))
             } else {
                 lines.append(String(localized: "This deletes the audio, transcript, summary and to-dos on this iPhone."))
             }
         } else {
             lines.append(String(localized: "This deletes their audio, transcripts, summaries and to-dos on this iPhone."))
-            if noAudio > 0 { lines.append(String(localized: "\(noAudio) of them only have a transcript left: their audio was removed under Heart mode's audio retention.")) }
+            if noAudio > 0 { lines.append(String(localized: "\(noAudio) of them only have a transcript left: their audio was removed under all-day journal audio retention.")) }
         }
         if onDevice > 0 {
             lines.append(String(localized: "Recordings still on the recorder stay there and download again on the next sync."))

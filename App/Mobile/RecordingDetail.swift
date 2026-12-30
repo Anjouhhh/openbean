@@ -208,7 +208,7 @@ struct RecordingDetail: View {
         if r.audioRemoved, let at = r.audioDeletedAt {
             DetailNotice(
                 systemImage: "waveform.slash",
-                text: String(localized: "Audio removed on \(at.formatted(date: .abbreviated, time: .omitted)) under Heart mode's audio retention. The transcript and summary are kept.")
+                text: String(localized: "Audio removed on \(at.formatted(date: .abbreviated, time: .omitted)) under all-day journal audio retention. The transcript and summary are kept.")
             )
             .padding(.top, 14)
         }

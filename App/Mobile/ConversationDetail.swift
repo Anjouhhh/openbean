@@ -347,7 +347,7 @@ struct ConversationDetailView: View {
             DetailNotice(
                 systemImage: "waveform.slash",
                 text: r.audioRemoved
-                    ? String(localized: "The audio was removed from this iPhone as set in Heart mode. The transcript is kept.")
+                    ? String(localized: "The audio was removed from this iPhone as set in all-day journal. The transcript is kept.")
                     : String(localized: "The audio isn't on this iPhone.")
             )
             .padding(.horizontal, BeanTheme.pageMargin)
