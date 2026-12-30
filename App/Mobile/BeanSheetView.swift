@@ -301,8 +301,7 @@ struct BeanSheetView: View {
 
     private var bindingSummary: String? {
         if device.bindingRequired { return String(localized: "Required") }
-        // 截图用：按启动参数打开的演示当作装好了
-        let installed = Flavor.launchedWithDemoArg || BindingCredentials.exists()
+        let installed = Flavor.isFake ? true : BindingCredentials.exists()
         return installed ? String(localized: "Installed") : nil
     }
 

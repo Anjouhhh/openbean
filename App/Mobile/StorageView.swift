@@ -24,6 +24,7 @@ struct StorageView: View {
             cleanup
         }
         .task(id: settings.heartAudioRetention) { await measure() }
+        .onChange(of: settings.heartAudioRetention) { _, _ in cleaned = nil }
         .refreshable { await measure() }
         .confirmationDialog("Remove audio now?", isPresented: $confirmClean, titleVisibility: .visible) {
             Button("Remove audio of \(usage?.removable ?? 0) recordings", role: .destructive) { clean() }

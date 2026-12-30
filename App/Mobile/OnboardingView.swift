@@ -18,6 +18,7 @@ struct OnboardingView: View {
     @State private var useAppleOnDevice: Bool
     @State private var availability: OnDeviceAvailability
     @State private var showBinding = false
+    @State private var confirmRecorderDelete = false
     @State private var hapticStep = 0
 
     private static let totalSteps = 4
@@ -35,8 +36,8 @@ struct OnboardingView: View {
             useModel = avail.isAvailable
         }
         _step = State(initialValue: min(max(first, 0), Self.totalSteps - 1))
-        _deleteFromRecorder = State(initialValue: model.settings.heartDeleteFromRecorder)
-        _retention = State(initialValue: model.settings.heartAudioRetention)
+        _deleteFromRecorder = State(initialValue: model.settings.mode.deletesFromRecorderAfterSync)
+        _retention = State(initialValue: model.settings.mode.audioRetention)
         _availability = State(initialValue: avail)
         _useAppleOnDevice = State(initialValue: useModel)
     }
@@ -60,6 +61,18 @@ struct OnboardingView: View {
             .navigationBarTitleDisplayMode(.inline)
             .sensoryFeedback(.selection, trigger: hapticStep)
             .sheet(isPresented: $showBinding) { bindingSheet }
+            .confirmationDialog(
+                "Delete from the recorder after syncing?",
+                isPresented: $confirmRecorderDelete,
+                titleVisibility: .visible
+            ) {
+                Button("Turn on automatic deletion", role: .destructive) {
+                    complete(connectNow: true)
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Recordings synced in all-day journal will be permanently deleted from the recorder once the copy on this iPhone is checked complete and transcribed. This can't be undone.")
+            }
             .task { applyDemoState() }
         }
         .interactiveDismissDisabled()
@@ -76,7 +89,7 @@ struct OnboardingView: View {
             }
         }
         ToolbarItem(placement: .topBarTrailing) {
-            Button { complete(connectNow: false) } label: {
+            Button { complete(connectNow: false, applyDeleteChoice: false) } label: {
                 Text("Skip")
                     .font(BeanTheme.body.weight(.medium))
                     .foregroundStyle(BeanTheme.inkSecondary)
@@ -145,7 +158,11 @@ struct OnboardingView: View {
         default:
             Button("Start using OpenBean") {
                 hapticStep += 1
-                complete(connectNow: true)
+                if needsDeleteConfirmation {
+                    confirmRecorderDelete = true
+                } else {
+                    complete(connectNow: true)
+                }
             }
             .buttonStyle(.beanPrimary)
         }
@@ -424,6 +441,13 @@ struct OnboardingView: View {
                                   subtitle: "Only after the copy on this iPhone is checked complete",
                                   isOn: $deleteFromRecorder)
                 .padding(.top, 16)
+            if deleteFromRecorder {
+                Text("Synced recordings are permanently deleted from the recorder once checked and transcribed on this iPhone. This can't be undone.")
+                    .font(BeanTheme.footnote)
+                    .foregroundStyle(BeanTheme.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 12)
+            }
             BeanHairline()
             ownAINote
                 .padding(.top, 16)
@@ -493,19 +517,24 @@ struct OnboardingView: View {
 
     // MARK: - 完成
 
-    private func complete(connectNow: Bool) {
+    private var needsDeleteConfirmation: Bool {
+        deleteFromRecorder && !model.settings.mode.deletesFromRecorderAfterSync
+    }
+
+    private func complete(connectNow: Bool, applyDeleteChoice: Bool = true) {
         let s = model.settings
+        let committedDelete = applyDeleteChoice ? deleteFromRecorder : s.mode.deletesFromRecorderAfterSync
         s.heartMode = true
         s.heartIntroSeen = true
         s.autoSync = true
         s.autoTranscribe = true
-        s.heartDeleteFromRecorder = deleteFromRecorder
+        s.heartDeleteFromRecorder = committedDelete
         s.heartAudioRetention = retention
         s.localASRModel = .senseVoice
         s.llmChoiceStored = (availability.isAvailable && useAppleOnDevice) ? LLMChoice.onDevice.rawValue : LLMChoice.none.rawValue
         s.onboardingDone = true
         Flavor.defaults.set(true, forKey: MobileModel.firstSyncAskedKey)
-        Log.write("24/7 引导完成（本机转写，端侧AI=\(s.llmChoiceStored)，删设备=\(deleteFromRecorder)，保留=\(retention.rawValue)）")
+        Log.write("24/7 引导完成（本机转写，端侧AI=\(s.llmChoiceStored)，删设备=\(committedDelete)，保留=\(retention.rawValue)）")
         Notifier.requestPermission()
         if connectNow {
             model.connect()

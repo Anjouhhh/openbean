@@ -2,7 +2,8 @@
 
 import Foundation
 
-/// 演示数据里的「我的 AI」：固定的服务和结果。不读写钥匙串和正式偏好，也不联网。
+/// 演示数据里的「我的 AI」：固定的示例服务、内存钥匙串替身与演示偏好。
+/// 不读写正式偏好或真实钥匙串，也不联网。
 ///
 /// 启动参数（只在 `Flavor.isDemo` 下起作用）：
 /// `-aiDemo unset|ready|setup|compose|confirm|sending|result|error`
@@ -14,27 +15,56 @@ enum MyAIDemo {
         return UserDefaults.standard.string(forKey: "aiDemo").flatMap(State.init(rawValue:))
     }
 
-    static let endpoint = "https://api.deepseek.com/v1/chat/completions"
-    static let host = "api.deepseek.com"
-    static let model = "deepseek-chat"
+    static let endpoint = "https://api.example.com/v1/chat/completions"
+    static let host = "api.example.com"
+    static let model = "example-model"
+    static let apiKey = "demo-key-not-real"
+
+    private static let seedLock = NSLock()
+    private static var seeded = false
+    private static let sharedKeyStore = DemoCloudKeyStore()
+
+    private static func rawSettingsStore() -> ManualCloudSettingsStore {
+        ManualCloudSettingsStore(defaults: Flavor.defaults, prefix: "demoCloud.")
+    }
+
+    private static func ensureSeeded() {
+        seedLock.lock()
+        defer { seedLock.unlock() }
+        guard !seeded else { return }
+        seeded = true
+        let settings = rawSettingsStore()
+        try? sharedKeyStore.deleteAllKeys()
+        if state == .unset {
+            settings.clear()
+        } else {
+            settings.save(ManualCloudSavedSettings(endpoint: endpoint, model: model))
+            if let parsed = try? ManualCloudEndpoint(rawValue: endpoint) {
+                try? sharedKeyStore.saveKey(apiKey, for: parsed)
+            }
+        }
+    }
+
+    static var settingsStore: ManualCloudSettingsStore {
+        ensureSeeded()
+        return rawSettingsStore()
+    }
+
+    static var keyStore: DemoCloudKeyStore {
+        ensureSeeded()
+        return sharedKeyStore
+    }
 
     static func draft(initialTranscript: String) -> ManualCloudDraft {
-        let keys = DemoCloudKeyStore()
-        var draft = ManualCloudDraft.load(
+        ManualCloudDraft.load(
             initialTranscript: initialTranscript,
             defaultInstructions: ManualCloudCopy.pick(
                 "把这段对话整理成清楚的笔记：先写结论，再列谁要做什么，最后列还没说清楚的地方。不要补充原文没有的内容。",
                 "Turn this conversation into clear notes: the conclusions first, then who does what, then what is still open. Don't add anything that isn't in the text."
             ),
-            settingsStore: ManualCloudSettingsStore(defaults: Flavor.defaults, prefix: "demoCloud."),
-            keyStore: keys
+            settingsStore: settingsStore,
+            keyStore: keyStore
         )
-        if state != .unset {
-            draft.updateEndpoint(endpoint, keyStore: keys)
-            draft.modelText = model
-            draft.updateAPIKey("demo-key-not-real")
-        }
-        return draft
     }
 
     static var resultText: String {
@@ -71,10 +101,36 @@ enum MyAIDemo {
     }
 }
 
-/// 什么都不存、什么都不读的钥匙串替身
-struct DemoCloudKeyStore: ManualCloudKeyStore {
-    func loadKey(for endpoint: ManualCloudEndpoint) -> String? { nil }
-    func saveKey(_ key: String, for endpoint: ManualCloudEndpoint) throws {}
-    func deleteKey(for endpoint: ManualCloudEndpoint) throws {}
-    func deleteAllKeys() throws {}
+/// 只保存在内存中的演示钥匙串替身，从不读写真实钥匙串
+final class DemoCloudKeyStore: ManualCloudKeyStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private var storage: [String: String] = [:]
+
+    func loadKey(for endpoint: ManualCloudEndpoint) -> String? {
+        lock.lock()
+        defer { lock.unlock() }
+        return storage[endpoint.canonicalString]
+    }
+
+    func saveKey(_ key: String, for endpoint: ManualCloudEndpoint) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        if key.isEmpty {
+            storage.removeValue(forKey: endpoint.canonicalString)
+        } else {
+            storage[endpoint.canonicalString] = key
+        }
+    }
+
+    func deleteKey(for endpoint: ManualCloudEndpoint) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        storage.removeValue(forKey: endpoint.canonicalString)
+    }
+
+    func deleteAllKeys() throws {
+        lock.lock()
+        defer { lock.unlock() }
+        storage.removeAll()
+    }
 }

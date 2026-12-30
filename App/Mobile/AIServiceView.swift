@@ -3,23 +3,27 @@
 import SwiftUI
 
 /// 「我的 AI」存着的服务：地址、模型、有没有密钥。只读写本机偏好和钥匙串，这里不联网。
-/// 演示版摆一个固定的样子，不碰真实的偏好和钥匙串
+/// 演示与示例模式下完全隔离到 `MyAIDemo` 的演示存储，不读写正式偏好和真实钥匙串。
 struct AIService: Equatable {
     var endpoint = ""
     var model = ""
     var host: String?
     var hasKey = false
 
+    static func settingsStore() -> ManualCloudSettingsStore {
+        Flavor.isFake ? MyAIDemo.settingsStore : ManualCloudSettingsStore()
+    }
+
+    static func keyStore() -> any ManualCloudKeyStore {
+        Flavor.isFake ? MyAIDemo.keyStore : ManualCloudKeychainStore()
+    }
+
     static func load() -> AIService {
-        if Flavor.isDemo {
-            return AIService(endpoint: "https://api.deepseek.com/v1/chat/completions", model: "deepseek-chat",
-                             host: "api.deepseek.com", hasKey: true)
-        }
-        let saved = ManualCloudSettingsStore().load()
+        let saved = settingsStore().load()
         guard let endpoint = try? ManualCloudEndpoint(rawValue: saved.endpoint) else {
             return AIService(endpoint: saved.endpoint, model: saved.model)
         }
-        let key = ManualCloudKeychainStore().loadKey(for: endpoint)
+        let key = keyStore().loadKey(for: endpoint)
         return AIService(endpoint: saved.endpoint, model: saved.model, host: endpoint.host,
                          hasKey: !(key ?? "").isEmpty)
     }
@@ -28,12 +32,11 @@ struct AIService: Equatable {
 
     /// 删掉当前地址的密钥；失败返回 false
     static func forgetKey() -> Bool {
-        if Flavor.isDemo { return true }
-        guard let endpoint = try? ManualCloudEndpoint(rawValue: ManualCloudSettingsStore().load().endpoint) else {
+        guard let endpoint = try? ManualCloudEndpoint(rawValue: settingsStore().load().endpoint) else {
             return true
         }
         do {
-            try ManualCloudKeychainStore().deleteKey(for: endpoint)
+            try keyStore().deleteKey(for: endpoint)
             return true
         } catch {
             return false
@@ -49,8 +52,8 @@ struct AIServiceView: View {
     @State private var confirmForgetAll = false
     @State private var problem: String?
 
-    private let settingsStore = ManualCloudSettingsStore()
-    private let keyStore = ManualCloudKeychainStore()
+    private var settingsStore: ManualCloudSettingsStore { AIService.settingsStore() }
+    private var keyStore: any ManualCloudKeyStore { AIService.keyStore() }
 
     var body: some View {
         BeanPage("My AI service") {
@@ -172,18 +175,10 @@ struct AIServiceView: View {
 
     private func load() {
         guard draft == nil else { return }
-        var loaded = ManualCloudDraft.load(initialTranscript: "", settingsStore: settingsStore, keyStore: keyStore)
-        if Flavor.isDemo {
-            let demo = AIService.load()
-            loaded.updateEndpoint(demo.endpoint, keyStore: keyStore)
-            loaded.modelText = demo.model
-            loaded.updateAPIKey("demo-key-not-real")
-        }
-        draft = loaded
+        draft = ManualCloudDraft.load(initialTranscript: "", settingsStore: settingsStore, keyStore: keyStore)
     }
 
     private func save() {
-        if Flavor.isDemo { dismiss(); return }
         guard let draft, let endpoint = draft.parsedEndpoint else { return }
         do {
             let key = try ManualCloudBoundAPIKey(rawValue: draft.apiKeyText, boundTo: endpoint)
@@ -200,7 +195,6 @@ struct AIServiceView: View {
     }
 
     private func forgetKey() {
-        if Flavor.isDemo { return }
         do {
             try draft?.forgetCurrentKey(keyStore: keyStore)
         } catch {
@@ -209,7 +203,6 @@ struct AIServiceView: View {
     }
 
     private func forgetAll() {
-        if Flavor.isDemo { return }
         do {
             try draft?.forgetAllSaved(settingsStore: settingsStore, keyStore: keyStore)
         } catch {

@@ -218,7 +218,7 @@ struct MobileSettingsTab: View {
         availability = OnDeviceLLM.availability
         wordCount = GlossaryFile.load().entries.count
         serviceHost = AIService.savedHost
-        hasBindingKey = Flavor.launchedWithDemoArg || BindingCredentials.exists()
+        hasBindingKey = Flavor.isFake ? !model.device.bindingRequired : BindingCredentials.exists()
     }
 
     private func measure() async {

@@ -370,16 +370,57 @@ struct ManualCloudRequestSnapshot: Equatable, Sendable, Identifiable {
         )
     }
 
+    static let httpMethod = "POST"
+    static let nonSecretHeaders: [(name: String, value: String)] = [
+        ("Accept", "application/json"),
+        ("Content-Type", "application/json"),
+    ]
+    static let previewAllowedHeaderNames: Set<String> = ["accept", "content-type"]
+    static let redactedAuthorizationHeader = (name: "Authorization", value: "Bearer ••••")
+
     func makeURLRequest() -> URLRequest {
         var request = URLRequest(url: endpoint.url)
-        request.httpMethod = "POST"
+        request.httpMethod = Self.httpMethod
         request.httpShouldHandleCookies = false
         request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        for header in Self.nonSecretHeaders {
+            request.setValue(header.value, forHTTPHeaderField: header.name)
+        }
         request.setValue("Bearer \(apiKey.value)", forHTTPHeaderField: "Authorization")
         request.httpBody = payloadData
         return request
+    }
+
+    /// Filters HTTP headers for user-facing previews using an explicit non-secret allowlist and
+    /// a static redacted `Authorization` header (matched case-insensitively). Unknown or secret
+    /// headers are omitted and authorization header values are never copied into the preview.
+    static func redactHeadersForPreview(_ headers: [String: String]) -> [(name: String, value: String)] {
+        var safeByLowered: [String: (name: String, value: String)] = [:]
+        var hasAuthorization = false
+        for (name, value) in headers {
+            let lowered = name.lowercased()
+            if lowered == "authorization" {
+                hasAuthorization = true
+            } else if previewAllowedHeaderNames.contains(lowered) {
+                let canonicalName = nonSecretHeaders.first { $0.name.lowercased() == lowered }?.name ?? name
+                safeByLowered[lowered] = (name: canonicalName, value: value)
+            }
+        }
+        var result = Array(safeByLowered.values)
+        if hasAuthorization {
+            result.append(redactedAuthorizationHeader)
+        }
+        return result.sorted { $0.name.lowercased() < $1.name.lowercased() }
+    }
+
+    /// Renders the exact outbound HTTP request for inspection without reading `apiKey.value`.
+    func redactedRequestPreview() -> String {
+        let previewHeaders = (Self.nonSecretHeaders.filter { Self.previewAllowedHeaderNames.contains($0.name.lowercased()) }
+                              + [Self.redactedAuthorizationHeader])
+            .sorted { $0.name.lowercased() < $1.name.lowercased() }
+            .map { "\($0.name): \($0.value)" }
+        let head = ["\(Self.httpMethod) \(endpoint.canonicalString)"] + previewHeaders
+        return head.joined(separator: "\n") + "\n\n" + String(decoding: payloadData, as: UTF8.self)
     }
 }
 

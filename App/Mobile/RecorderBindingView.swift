@@ -6,18 +6,21 @@ import SwiftUI
 /// Firmware 03.5x / 03.6x binding-key management on iOS:
 /// - Bind an unbound recorder directly from iPhone (0B/87 → press case button → 0B/88)
 /// - Import JSON credentials into this iPhone's device-only Keychain (no clipboard export)
-/// The saved key is never shown; a pasted one stays hidden until the person asks to see it. Never log it.
+/// Credentials stay hidden, are never logged, and demo/sample mode never reads or modifies real Keychain items.
 struct RecorderBindingView: View {
     let model: MobileModel
-    @State private var hasKey = BindingCredentials.exists()
+    @State private var hasKey = false
     @State private var binding = false
     @State private var statusMessage: String?
     @State private var statusOK = false
     @State private var showImport = false
     @State private var confirmOverwrite = false
+    @State private var confirmImportOverwrite = false
+    @State private var pendingImport: BindingCredentials?
     @State private var confirmRemove = false
 
     private var device: DeviceController { model.device }
+    private var isDemo: Bool { Flavor.isFake }
 
     var body: some View {
         BeanPage("Binding key") {
@@ -25,19 +28,41 @@ struct RecorderBindingView: View {
                 .font(BeanTheme.note)
                 .foregroundStyle(BeanTheme.inkSecondary)
                 .padding(.top, 4)
+            if isDemo {
+                demoNotice
+                    .padding(.top, 16)
+            }
             statusGroup
                 .padding(.top, 20)
             bindSection
             importSection
         }
-        .onAppear { hasKey = BindingCredentials.exists() }
+        .onAppear { refreshKeyStatus() }
+        .onDisappear { pendingImport = nil }
         .sheet(isPresented: $showImport) {
-            BindingImportSheet { text in importKey(text) }
+            if !isDemo {
+                BindingImportSheet { text in importKey(text) }
+            }
         }
         .confirmationDialog("Replace existing binding key?", isPresented: $confirmOverwrite, titleVisibility: .visible) {
             Button("Replace and bind", role: .destructive) { startBind(overwrite: true) }
         } message: {
             Text("The existing saved key will be replaced. Only continue if the recorder was unbound or reset.")
+        }
+        .confirmationDialog("Replace existing binding key?", isPresented: $confirmImportOverwrite, titleVisibility: .visible) {
+            Button("Replace key", role: .destructive) {
+                guard !isDemo, let creds = pendingImport else {
+                    pendingImport = nil
+                    return
+                }
+                pendingImport = nil
+                commitImport(creds, overwrite: true)
+            }
+            Button("Cancel", role: .cancel) {
+                pendingImport = nil
+            }
+        } message: {
+            Text("The existing saved key will be replaced with the imported key.")
         }
         .confirmationDialog("Remove saved binding key?", isPresented: $confirmRemove, titleVisibility: .visible) {
             Button("Remove key", role: .destructive) { removeKey() }
@@ -46,17 +71,28 @@ struct RecorderBindingView: View {
         }
     }
 
+    private var demoNotice: some View {
+        DetailNotice(
+            systemImage: "lock.shield",
+            text: String(localized: "Sample data mode is on. Binding, importing, and removing keys are disabled so your real Keychain credentials are never read or changed.")
+        )
+    }
+
     private var statusGroup: some View {
         BeanSettingsGroup {
             BeanSettingsRow("This recorder's firmware", value: firmware, showsChevron: false)
             BeanHairline()
-            BeanSettingsRow("Saved key", value: hasKey ? String(localized: "Installed") : String(localized: "None"),
-                            showsChevron: false)
+            BeanSettingsRow("Saved key", value: savedKeyStatus, showsChevron: false)
             if let res = device.authResult {
                 BeanHairline()
                 BeanSettingsRow("Last authentication", value: authLabel(res), showsChevron: false)
             }
         }
+    }
+
+    private var savedKeyStatus: String {
+        if isDemo { return String(localized: "Hidden in sample mode") }
+        return hasKey ? String(localized: "Installed") : String(localized: "None")
     }
 
     private var firmware: String {
@@ -86,10 +122,11 @@ struct RecorderBindingView: View {
                 waiting
             } else {
                 Button("Start binding") {
+                    guard !isDemo else { return }
                     if hasKey { confirmOverwrite = true } else { startBind(overwrite: false) }
                 }
                 .buttonStyle(.beanPrimary)
-                .disabled(!device.isReady || device.activity != .idle)
+                .disabled(isDemo || !device.isReady || device.activity != .idle)
             }
         }
     }
@@ -121,9 +158,13 @@ struct RecorderBindingView: View {
                 .foregroundStyle(BeanTheme.inkSecondary)
                 .padding(.top, 8)
                 .padding(.bottom, 14)
-            Button("Import key") { showImport = true }
-                .buttonStyle(.beanQuiet)
-            if hasKey {
+            Button("Import key") {
+                guard !isDemo else { return }
+                showImport = true
+            }
+            .buttonStyle(.beanQuiet)
+            .disabled(isDemo)
+            if !isDemo, hasKey {
                 Button {
                     confirmRemove = true
                 } label: {
@@ -145,14 +186,19 @@ struct RecorderBindingView: View {
         }
     }
 
+    private func refreshKeyStatus() {
+        hasKey = isDemo ? false : BindingCredentials.exists()
+    }
+
     private func startBind(overwrite: Bool) {
+        guard !isDemo else { return }
         binding = true
         statusMessage = nil
         Task {
             defer { binding = false }
             do {
                 _ = try await device.bindRecorder(overwrite: overwrite)
-                hasKey = BindingCredentials.exists()
+                refreshKeyStatus()
                 statusOK = true
                 statusMessage = String(localized: "Recorder bound and authenticated. Syncing is now enabled.")
             } catch {
@@ -164,14 +210,27 @@ struct RecorderBindingView: View {
 
     private func importKey(_ text: String) {
         showImport = false
+        guard !isDemo else { return }
         guard let creds = BindingCredentials.parseJSON(text) else {
             statusOK = false
             statusMessage = RecorderBindingError.invalidCredentials.description
             return
         }
+        let existingKey = BindingCredentials.exists()
+        hasKey = existingKey
+        if existingKey {
+            pendingImport = creds
+            confirmImportOverwrite = true
+            return
+        }
+        commitImport(creds, overwrite: false)
+    }
+
+    private func commitImport(_ creds: BindingCredentials, overwrite: Bool) {
+        guard !isDemo else { return }
         do {
-            try creds.save(overwrite: true)
-            hasKey = BindingCredentials.exists()
+            try creds.save(overwrite: overwrite)
+            refreshKeyStatus()
             Task {
                 if device.isReady {
                     let res = await device.reauthenticate(credentials: creds)
@@ -184,6 +243,10 @@ struct RecorderBindingView: View {
                     statusMessage = String(localized: "Key imported. It will be used next time the recorder connects.")
                 }
             }
+        } catch RecorderBindingError.alreadyExists {
+            hasKey = true
+            pendingImport = creds
+            confirmImportOverwrite = true
         } catch {
             statusOK = false
             statusMessage = "\(error)"
@@ -191,13 +254,14 @@ struct RecorderBindingView: View {
     }
 
     private func removeKey() {
+        guard !isDemo else { return }
         do {
             try BindingCredentials.remove()
-            hasKey = BindingCredentials.exists()
+            refreshKeyStatus()
             statusOK = true
             statusMessage = String(localized: "Saved binding key removed.")
         } catch {
-            hasKey = BindingCredentials.exists()
+            refreshKeyStatus()
             statusOK = false
             statusMessage = "\(error)"
         }
@@ -213,22 +277,22 @@ struct RecorderBindingView: View {
     }
 }
 
-/// 导入绑定密钥的小窗：贴进来的内容默认打码，点「显示密钥」才看得到
+/// 导入绑定密钥的小窗：贴进来的内容始终打码隐藏，且绝不写入日志
 private struct BindingImportSheet: View {
     let save: (String) -> Void
     @State private var text = ""
-    @State private var revealed = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    field
+                    SecureField("Paste d3200-auth.json", text: $text)
                         .font(.footnote.monospaced())
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                         .privacySensitive()
+                        .frame(minHeight: 28)
                         .padding(12)
                         .background(BeanTheme.surface, in: RoundedRectangle(cornerRadius: BeanTheme.innerRadius, style: .continuous))
                     HStack {
@@ -236,11 +300,16 @@ private struct BindingImportSheet: View {
                             text = strings.first ?? ""
                         }
                         Spacer()
-                        Button(revealed ? "Hide key" : "Show key") { revealed.toggle() }
-                            .font(BeanTheme.note.weight(.semibold))
-                            .frame(minHeight: 44)
+                        if !text.isEmpty {
+                            Button("Clear") { text = "" }
+                                .font(BeanTheme.note.weight(.semibold))
+                                .frame(minHeight: 44)
+                        }
                     }
                     Text(#"Expected JSON with "accountId" and 64-character "bindingKeyHex"."#)
+                        .font(BeanTheme.footnote)
+                        .foregroundStyle(BeanTheme.inkTertiary)
+                    Text("Credentials stay hidden and are never logged.")
                         .font(BeanTheme.footnote)
                         .foregroundStyle(BeanTheme.inkTertiary)
                 }
@@ -252,26 +321,22 @@ private struct BindingImportSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") {
+                        text = ""
+                        dismiss()
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save(text) }
-                        .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Button("Save") {
+                        let payload = text
+                        text = ""
+                        save(payload)
+                    }
+                    .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
+            .onDisappear { text = "" }
         }
         .presentationDetents([.medium, .large])
-    }
-
-    @ViewBuilder private var field: some View {
-        if revealed {
-            TextEditor(text: $text)
-                .frame(minHeight: 140)
-                .scrollContentBackground(.hidden)
-                .accessibilityLabel(Text("Paste d3200-auth.json"))
-        } else {
-            SecureField("Paste d3200-auth.json", text: $text)
-                .frame(minHeight: 28)
-        }
     }
 }

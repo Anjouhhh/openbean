@@ -2,16 +2,6 @@
   "sourceLanguage": "en",
   "version": "1.0",
   "strings": {
-    " · ~%@ over Wi‑Fi": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " · Wi‑Fi 约 %@"
-          }
-        }
-      }
-    },
     "%@ / %@": {
       "localizations": {
         "zh-Hans": {
@@ -28,16 +18,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@，共 %2$@"
-          }
-        }
-      }
-    },
-    "%@ transcription · %lld%%": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@转写 · %lld%%"
           }
         }
       }
@@ -108,16 +88,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 条没成功"
-          }
-        }
-      }
-    },
-    "%lld failed · Retry": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 项失败 · 重试"
           }
         }
       }
@@ -203,16 +173,6 @@
         }
       }
     },
-    "%lld queued": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 条待上传"
-          }
-        }
-      }
-    },
     "%lld recordings": {
       "localizations": {
         "zh-Hans": {
@@ -229,16 +189,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "有 %lld 条录音等待同步。"
-          }
-        }
-      }
-    },
-    "%lld recordings are ready. Wi‑Fi finishes in ~%@ instead of ~%@.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "有 %lld 条录音待同步，Wi‑Fi 约需 %@（蓝牙约需 %@）。"
           }
         }
       }
@@ -299,16 +249,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已切 %lld 条"
-          }
-        }
-      }
-    },
-    "%lld stayed on the Heart bean because they couldn't be checked against the copy on this iPhone.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 条留在了心力豆上：没能和这台 iPhone 上的副本核对一致。"
           }
         }
       }
@@ -374,16 +314,6 @@
         }
       }
     },
-    "127.0.0.1 and localhost mean this iPhone, which has no model server. Use the address of the computer on your network, such as http://192.168.1.20:11434.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "127.0.0.1 和 localhost 指的是这台 iPhone 自己，手机上没有模型服务。请填局域网里那台电脑的地址，例如 http://192.168.1.20:11434。"
-          }
-        }
-      }
-    },
     "7 days": {
       "localizations": {
         "zh-Hans": {
@@ -434,16 +364,6 @@
         }
       }
     },
-    "A secure connection couldn't be made (certificate problem or a proxy in the way).": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法建立加密连接（证书有问题，或被代理拦截）。"
-          }
-        }
-      }
-    },
     "A summary can be written once the recording is transcribed.": {
       "localizations": {
         "zh-Hans": {
@@ -465,25 +385,16 @@
       },
       "extractionState": "manual"
     },
-    "API key (if the server needs one)": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "API 密钥（服务需要时才填）"
-          }
-        }
-      }
-    },
     "About %@ h of recording left. Drop it in the case after this moment.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "剩余约 %@ 小时录音续航，本段结束后可放回充电仓。"
+            "value": "剩余约 %@ 小时录音续航，本段结束后可放回充电盒。"
           }
         }
-      }
+      },
+      "extractionState": "manual"
     },
     "About %@ over Bluetooth.": {
       "localizations": {
@@ -561,36 +472,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "在「设置 → OpenBean」里允许蓝牙。"
-          }
-        }
-      }
-    },
-    "Allow Speech Recognition in Settings to preview live captions.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请在系统设置中允许语音识别以预览实时字幕。"
-          }
-        }
-      }
-    },
-    "Also upload audio to my server": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "同时自动上传音频到我的服务器"
-          }
-        }
-      }
-    },
-    "Any OpenAI-compatible service. A model server on a computer at home (llama-server, Ollama, LM Studio) works too: use its address on your Wi‑Fi. The key is kept in the keychain.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "任何 OpenAI 兼容服务都行。家里电脑上的模型服务（llama-server、Ollama、LM Studio）也可以：填它在 Wi‑Fi 里的地址。密钥存在钥匙串里。"
           }
         }
       }
@@ -716,36 +597,6 @@
         }
       }
     },
-    "As soon as it rests in the case, recordings sync to iPhone, upload or transcribe, and turn into today's diary.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "放回充电盒的一刻，录音自动同步到手机、上传或转写，生成今天的日记与待办。"
-          }
-        }
-      }
-    },
-    "Asking the Heart bean to start its Wi‑Fi…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在让心力豆开启 Wi‑Fi…"
-          }
-        }
-      }
-    },
-    "Asking the recorder to start its Wi‑Fi…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在让录音豆开启 Wi‑Fi…"
-          }
-        }
-      }
-    },
     "Audio": {
       "localizations": {
         "zh-Hans": {
@@ -762,16 +613,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "音频（Ogg Opus）"
-          }
-        }
-      }
-    },
-    "Audio file is no longer on this iPhone.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "音频文件已不在本机。"
           }
         }
       }
@@ -816,32 +657,12 @@
         }
       }
     },
-    "Audio processing & upload": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "音频处理与上传"
-          }
-        }
-      }
-    },
     "Audio removed on %@ under Heart mode's audio retention. The transcript and summary are kept.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "音频已于 %@ 按心力模式的音频保留设置删掉，转写和摘要还在。"
-          }
-        }
-      }
-    },
-    "Audio, transcripts and the diary are kept on this iPhone.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "音频、转写和日记都存在这台 iPhone 上。"
           }
         }
       }
@@ -862,16 +683,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "自动关机"
-          }
-        }
-      }
-    },
-    "Auto-upload to custom server": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自动上传到自定义服务器"
           }
         }
       }
@@ -912,26 +723,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "自动同步、离线转写与端侧摘要都会留在这台 iPhone 本地。"
-          }
-        }
-      }
-    },
-    "Automatically send each synced recording + metadata to your own webhook.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "每次同步后自动把音频和元数据发往你自己的服务器。"
-          }
-        }
-      }
-    },
-    "Automatically uploads audio to OpenAI Whisper, Groq, SiliconFlow, or your own endpoint.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自动上传音频到 OpenAI Whisper、Groq、硅基流动或你自己的接口。"
           }
         }
       }
@@ -982,26 +773,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "录音豆 %lld%%"
-          }
-        }
-      }
-    },
-    "Bean battery low (%lld%%)": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "录音豆电量低（%lld%%）"
-          }
-        }
-      }
-    },
-    "Bearer token (optional)": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bearer Token（可选）"
           }
         }
       }
@@ -1076,32 +847,12 @@
         }
       }
     },
-    "Can't find this server. Check the address.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "找不到这个服务器，请检查地址。"
-          }
-        }
-      }
-    },
     "Can't find your recorder": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "找不到录音豆"
-          }
-        }
-      }
-    },
-    "Can't reach this address on your local network. Check that the computer is on and on the same Wi‑Fi, and that Local Network is allowed for OpenBean in the Settings app.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "连不上局域网里的这个地址。请确认电脑开着、和手机在同一个 Wi‑Fi，并在「设置」App 里允许 OpenBean 访问本地网络。"
           }
         }
       }
@@ -1132,16 +883,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "充电盒 %lld%%"
-          }
-        }
-      }
-    },
-    "Charge your bean soon so it's ready for all-day capture.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请尽快给录音豆充电，以便全天候佩戴记录。"
           }
         }
       }
@@ -1196,62 +937,12 @@
         }
       }
     },
-    "Checking the LLM service…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在检查大模型服务…"
-          }
-        }
-      }
-    },
-    "Checking your recorder…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在检查录音豆…"
-          }
-        }
-      }
-    },
-    "Choose a model for summaries in Settings.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请先在设置里选一个整理用的模型。"
-          }
-        }
-      }
-    },
-    "Choose a model to turn on summaries.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "选一个模型才能写摘要。"
-          }
-        }
-      }
-    },
     "Choose a notes folder in Settings → Library.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "请先在「设置 → 录音库」里选择笔记文件夹。"
-          }
-        }
-      }
-    },
-    "Choose how OpenBean summarizes and polishes transcripts. You can change this anytime in Settings.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "选择 OpenBean 生成摘要与整理成稿的方式，随时可在「设置」中更改。"
           }
         }
       }
@@ -1317,16 +1008,6 @@
         }
       }
     },
-    "Clears synced recordings off the Heart bean so it has room for tomorrow.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "把同步好的录音从心力豆上删掉，给明天腾出空间。"
-          }
-        }
-      }
-    },
     "Cloud": {
       "localizations": {
         "zh-Hans": {
@@ -1337,92 +1018,12 @@
         }
       }
     },
-    "Cloud API": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "云端接口"
-          }
-        }
-      }
-    },
-    "Cloud Transcription API": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "云端语音转写接口"
-          }
-        }
-      }
-    },
-    "Cloud or network service": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "云端或局域网服务"
-          }
-        }
-      }
-    },
-    "Cloud transcription service": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "云端转写服务"
-          }
-        }
-      }
-    },
     "Connect": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "连接"
-          }
-        }
-      }
-    },
-    "Connect & continue": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "连接并继续"
-          }
-        }
-      }
-    },
-    "Connect an AI engine": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "连接 AI 引擎"
-          }
-        }
-      }
-    },
-    "Connect to Wi‑Fi to download the speech model, or turn off Wi‑Fi only.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请连上 Wi‑Fi 再下载语音模型，或关掉「仅 Wi‑Fi 下载」。"
-          }
-        }
-      }
-    },
-    "Connect to Wi‑Fi to download the voice model, or turn off Wi‑Fi only.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "连上 Wi‑Fi 才能下载声纹模型，或者关掉「仅 Wi‑Fi 下载」。"
           }
         }
       }
@@ -1457,62 +1058,12 @@
         }
       }
     },
-    "Connected. Endpoint and key look ready.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "连接成功，地址与密钥可用。"
-          }
-        }
-      }
-    },
-    "Connected. The key and the model name work.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已连接，密钥和模型名都可用。"
-          }
-        }
-      }
-    },
-    "Connecting to the Heart bean over Wi‑Fi…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在经 Wi‑Fi 连接心力豆…"
-          }
-        }
-      }
-    },
-    "Connecting to the recorder over Wi‑Fi…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在经 Wi‑Fi 连接录音豆…"
-          }
-        }
-      }
-    },
     "Connecting…": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "正在连接…"
-          }
-        }
-      }
-    },
-    "Connection log": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "连接日志"
           }
         }
       }
@@ -1567,16 +1118,6 @@
         }
       }
     },
-    "Copied key JSON": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已复制密钥 JSON"
-          }
-        }
-      }
-    },
     "Copied polished draft": {
       "localizations": {
         "zh-Hans": {
@@ -1607,16 +1148,6 @@
         }
       }
     },
-    "Copy key JSON (for Mac)": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "复制密钥 JSON（供 Mac 使用）"
-          }
-        }
-      }
-    },
     "Copy polished draft": {
       "localizations": {
         "zh-Hans": {
@@ -1637,42 +1168,12 @@
         }
       }
     },
-    "Couldn't connect to the Heart bean's Wi‑Fi. Bluetooth sync picks up from where it stopped.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "没能连上心力豆的 Wi‑Fi。蓝牙同步会从停下的地方接着传。"
-          }
-        }
-      }
-    },
     "Couldn't connect to the recorder": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "连不上录音豆"
-          }
-        }
-      }
-    },
-    "Couldn't connect to the recorder's Wi‑Fi. Bluetooth sync picks up from where it stopped.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "没能连上录音豆的 Wi‑Fi。蓝牙同步会从停下的地方接着传。"
-          }
-        }
-      }
-    },
-    "Couldn't download the voice model: %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "声纹模型没下载成功：%@"
           }
         }
       }
@@ -1687,42 +1188,12 @@
         }
       }
     },
-    "Custom address": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自定义地址"
-          }
-        }
-      }
-    },
-    "Custom endpoint": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自定义接口"
-          }
-        }
-      }
-    },
     "Decided": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "定了的事"
-          }
-        }
-      }
-    },
-    "DeepSeek, OpenAI, OpenRouter, or your own server": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "DeepSeek、OpenAI、OpenRouter，或你自己的服务器"
           }
         }
       }
@@ -1917,16 +1388,6 @@
         }
       }
     },
-    "Double-tap bean to drop a mark": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "双击录音豆顶部打重点标记"
-          }
-        }
-      }
-    },
     "Double-tap mark": {
       "localizations": {
         "zh-Hans": {
@@ -1967,46 +1428,6 @@
         }
       }
     },
-    "Download again": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重新下载"
-          }
-        }
-      }
-    },
-    "Download again (%@)": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重新下载（%@）"
-          }
-        }
-      }
-    },
-    "Download again if transcripts suddenly come out empty or garbled; the files are replaced.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "转写突然变成空白或乱码时可以重新下载，会替换掉现有的模型文件。"
-          }
-        }
-      }
-    },
-    "Download failed": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "下载失败"
-          }
-        }
-      }
-    },
     "Download over Bluetooth": {
       "localizations": {
         "zh-Hans": {
@@ -2017,82 +1438,12 @@
         }
       }
     },
-    "Download over Wi‑Fi only": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "仅 Wi‑Fi 下载"
-          }
-        }
-      }
-    },
-    "Download speech model": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "下载语音模型"
-          }
-        }
-      }
-    },
-    "Download the speech model again?": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重新下载语音模型？"
-          }
-        }
-      }
-    },
-    "Download the speech recognition model in OpenBean's Settings to transcribe them on this iPhone.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在 OpenBean 的设置里下载语音识别模型，就能在这台 iPhone 上转写。"
-          }
-        }
-      }
-    },
     "Downloading %lld of %lld": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "正在下载第 %1$lld 条，共 %2$lld 条"
-          }
-        }
-      }
-    },
-    "Downloading %lld of %lld over Wi‑Fi… %lld%%": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wi‑Fi 下载第 %1$lld/%2$lld 条… %3$lld%%"
-          }
-        }
-      }
-    },
-    "Downloading the voice model…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在下载声纹模型……"
-          }
-        }
-      }
-    },
-    "Downloading… %lld%%": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在下载… %lld%%"
           }
         }
       }
@@ -2184,66 +1535,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "失败"
-          }
-        }
-      }
-    },
-    "Failed uploads retry automatically in the background with backoff. Local audio is kept until upload succeeds.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "上传失败会自动按退避策略在后台重试；上传完成前不会按保留期删除本机音频。"
-          }
-        }
-      }
-    },
-    "Fast Wi‑Fi": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wi‑Fi 快传"
-          }
-        }
-      }
-    },
-    "Fast syncing over Wi‑Fi": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在经 Wi‑Fi 快速同步"
-          }
-        }
-      }
-    },
-    "Fast syncing over Wi‑Fi…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在通过 Wi‑Fi 快速同步…"
-          }
-        }
-      }
-    },
-    "Faster over Wi‑Fi (~%@)": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "改用 Wi‑Fi 更快（约 %@）"
-          }
-        }
-      }
-    },
-    "Faster sync over Wi‑Fi": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "可改用 Wi‑Fi 快速同步"
           }
         }
       }
@@ -2389,16 +1680,6 @@
         }
       }
     },
-    "Get an API key from %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "去 %@ 申请 API 密钥"
-          }
-        }
-      }
-    },
     "Get started": {
       "localizations": {
         "zh-Hans": {
@@ -2476,16 +1757,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "心力豆"
-          }
-        }
-      }
-    },
-    "Heart bean sync keeps stopping": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "心力豆同步一直没完成"
           }
         }
       }
@@ -2601,16 +1872,6 @@
       },
       "extractionState": "manual"
     },
-    "Internet services must use https://. Plain http:// only works on your local network.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "互联网上的服务必须用 https://；http:// 只能用于局域网。"
-          }
-        }
-      }
-    },
     "It needs long Heart mode recordings from two different days, with the Heart bean clipped on.": {
       "localizations": {
         "zh-Hans": {
@@ -2627,26 +1888,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "它的音频已按心力模式的音频保留设置删掉；这会删除这台 iPhone 上剩下的转写、摘要和待办。"
-          }
-        }
-      }
-    },
-    "Joining the Heart bean's Wi‑Fi…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在加入心力豆的 Wi‑Fi…"
-          }
-        }
-      }
-    },
-    "Joining the recorder's Wi‑Fi…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在加入录音豆的 Wi‑Fi…"
           }
         }
       }
@@ -2687,16 +1928,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "请保持蓝牙打开。在多任务界面把 OpenBean 划掉后，iOS 不会再在后台唤醒它，直到你再次打开。转写和日记在 iOS 允许时在后台做，或者在你打开 OpenBean 时做。"
-          }
-        }
-      }
-    },
-    "Keep everything on this iPhone": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "全部留在手机上"
           }
         }
       }
@@ -2761,46 +1992,6 @@
         }
       }
     },
-    "LLM service": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "大模型服务"
-          }
-        }
-      }
-    },
-    "LLM service connected": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "大模型服务已连通"
-          }
-        }
-      }
-    },
-    "LLM service not reachable": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "大模型服务连不上"
-          }
-        }
-      }
-    },
-    "Language hint (optional, e.g. zh, en)": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "语言提示（可选，如 zh、en）"
-          }
-        }
-      }
-    },
     "Last authentication": {
       "localizations": {
         "zh-Hans": {
@@ -2851,16 +2042,6 @@
         }
       }
     },
-    "Leaving the Wi‑Fi…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在离开这个 Wi‑Fi…"
-          }
-        }
-      }
-    },
     "Listening for signal…": {
       "localizations": {
         "zh-Hans": {
@@ -2897,26 +2078,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "日志"
-          }
-        }
-      }
-    },
-    "Log every Bluetooth packet": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "记录每个蓝牙数据包"
-          }
-        }
-      }
-    },
-    "Lost Bluetooth connection 3 minutes ago. Tap to check Find My Bean.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "蓝牙已断开 3 分钟，轻点查看查找雷达。"
           }
         }
       }
@@ -3021,16 +2182,6 @@
         }
       }
     },
-    "Model (e.g. whisper-1)": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "模型（如 whisper-1）"
-          }
-        }
-      }
-    },
     "Model for summaries": {
       "localizations": {
         "zh-Hans": {
@@ -3057,26 +2208,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "我的待办"
-          }
-        }
-      }
-    },
-    "My voice": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "我的声音"
-          }
-        }
-      }
-    },
-    "Needs the voice model (28 MB).": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "需要声纹模型（28 MB）。"
           }
         }
       }
@@ -3111,26 +2242,6 @@
         }
       }
     },
-    "No model is chosen yet. If you choose a cloud service, transcript text is sent to it.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "还没有选模型。如果选云端服务，转写文字会发给它。"
-          }
-        }
-      }
-    },
-    "No model is set up for summaries. Choose one in Settings.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "还没有整理用的模型，请在设置里选一个。"
-          }
-        }
-      }
-    },
     "No recordings were captured on this day.": {
       "localizations": {
         "zh-Hans": {
@@ -3151,16 +2262,6 @@
         }
       }
     },
-    "No service is set up yet, so nothing is sent anywhere.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "还没设置好服务，所以什么都不会发出去。"
-          }
-        }
-      }
-    },
     "No speech found.": {
       "localizations": {
         "zh-Hans": {
@@ -3177,16 +2278,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "还没有摘要。摘要会在这台 iPhone 上通过 Apple Intelligence 本地生成。"
-          }
-        }
-      }
-    },
-    "No summary yet. Summaries use the LLM service set in Settings; the transcript is sent to it.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "还没有摘要。摘要用设置里的大模型服务，转写会发给它。"
           }
         }
       }
@@ -3248,16 +2339,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "未完成"
-          }
-        }
-      }
-    },
-    "Not downloaded": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未下载"
           }
         }
       }
@@ -3432,32 +2513,12 @@
         }
       }
     },
-    "Offline and private. Audio stays on this iPhone.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "离线私密，音频只留在这台 iPhone 上。"
-          }
-        }
-      }
-    },
     "On": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "开启"
-          }
-        }
-      }
-    },
-    "On Heart bean": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在心力豆上"
           }
         }
       }
@@ -3488,16 +2549,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "本机离线"
-          }
-        }
-      }
-    },
-    "On-device (SenseVoice)": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "本机离线（SenseVoice）"
           }
         }
       }
@@ -3538,36 +2589,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "端侧摘要不可用或已关闭，请在「设置 → 整理用的模型」中查看。"
-          }
-        }
-      }
-    },
-    "Once your bean syncs in its case, OpenBean turns voice into readable notes and a daily diary. You can change this anytime.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "录音豆回仓同步后，OpenBean 会把声音整理成文字与每日手记。随时可在设置中更改。"
-          }
-        }
-      }
-    },
-    "One recorder has one binding key. Copy or paste the contents of d3200-auth.json to use the same recorder on both Mac and iPhone.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "一台录音豆对应一把绑定密钥。复制或粘贴 d3200-auth.json 内容即可在 Mac 和 iPhone 间共用。"
-          }
-        }
-      }
-    },
-    "Open OpenBean with the Heart bean nearby to finish syncing. What's already received is kept.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "把心力豆放在旁边打开 OpenBean，把同步做完。已经收到的部分会留着。"
           }
         }
       }
@@ -3623,42 +2644,12 @@
       },
       "extractionState": "manual"
     },
-    "OpenBean is open source. Audio stays on this iPhone unless you configure cloud transcription or server upload.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OpenBean 是开源软件。除非你主动配置云端转写或服务器上传，否则音频只留在这台 iPhone 上。"
-          }
-        }
-      }
-    },
     "OpenBean is open source. Automatic sync, transcription, and on-device summaries stay local; external AI only sends transcript text after you review and confirm in Organize with My AI.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "OpenBean 是开源软件。自动同步、离线转写和端侧摘要均留在本地；外部 AI 仅在你通过「用我的 AI 整理」核对并明确确认后才发送转写文本。"
-          }
-        }
-      }
-    },
-    "OpenBean is recording. Double-tap the bean to drop a mark, or press the button again to stop.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OpenBean 正在录音。双击录音豆可打标记，再按一次按键结束。"
-          }
-        }
-      }
-    },
-    "OpenBean isn't allowed on your local network. Turn on Local Network for OpenBean in the Settings app (Privacy & Security → Local Network).": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OpenBean 没有本地网络权限。请在「设置」App 的「隐私与安全性 → 本地网络」里打开 OpenBean。"
           }
         }
       }
@@ -3679,16 +2670,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "OpenBean 会一直重试。一分钟后还连不上，就把录音豆放回充电盒再拿出来。"
-          }
-        }
-      }
-    },
-    "OpenBean needs Local Network access for Wi‑Fi sync. Turn it on in Settings › Privacy & Security › Local Network.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "用 Wi‑Fi 同步需要「本地网络」权限。请在「设置 › 隐私与安全性 › 本地网络」里为 OpenBean 打开。"
           }
         }
       }
@@ -3733,16 +2714,6 @@
         }
       }
     },
-    "Or use a cloud or network service": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "或使用云端 / 局域网服务"
-          }
-        }
-      }
-    },
     "Original": {
       "localizations": {
         "zh-Hans": {
@@ -3779,16 +2750,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "当天概述"
-          }
-        }
-      }
-    },
-    "POSTs multipart/form-data with fields \"audio\" (.ogg) and \"metadata\" (JSON). If your server replies with JSON containing \"segments\" or \"summary\", OpenBean imports them automatically.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "以 multipart/form-data 发送 \"audio\"（.ogg）和 \"metadata\"（JSON）字段。若服务器返回包含 \"segments\" 或 \"summary\" 的 JSON，OpenBean 会自动导入。"
           }
         }
       }
@@ -3859,16 +2820,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "提到的人"
-          }
-        }
-      }
-    },
-    "Personal server / Webhook": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "个人服务器 / Webhook"
           }
         }
       }
@@ -3973,32 +2924,12 @@
         }
       }
     },
-    "Private, free, and instant. No API key needed.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "私密、免费、开箱即用，无需 API Key。"
-          }
-        }
-      }
-    },
     "Private, free, and instant. Works offline on this iPhone.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "私密、免费、即开即用，完全在这台 iPhone 上离线运行。"
-          }
-        }
-      }
-    },
-    "Processing & upload": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "处理与上传"
           }
         }
       }
@@ -4013,32 +2944,12 @@
         }
       }
     },
-    "Put the bean back in its case to sync and process automatically.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "放回充电盒即可自动同步并处理。"
-          }
-        }
-      }
-    },
     "Queued": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "排队中"
-          }
-        }
-      }
-    },
-    "Queued upload": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "待上传"
           }
         }
       }
@@ -4119,26 +3030,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "认出我的声音"
-          }
-        }
-      }
-    },
-    "Reconnecting to the Heart bean over Bluetooth…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在重新经蓝牙连接心力豆…"
-          }
-        }
-      }
-    },
-    "Reconnecting to the recorder over Bluetooth…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在重新经蓝牙连接录音豆…"
           }
         }
       }
@@ -4244,16 +3135,6 @@
         }
       }
     },
-    "Recording started on your bean.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "录音豆已开始录音。"
-          }
-        }
-      }
-    },
     "Recording started.": {
       "localizations": {
         "zh-Hans": {
@@ -4304,26 +3185,6 @@
         }
       }
     },
-    "Recordings are still synced and transcribed without an LLM service; the diary is written once one is reachable.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "没有大模型服务也照样同步和转写；连得上服务以后再写日记。"
-          }
-        }
-      }
-    },
-    "Recordings are still synced and transcribed without it; the diary and conversation summaries are written once it's reachable.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "没有它也照样同步和转写；连得上以后再写日记和段摘要。"
-          }
-        }
-      }
-    },
     "Recordings are still synced over Bluetooth and transcribed offline without it; the diary and conversation summaries run when Apple Intelligence is enabled.": {
       "localizations": {
         "zh-Hans": {
@@ -4360,16 +3221,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "录音豆上还有的录音会留在那里，下次同步会再下载。"
-          }
-        }
-      }
-    },
-    "Reload": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重新载入"
           }
         }
       }
@@ -4494,26 +3345,6 @@
         }
       }
     },
-    "Retry failed uploads": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重试失败的上传"
-          }
-        }
-      }
-    },
-    "Retry upload": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重试上传"
-          }
-        }
-      }
-    },
     "Runs in the background when iOS allows it, or when you open OpenBean.": {
       "localizations": {
         "zh-Hans": {
@@ -4595,16 +3426,6 @@
         }
       }
     },
-    "Send transcripts to %@?": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "把转写文字发送给 %@？"
-          }
-        }
-      }
-    },
     "SenseVoice": {
       "localizations": {
         "zh-Hans": {
@@ -4635,32 +3456,12 @@
         }
       }
     },
-    "Server is reachable.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "服务器连接正常。"
-          }
-        }
-      }
-    },
     "Service": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "服务"
-          }
-        }
-      }
-    },
-    "Service not chosen": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未选服务"
           }
         }
       }
@@ -4691,16 +3492,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "共享"
-          }
-        }
-      }
-    },
-    "Share key with Mac": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "与 Mac 共享密钥"
           }
         }
       }
@@ -4775,26 +3566,6 @@
         }
       }
     },
-    "Skip — copy for my AI": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "跳过，直接复制给我的 AI"
-          }
-        }
-      }
-    },
-    "Skipped: LLM service not reachable": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "跳过：大模型服务连不上"
-          }
-        }
-      }
-    },
     "Skipped: on-device model unavailable": {
       "localizations": {
         "zh-Hans": {
@@ -4855,16 +3626,6 @@
         }
       }
     },
-    "Speech is transcribed on this iPhone, offline. The speech recognition model is downloaded once.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "语音在这台 iPhone 上离线转写，语音识别模型只需下载一次。"
-          }
-        }
-      }
-    },
     "Speech models": {
       "localizations": {
         "zh-Hans": {
@@ -4885,52 +3646,12 @@
         }
       }
     },
-    "Speech recognition always runs on this iPhone, offline. Supports Chinese, English, Japanese, Korean and Cantonese. Audio never leaves the iPhone.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "语音识别始终在这台 iPhone 上离线运行，支持中文、英文、日文、韩文和粤语。音频不会离开手机。"
-          }
-        }
-      }
-    },
     "Speech recognition and speaker identification run offline on this iPhone using bundled models. Nothing is downloaded and audio is never uploaded.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "语音识别与说话人识别均使用内置模型离线运行，无需联网下载，音频不会被上传。"
-          }
-        }
-      }
-    },
-    "Speech recognition runs locally on this iPhone using SenseVoice.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "语音识别使用 SenseVoice 在本机离线运行。"
-          }
-        }
-      }
-    },
-    "Speech recognition runs offline on this iPhone using SenseVoice.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "语音识别使用 SenseVoice 在本机离线运行。"
-          }
-        }
-      }
-    },
-    "Speech recognition runs on this iPhone, and synced audio is automatically uploaded to your server.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "语音识别在本机离线运行，同步后的音频会自动上传到你的服务器。"
           }
         }
       }
@@ -4965,16 +3686,6 @@
         }
       }
     },
-    "Start Bean Recording": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "开始录音豆录音"
-          }
-        }
-      }
-    },
     "Start Recording": {
       "localizations": {
         "zh-Hans": {
@@ -5001,16 +3712,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "用 ${applicationName} 开始录音"
-          }
-        }
-      }
-    },
-    "Starts after any summaries or diary updates ahead of it, once the LLM service answers.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "等前面的摘要、日记做完，并且连上大模型服务后开始。"
           }
         }
       }
@@ -5065,16 +3766,6 @@
         }
       }
     },
-    "Stop Bean Recording": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "停止录音豆录音"
-          }
-        }
-      }
-    },
     "Stop following playback": {
       "localizations": {
         "zh-Hans": {
@@ -5095,32 +3786,12 @@
         }
       }
     },
-    "Stops and saves the current recording on your bean.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "停止并保存录音豆当前的录音。"
-          }
-        }
-      }
-    },
     "Storage": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "存储空间"
-          }
-        }
-      }
-    },
-    "Stored securely in this iPhone's keychain. Uses OpenAI-compatible multipart /v1/audio/transcriptions with verbose_json timestamps.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "密钥安全保存在本机钥匙串中。使用 OpenAI 兼容的 multipart /v1/audio/transcriptions 接口并请求 verbose_json 时间戳。"
           }
         }
       }
@@ -5135,32 +3806,12 @@
         }
       }
     },
-    "Summaries and the diary need a model. Choose one under Model for summaries.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "摘要和日记需要一个模型，请在「整理用的模型」里选择。"
-          }
-        }
-      }
-    },
     "Summaries and the diary use Apple Intelligence on this iPhone when available.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "可用时，摘要和日记会在这台 iPhone 上通过 Apple Intelligence 本地生成。"
-          }
-        }
-      }
-    },
-    "Summaries are written by Apple's on-device model. Nothing leaves this iPhone.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "摘要由苹果端侧模型在这台 iPhone 上完成，任何内容都不会离开手机。"
           }
         }
       }
@@ -5215,52 +3866,12 @@
         }
       }
     },
-    "Switch to Wi‑Fi": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "改用 Wi‑Fi"
-          }
-        }
-      }
-    },
-    "Switch to Wi‑Fi (~%@)": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "改用 Wi‑Fi（约 %@）"
-          }
-        }
-      }
-    },
     "Sync": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "同步"
-          }
-        }
-      }
-    },
-    "Sync Bean": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "同步录音豆"
-          }
-        }
-      }
-    },
-    "Sync Bean Recordings": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "同步录音豆录音"
           }
         }
       }
@@ -5275,52 +3886,12 @@
         }
       }
     },
-    "Sync my bean with ${applicationName}": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "用 ${applicationName} 同步录音豆"
-          }
-        }
-      }
-    },
     "Sync now": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "现在同步"
-          }
-        }
-      }
-    },
-    "Sync over Wi‑Fi": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "用 Wi‑Fi 同步"
-          }
-        }
-      }
-    },
-    "Sync over Wi‑Fi?": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "用 Wi‑Fi 同步？"
-          }
-        }
-      }
-    },
-    "Sync starts automatically whenever you place the bean back in its charging case.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "每次放回充电盒都会自动触发蓝牙同步，无需手动操作。"
           }
         }
       }
@@ -5355,42 +3926,12 @@
         }
       }
     },
-    "Synced audio files are uploaded to the API below to produce timestamped transcripts for your daily timeline and diary.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "同步后的音频将自动上传至下方接口生成带时间戳的转写，驱动每日时间线与日记。"
-          }
-        }
-      }
-    },
-    "Synced audio is uploaded to your configured cloud transcription API.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "同步后的音频会自动上传至你配置的云端转写接口。"
-          }
-        }
-      }
-    },
     "Syncing %lld/%lld · %lld%%": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "同步 %lld/%lld · %lld%%"
-          }
-        }
-      }
-    },
-    "Syncing recordings from your bean.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在从录音豆同步录音。"
           }
         }
       }
@@ -5411,16 +3952,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "录音豆放回充电盒时自动同步"
-          }
-        }
-      }
-    },
-    "Syncs pending recordings from your bean to your device.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "将录音豆中的待同步录音同步到你的设备。"
           }
         }
       }
@@ -5465,132 +3996,12 @@
         }
       }
     },
-    "Test connection": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "测试连接"
-          }
-        }
-      }
-    },
-    "Test endpoint": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "测试接口"
-          }
-        }
-      }
-    },
     "Test the on-device model": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "检查端侧模型"
-          }
-        }
-      }
-    },
-    "The Heart bean didn't start its Wi‑Fi. Try again, or keep syncing over Bluetooth.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "心力豆没有开启 Wi‑Fi。可以再试一次，或继续用蓝牙同步。"
-          }
-        }
-      }
-    },
-    "The Heart bean is still busy sending. Sync continues shortly from where it stopped.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "心力豆还在忙着发送，稍后从断开的地方接着同步。"
-          }
-        }
-      }
-    },
-    "The LLM service did not answer: %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "大模型服务没有响应：%@"
-          }
-        }
-      }
-    },
-    "The LLM service is not reachable": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "大模型服务连不上"
-          }
-        }
-      }
-    },
-    "The LLM service is not reachable. Check the model in Settings.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "连不上大模型服务，请在设置里检查整理用的模型。"
-          }
-        }
-      }
-    },
-    "The LLM service isn't reachable, so the diary was skipped. It's written once the service is back.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "大模型服务连不上，这次没写日记。服务恢复后会补写。"
-          }
-        }
-      }
-    },
-    "The LLM service isn't reachable; the diary is written once it's back.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "大模型服务连不上，服务恢复后补写日记。"
-          }
-        }
-      }
-    },
-    "The LLM service rejected the API key": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "大模型服务拒绝了 API Key"
-          }
-        }
-      }
-    },
-    "The LLM service rejected the API key.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "大模型服务拒绝了 API Key。"
-          }
-        }
-      }
-    },
-    "The Wi‑Fi connection dropped. What was received is kept; Bluetooth continues from there.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wi‑Fi 连接断了。已收到的部分留着，蓝牙会从那里接着传。"
           }
         }
       }
@@ -5655,16 +4066,6 @@
         }
       }
     },
-    "The diary and conversation summaries are written by the LLM service set in Settings.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "日记和段摘要由设置里的大模型服务来写。"
-          }
-        }
-      }
-    },
     "The diary couldn't be written; OpenBean tries again later.": {
       "localizations": {
         "zh-Hans": {
@@ -5705,42 +4106,12 @@
         }
       }
     },
-    "The diary wasn't written: the model service couldn't be reached. It will be tried again after the next sync.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "日记没写成：连不上大模型服务。下次同步后会再试。"
-          }
-        }
-      }
-    },
     "The existing saved key will be replaced. Only continue if the recorder was unbound or reset.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "原有密钥将被覆盖，仅在录音豆已解绑或重置后继续。"
-          }
-        }
-      }
-    },
-    "The key is kept in this iPhone's keychain. Model names change over time; Test connection checks the name with the service.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "密钥存在这台 iPhone 的钥匙串里。模型名会随服务更新而变，「测试连接」会向服务核对。"
-          }
-        }
-      }
-    },
-    "The log is empty.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "日志是空的。"
           }
         }
       }
@@ -5755,112 +4126,12 @@
         }
       }
     },
-    "The model's reply could not be used. Try again or use a larger model.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "模型的回复无法使用，请重试或换一个更大的模型。"
-          }
-        }
-      }
-    },
-    "The recorder didn't start its Wi‑Fi. Try again, or keep syncing over Bluetooth.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "录音豆没有开启 Wi‑Fi。可以再试一次，或继续用蓝牙同步。"
-          }
-        }
-      }
-    },
     "The recorder is still busy sending. Sync continues shortly from where it stopped.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "录音豆还在忙着发送，稍后从断开的地方接着同步。"
-          }
-        }
-      }
-    },
-    "The server didn't accept the connection. Check the address and port.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "服务器拒绝了连接，请检查地址和端口。"
-          }
-        }
-      }
-    },
-    "The service doesn't know the model “%@”. Check the model name.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "服务不认识模型「%@」，请检查模型名。"
-          }
-        }
-      }
-    },
-    "The service doesn't know the model “%@”. It offers, for example: %@.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "服务不认识模型「%@」。它提供的模型例如：%@。"
-          }
-        }
-      }
-    },
-    "The service had an error (HTTP %lld). Try again later.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "服务出错（HTTP %lld），请稍后再试。"
-          }
-        }
-      }
-    },
-    "The service is limiting requests right now. Try again in a minute.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "服务现在限制了请求频率，请过一分钟再试。"
-          }
-        }
-      }
-    },
-    "The service rejected the API key. Check that it was copied in full.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "服务拒绝了这个 API 密钥，请检查是否复制完整。"
-          }
-        }
-      }
-    },
-    "The service says the account has no credit or quota left.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "服务提示账户余额或额度不足。"
-          }
-        }
-      }
-    },
-    "The service took too long to answer.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "服务太久没有回应。"
           }
         }
       }
@@ -5881,16 +4152,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "上面有 %1$lld 条录音（共 %2$@）。蓝牙传完大约要 %3$@，切到后台也会继续。选「先不同步」会关掉自动同步，之后可以在设置里打开，或在录音豆页手动同步。"
-          }
-        }
-      }
-    },
-    "There are %lld recordings (%@) on it. Over Bluetooth this takes about %@ and continues in the background. Over Wi‑Fi it takes about %@: your iPhone joins the recorder's own Wi‑Fi meanwhile (iOS asks once), and OpenBean needs to stay open. If you choose Not now, automatic sync is turned off; you can turn it on in Settings or sync from the recorder page.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "上面有 %1$lld 条录音（共 %2$@）。蓝牙传完大约要 %3$@，切到后台也会继续。用 Wi‑Fi 大约 %4$@：期间 iPhone 会连到录音豆自己的 Wi‑Fi（系统会问一次），OpenBean 要留在前台。选「先不同步」会关掉自动同步，之后可以在设置里打开，或在录音豆页手动同步。"
           }
         }
       }
@@ -5951,36 +4212,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "这台 iPhone 无法使用 Apple Intelligence，或所在地区尚未提供。录音与离线转写仍可正常使用。"
-          }
-        }
-      }
-    },
-    "This iPhone can't use Apple Intelligence, or Apple Intelligence isn't offered in your region. Use a cloud or network service instead.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "这台 iPhone 不能使用 Apple 智能，或所在地区未提供 Apple 智能。请改用云端或局域网服务。"
-          }
-        }
-      }
-    },
-    "This iPhone is offline.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "这台 iPhone 没有联网。"
-          }
-        }
-      }
-    },
-    "This is not a valid address. It should start with https:// (or http:// on your local network).": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "地址无效，应以 https:// 开头（局域网里可以用 http://）。"
           }
         }
       }
@@ -6071,16 +4302,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "标题"
-          }
-        }
-      }
-    },
-    "To write summaries, conversation titles and the diary, the text of your transcripts will be sent to %@. Audio never leaves this iPhone. You can switch back to the on-device model at any time.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "为了写摘要、对话标题和日记，转写文字会发送给 %@。音频不会离开手机。你随时可以切回端侧模型。"
           }
         }
       }
@@ -6226,16 +4447,6 @@
         }
       }
     },
-    "Transcribe via Cloud API": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "使用云端语音转写"
-          }
-        }
-      }
-    },
     "Transcribed": {
       "localizations": {
         "zh-Hans": {
@@ -6252,16 +4463,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "在这台 iPhone 上转写，并把一天切成一段段对话。"
-          }
-        }
-      }
-    },
-    "Transcribes privately offline with SenseVoice. Audio never leaves your phone.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "使用 SenseVoice 在本机离线转写，音频绝不离开这台 iPhone。"
           }
         }
       }
@@ -6336,42 +4537,12 @@
         }
       }
     },
-    "Transcription engine": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "转写引擎"
-          }
-        }
-      }
-    },
     "Transcripts and summaries": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "转写和摘要"
-          }
-        }
-      }
-    },
-    "Transcripts are sent to %@ on your local network. Audio never leaves this iPhone.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "转写文字会发送给局域网里的 %@，音频不会离开手机。"
-          }
-        }
-      }
-    },
-    "Transcripts are sent to %@ to write summaries. Audio never leaves this iPhone.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "转写文字会发送给 %@ 来写摘要，音频不会离开手机。"
           }
         }
       }
@@ -6456,16 +4627,6 @@
         }
       }
     },
-    "Unexpected answer (HTTP %lld). Check that the address is the service's OpenAI-compatible base URL.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "意外的回应（HTTP %lld）。请确认地址是服务的 OpenAI 兼容根地址。"
-          }
-        }
-      }
-    },
     "Unknown": {
       "localizations": {
         "zh-Hans": {
@@ -6476,182 +4637,12 @@
         }
       }
     },
-    "Until a model is chosen, OpenBean still syncs and transcribes, but doesn't write summaries or the diary.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "选好模型之前，OpenBean 照常同步和转写，只是不写摘要和日记。"
-          }
-        }
-      }
-    },
-    "Up to date": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已同步完成"
-          }
-        }
-      }
-    },
     "Upload": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "上传"
-          }
-        }
-      }
-    },
-    "Upload again": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重新上传"
-          }
-        }
-      }
-    },
-    "Upload failed": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "上传失败"
-          }
-        }
-      }
-    },
-    "Upload failed: %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "上传失败：%@"
-          }
-        }
-      }
-    },
-    "Upload over Wi‑Fi only": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "仅在 Wi‑Fi 下上传"
-          }
-        }
-      }
-    },
-    "Upload pending or failed": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "待上传或上传失败"
-          }
-        }
-      }
-    },
-    "Upload queue": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "上传队列"
-          }
-        }
-      }
-    },
-    "Upload queued now": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "立即上传队列"
-          }
-        }
-      }
-    },
-    "Upload synced audio to OpenAI Whisper, Groq, SiliconFlow, or custom API.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "将同步后的音频上传至 OpenAI Whisper、Groq、硅基流动或自定义接口。"
-          }
-        }
-      }
-    },
-    "Upload to server": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "上传到服务器"
-          }
-        }
-      }
-    },
-    "Uploaded": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已上传"
-          }
-        }
-      }
-    },
-    "Uploading %lld%%": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "上传中 %lld%%"
-          }
-        }
-      }
-    },
-    "Uploading audio": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在上传音频"
-          }
-        }
-      }
-    },
-    "Uploading audio to your server…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在上传音频到服务器…"
-          }
-        }
-      }
-    },
-    "Uploading audio · %lld%%": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在上传音频 · %lld%%"
-          }
-        }
-      }
-    },
-    "Uploading audio…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在上传音频…"
           }
         }
       }
@@ -6686,16 +4677,6 @@
         }
       }
     },
-    "Wait for transcript before uploading": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "转写完成后连同文字一起上传"
-          }
-        }
-      }
-    },
     "Waiting": {
       "localizations": {
         "zh-Hans": {
@@ -6706,32 +4687,12 @@
         }
       }
     },
-    "Waiting for Wi‑Fi.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "等待 Wi‑Fi 连接。"
-          }
-        }
-      }
-    },
     "Waiting for case button…": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "等待按充电盒按键…"
-          }
-        }
-      }
-    },
-    "Waiting for internet connection.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "等待网络连接。"
           }
         }
       }
@@ -6786,16 +4747,6 @@
         }
       }
     },
-    "Where should your audio go?": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "声音在哪里处理？"
-          }
-        }
-      }
-    },
     "Where your words go": {
       "localizations": {
         "zh-Hans": {
@@ -6812,26 +4763,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wi‑Fi %@"
-          }
-        }
-      }
-    },
-    "Wi‑Fi sync stopped because OpenBean left the screen. What was received is kept; Bluetooth continues from there.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OpenBean 离开了前台，Wi‑Fi 同步已停下。已收到的部分留着，蓝牙会从那里接着传。"
-          }
-        }
-      }
-    },
-    "Wi‑Fi sync was cancelled. Bluetooth sync picks up from where it stopped.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wi‑Fi 同步已取消。蓝牙同步会从停下的地方接着传。"
           }
         }
       }
@@ -6876,16 +4807,6 @@
         }
       }
     },
-    "Writes today's diary and to-dos with your LLM service.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "用你的大模型服务写当天的日记和待办。"
-          }
-        }
-      }
-    },
     "Writing the diary for this day…": {
       "localizations": {
         "zh-Hans": {
@@ -6916,42 +4837,12 @@
         }
       }
     },
-    "Your bean is out of range": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "录音豆已超出范围"
-          }
-        }
-      }
-    },
     "Your firmware didn't confirm this command.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "当前固件未确认此指令。"
-          }
-        }
-      }
-    },
-    "Your iPhone joins the Heart bean's own Wi‑Fi for about %@, then goes back to your usual Wi‑Fi. iOS asks once to join the network. Meanwhile there's no internet over Wi‑Fi; mobile data may take over. Keep OpenBean open: if you leave it, what was received is kept and Bluetooth continues from there.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iPhone 会连到心力豆自己的 Wi‑Fi 约 %@，之后回到你原来的 Wi‑Fi。系统会问一次是否加入这个网络。这期间 Wi‑Fi 上没有互联网，可能改走蜂窝数据。请让 OpenBean 留在前台：离开的话，已收到的部分留着，蓝牙会从那里接着传。"
-          }
-        }
-      }
-    },
-    "Your iPhone joins the recorder's own Wi‑Fi for about %@, then goes back to your usual Wi‑Fi. iOS asks once to join the network. Meanwhile there's no internet over Wi‑Fi; mobile data may take over. Keep OpenBean open: if you leave it, what was received is kept and Bluetooth continues from there.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iPhone 会连到录音豆自己的 Wi‑Fi 约 %@，之后回到你原来的 Wi‑Fi。系统会问一次是否加入这个网络。这期间 Wi‑Fi 上没有互联网，可能改走蜂窝数据。请让 OpenBean 留在前台：离开的话，已收到的部分留着，蓝牙会从那里接着传。"
           }
         }
       }
@@ -6972,46 +4863,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "大约还要 %@"
-          }
-        }
-      }
-    },
-    "https://my-server.example.com/openbean/upload": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "https://my-server.example.com/openbean/upload"
-          }
-        }
-      }
-    },
-    "https://my-server.example.com/upload": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "https://my-server.example.com/upload"
-          }
-        }
-      }
-    },
-    "https://… or http://192.168.…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "https://… 或 http://192.168.…"
-          }
-        }
-      }
-    },
-    "https://…/v1/audio/transcriptions": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "https://…/v1/audio/transcriptions"
           }
         }
       }
@@ -9866,17 +7717,6 @@
         }
       }
     },
-    "Show key": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "显示密钥"
-          }
-        }
-      }
-    },
     "Add names and words that transcripts keep getting wrong. Earlier recordings are corrected too.": {
       "extractionState": "manual",
       "localizations": {
@@ -10713,17 +8553,6 @@
         }
       }
     },
-    "Synced recordings are deleted from the recorder": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "同步过的录音会从录音豆删除"
-          }
-        }
-      }
-    },
     "Recordings stay on the recorder": {
       "extractionState": "manual",
       "localizations": {
@@ -10808,6 +8637,413 @@
           "stringUnit": {
             "state": "translated",
             "value": "复制"
+          }
+        }
+      }
+    },
+    "Sample data mode is on. Binding, importing, and removing keys are disabled so your real Keychain credentials are never read or changed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前正在使用示例数据。绑定、导入和移除密钥已停用，不会读取或改动你真实的钥匙串凭据。"
+          }
+        }
+      }
+    },
+    "Hidden in sample mode": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "示例模式不读取"
+          }
+        }
+      }
+    },
+    "Replace key": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "替换密钥"
+          }
+        }
+      }
+    },
+    "The existing saved key will be replaced with the imported key.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将用导入的密钥替换已保存的绑定密钥。"
+          }
+        }
+      }
+    },
+    "Credentials stay hidden and are never logged.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "凭据会保持隐藏，且不会写入日志。"
+          }
+        }
+      }
+    },
+    "Delete audio after transcription?": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "转写后立即删除本机音频？"
+          }
+        }
+      }
+    },
+    "Delete audio after 7 days?": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7 天后删除本机音频？"
+          }
+        }
+      }
+    },
+    "Delete after 7 days": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7 天后删除"
+          }
+        }
+      }
+    },
+    "Local audio of transcribed all-day journal recordings will be removed from this iPhone right away, and future recordings once transcribed. Transcripts, summaries and marks stay. This can't be undone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台 iPhone 上已转写的全天记录录音会立即删掉音频，之后的录音也会在转写后删掉。转写、摘要和标记都会留着。此操作无法撤销。"
+          }
+        }
+      }
+    },
+    "Local audio of transcribed all-day journal recordings older than 7 days will be removed from this iPhone right away, and future recordings after 7 days. Transcripts, summaries and marks stay. This can't be undone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台 iPhone 上超过 7 天且已转写的全天记录录音会立即删掉音频，之后的录音也会在 7 天后删掉。转写、摘要和标记都会留着。此操作无法撤销。"
+          }
+        }
+      }
+    },
+    "Delete from the recorder after syncing?": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步后自动从录音豆删除？"
+          }
+        }
+      }
+    },
+    "Turn on automatic deletion": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启自动删除"
+          }
+        }
+      }
+    },
+    "Recordings synced in all-day journal will be permanently deleted from the recorder once the copy on this iPhone is checked complete and transcribed. This can't be undone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全天记录同步并转写完成、且确认这台 iPhone 上的副本完整后，录音会从录音豆永久删除。此操作无法撤销。"
+          }
+        }
+      }
+    },
+    "Synced recordings are permanently deleted from the recorder once checked and transcribed on this iPhone. This can't be undone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步并确认这台 iPhone 上的副本完整、转写完成后，录音会从录音豆永久删除。此操作无法撤销。"
+          }
+        }
+      }
+    },
+    "Local audio is removed from this iPhone once transcribed. Transcripts and summaries stay. This can't be undone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "转写完成后会删掉这台 iPhone 上的音频，转写和摘要都会留着。此操作无法撤销。"
+          }
+        }
+      }
+    },
+    "Local audio is removed from this iPhone after 7 days. Transcripts and summaries stay. This can't be undone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7 天后会删掉这台 iPhone 上的音频，转写和摘要都会留着。此操作无法撤销。"
+          }
+        }
+      }
+    },
+    "OpenBean is recording. Double-tap the recorder to drop a mark, or press the button again to stop.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenBean 正在录音。双击录音豆可打标记，再按一次按键结束。"
+          }
+        }
+      }
+    },
+    "Put the recorder back in its case to sync and process automatically.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "放回充电盒即可自动同步并处理。"
+          }
+        }
+      }
+    },
+    "Recorder battery low (%lld%%)": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录音豆电量低（%lld%%）"
+          }
+        }
+      }
+    },
+    "Charge your recorder soon so it's ready for all-day capture.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请尽快给录音豆充电，以便全天候佩戴记录。"
+          }
+        }
+      }
+    },
+    "Your recorder is out of range": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录音豆已超出范围"
+          }
+        }
+      }
+    },
+    "Lost Bluetooth connection 3 minutes ago. Tap to open Find my recorder.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "蓝牙已断开 3 分钟，轻点打开查找录音豆。"
+          }
+        }
+      }
+    },
+    "Recording started on your recorder.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录音豆已开始录音。"
+          }
+        }
+      }
+    },
+    "Stop Recording": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止录音"
+          }
+        }
+      }
+    },
+    "Stops and saves the current recording on your recorder.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止并保存录音豆当前的录音。"
+          }
+        }
+      }
+    },
+    "Sync Recordings": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步录音"
+          }
+        }
+      }
+    },
+    "Syncs pending recordings from your recorder to your device.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将录音豆中的待同步录音同步到你的设备。"
+          }
+        }
+      }
+    },
+    "Syncing recordings from your recorder.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在从录音豆同步录音。"
+          }
+        }
+      }
+    },
+    "Start or stop ${applicationName}": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始或停止 ${applicationName}"
+          }
+        }
+      }
+    },
+    "Sync my recorder with ${applicationName}": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用 ${applicationName} 同步录音豆"
+          }
+        }
+      }
+    },
+    "Sync Recorder": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步录音豆"
+          }
+        }
+      }
+    },
+    "Clean up recorder": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清理录音豆"
+          }
+        }
+      }
+    },
+    "Waiting until the recorder is free": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等录音豆空出来"
+          }
+        }
+      }
+    },
+    "Deleted %lld recordings from the recorder.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已从录音豆删除 %lld 条录音。"
+          }
+        }
+      }
+    },
+    "%lld stayed on the recorder because they couldn't be checked against the copy on this iPhone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 条留在了录音豆上：没能和这台 iPhone 上的副本核对一致。"
+          }
+        }
+      }
+    },
+    "%lld deleted from the recorder": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从录音豆删了 %lld 条"
+          }
+        }
+      }
+    },
+    "Connect to your recorder to preview live captions.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接录音豆后即可预览实时字幕。"
           }
         }
       }

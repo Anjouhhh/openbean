@@ -13,8 +13,8 @@ struct ManualCloudView: View {
 
     @Environment(\.dismiss) private var dismiss
 
-    private let settingsStore = ManualCloudSettingsStore()
-    private let keyStore = ManualCloudKeychainStore()
+    private var settingsStore: ManualCloudSettingsStore { AIService.settingsStore() }
+    private var keyStore: any ManualCloudKeyStore { AIService.keyStore() }
 
     @State private var draft: ManualCloudDraft
     @State private var path: [Route] = []
@@ -39,7 +39,7 @@ struct ManualCloudView: View {
 
     private static func loadDraft(transcript: String) -> ManualCloudDraft {
         // Sample data never reads the real settings or Keychain.
-        if Flavor.isDemo { return MyAIDemo.draft(initialTranscript: transcript) }
+        if Flavor.isFake { return MyAIDemo.draft(initialTranscript: transcript) }
         return ManualCloudDraft.load(
             initialTranscript: transcript,
             defaultInstructions: ManualCloudCopy.defaultInstructions(),
@@ -283,7 +283,7 @@ struct ManualCloudView: View {
         errorMessage = nil
         statusBanner = nil
 
-        if Flavor.isDemo {
+        if Flavor.isFake {
             sendSample(snapshot)
             return
         }
@@ -383,14 +383,15 @@ struct ManualCloudView: View {
 
 // MARK: - Second confirmation
 
-/// The slip that lists what is about to leave the iPhone. Sending takes the button on it, once.
+/// The slip that lists everything about to leave the iPhone. Sending takes the button on it, once.
 private struct ManualCloudConfirmSheet: View {
     let snapshot: ManualCloudRequestSnapshot
     let onCancel: () -> Void
     let onConfirmSend: () -> Void
 
-    @State private var height: CGFloat = 600
     @State private var showingRequest = false
+    @State private var confirmed = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         ScrollView {
@@ -398,32 +399,36 @@ private struct ManualCloudConfirmSheet: View {
                 heading
                 dashes
                 OutboundRow(label: "Model", value: snapshot.model)
-                OutboundRow(label: "Your instructions",
-                            value: String(localized: "\(snapshot.instructionsCharacterCount) characters"))
-                OutboundRow(label: "Recording text",
-                            value: String(localized: "\(snapshot.transcriptCharacterCount) characters"))
                 OutboundRow(label: "Request size",
                             value: String(localized: "\(snapshot.payloadByteCount) bytes"))
-                exactRequest
+                dashes
+                outboundTextSection(
+                    title: "Your instructions",
+                    count: snapshot.instructionsCharacterCount,
+                    content: snapshot.instructions
+                )
+                outboundTextSection(
+                    title: "Recording text",
+                    count: snapshot.transcriptCharacterCount,
+                    content: snapshot.transcript
+                )
+                .padding(.top, 16)
                 dashes
                 Text("No audio, vocabulary, recording time or other recordings are sent. It is sent only once and is not retried if it fails.")
                     .font(BeanTheme.note)
                     .lineSpacing(4)
                     .foregroundStyle(BeanTheme.outboundInkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                buttons
+                exactRequest
+                    .padding(.top, 6)
             }
             .padding(.horizontal, 24)
             .padding(.top, 26)
-            .padding(.bottom, 12)
-            .onGeometryChange(for: CGFloat.self) { proxy in
-                proxy.size.height
-            } action: {
-                height = $0
-            }
+            .padding(.bottom, 16)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .presentationDetents([.height(height), .large])
+        .safeAreaInset(edge: .bottom) { buttons }
+        .presentationDetents([.large])
         .presentationBackground(BeanTheme.outbound)
         .presentationDragIndicator(.hidden)
     }
@@ -453,6 +458,42 @@ private struct ManualCloudConfirmSheet: View {
             .accessibilityHidden(true)
     }
 
+    private func outboundTextSection(title: LocalizedStringKey, count: Int, content: String) -> some View {
+        let headerLayout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+        return VStack(alignment: .leading, spacing: 8) {
+            headerLayout {
+                Text(title)
+                    .font(BeanTheme.note.weight(.semibold))
+                    .foregroundStyle(BeanTheme.outboundInk)
+                    .accessibilityAddTraits(.isHeader)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+                Text("\(count) characters")
+                    .font(BeanTheme.footnote.monospacedDigit())
+                    .foregroundStyle(BeanTheme.outboundInkSecondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Text(verbatim: content)
+                .font(BeanTheme.note)
+                .lineSpacing(4)
+                .foregroundStyle(BeanTheme.outboundInk)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(14)
+                .background(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(BeanTheme.outboundLine.opacity(0.24))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(BeanTheme.outboundLine.opacity(0.75), lineWidth: 1)
+                )
+        }
+    }
+
     private var exactRequest: some View {
         VStack(alignment: .leading, spacing: 8) {
             Button {
@@ -470,29 +511,35 @@ private struct ManualCloudConfirmSheet: View {
             }
             .buttonStyle(.plain)
             if showingRequest {
-                Text(verbatim: requestText)
+                Text(verbatim: snapshot.redactedRequestPreview())
                     .font(.footnote.monospaced())
                     .foregroundStyle(BeanTheme.outboundInkSecondary)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(BeanTheme.outboundLine.opacity(0.24))
+                    )
             }
         }
     }
 
-    /// The request as it is built for sending, with the key blanked out.
-    private var requestText: String {
-        let request = snapshot.makeURLRequest()
-        let headers = (request.allHTTPHeaderFields ?? [:])
-            .sorted { $0.key < $1.key }
-            .map { name, value in name == "Authorization" ? "\(name): Bearer ••••" : "\(name): \(value)" }
-        let head = ["\(request.httpMethod ?? "POST") \(snapshot.endpoint.canonicalString)"] + headers
-        return head.joined(separator: "\n") + "\n\n" + String(decoding: snapshot.payloadData, as: UTF8.self)
-    }
-
     private var buttons: some View {
         VStack(spacing: 4) {
-            Button("Send to \(snapshot.endpoint.host)", action: onConfirmSend)
-                .buttonStyle(.beanOnOutbound)
+            Rectangle()
+                .fill(BeanTheme.outboundLine.opacity(0.6))
+                .frame(height: 0.5)
+                .padding(.bottom, 10)
+                .accessibilityHidden(true)
+            Button("Send to \(snapshot.endpoint.host)") {
+                guard !confirmed else { return }
+                confirmed = true
+                onConfirmSend()
+            }
+            .buttonStyle(.beanOnOutbound)
+            .disabled(confirmed)
             Button(action: onCancel) {
                 Text("Don't send yet")
                     .font(BeanTheme.body.weight(.medium))
@@ -501,8 +548,11 @@ private struct ManualCloudConfirmSheet: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .disabled(confirmed)
         }
-        .padding(.top, 20)
+        .padding(.horizontal, 24)
+        .padding(.bottom, 10)
+        .background(BeanTheme.outbound)
     }
 }
 

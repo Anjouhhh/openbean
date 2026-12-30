@@ -122,14 +122,14 @@ final class BackgroundSync {
             if inBackground, model?.settings.notifyOnButtonRecord == true {
                 HeartNotices.post(id: "bean-rec-state",
                                   title: String(localized: "Recording started"),
-                                  body: String(localized: "OpenBean is recording. Double-tap the bean to drop a mark, or press the button again to stop."),
+                                  body: String(localized: "OpenBean is recording. Double-tap the recorder to drop a mark, or press the button again to stop."),
                                   route: .today)
             }
         case .recordingStopped:
             if inBackground, model?.settings.notifyOnButtonRecord == true {
                 HeartNotices.post(id: "bean-rec-state",
                                   title: String(localized: "Recording stopped"),
-                                  body: String(localized: "Put the bean back in its case to sync and process automatically."),
+                                  body: String(localized: "Put the recorder back in its case to sync and process automatically."),
                                   route: .today)
             }
         case let .charging(recorder, _) where recorder && inBackground:
@@ -159,10 +159,10 @@ final class BackgroundSync {
         let hours = BatteryHealthPolicy.estimatedRecordingHours(batteryPercent: pct) ?? 0
         HeartNotices.post(
             id: "bean-low-battery",
-            title: String(localized: "Bean battery low (\(pct)%)"),
+            title: String(localized: "Recorder battery low (\(pct)%)"),
             body: recording
                 ? String(localized: "About \(String(format: "%.1f", hours)) h of recording left. Drop it in the case after this moment.")
-                : String(localized: "Charge your bean soon so it's ready for all-day capture."),
+                : String(localized: "Charge your recorder soon so it's ready for all-day capture."),
             route: .recorder
         )
     }
@@ -177,8 +177,8 @@ final class BackgroundSync {
             guard !m.device.isReady, m.device.isInCase != true else { return }
             HeartNotices.post(
                 id: "bean-left-behind",
-                title: String(localized: "Your bean is out of range"),
-                body: String(localized: "Lost Bluetooth connection 3 minutes ago. Tap to check Find My Bean."),
+                title: String(localized: "Your recorder is out of range"),
+                body: String(localized: "Lost Bluetooth connection 3 minutes ago. Tap to open Find my recorder."),
                 route: .findBean
             )
         }
@@ -374,7 +374,6 @@ final class BackgroundSync {
     // MARK: 要处理的事
 
     private func notify(_ what: HeartAttention) {
-        let heart = model?.settings.heartMode ?? true
         switch what {
         case .speechModelMissing:
             HeartNotices.post(id: "heart-attention-model", title: String(localized: "Recordings are waiting to be transcribed"),
@@ -382,10 +381,8 @@ final class BackgroundSync {
                               route: .settings)
         case .syncKeepsFailing:
             HeartNotices.post(id: "heart-attention-sync",
-                              title: heart ? String(localized: "Heart bean sync keeps stopping") : String(localized: "Recorder sync keeps stopping"),
-                              body: heart
-                                  ? String(localized: "Open OpenBean with the Heart bean nearby to finish syncing. What's already received is kept.")
-                                  : String(localized: "Open OpenBean with the recorder nearby to finish syncing. What's already received is kept."),
+                              title: String(localized: "Recorder sync keeps stopping"),
+                              body: String(localized: "Open OpenBean with the recorder nearby to finish syncing. What's already received is kept."),
                               route: .recorder)
         }
     }

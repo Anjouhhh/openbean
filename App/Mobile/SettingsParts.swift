@@ -75,23 +75,102 @@ struct BeanMenuRow<Value: Hashable>: View {
     }
 }
 
-/// 「手机上的音频」：心力模式的本机音频保留多久。只对心力模式同步进来的录音生效，关着时一直保留
+/// 「手机上的音频」：心力模式的本机音频保留多久。只对心力模式同步进来的录音生效，关着时一直保留。
+/// 缩短保留期会删本机音频，必须先二次确认；延长期限或选「一直保留」直接生效且不触发清理。
 struct KeepAudioRow: View {
     let library: LibraryStore
+    @State private var pendingRetention: AudioRetention?
+    @State private var confirmReduction = false
 
     var body: some View {
         BeanMenuRow(
             title: "Audio on this iPhone",
             selection: Binding(
                 get: { library.settings.mode.audioRetention },
-                set: { retention in
-                    library.settings.heartAudioRetention = retention
-                    Log.write("心力模式：本机音频保留改为 \(retention.rawValue)")
-                    library.applyAudioRetention()
+                set: { next in
+                    guard library.settings.heartMode else { return }
+                    let current = library.settings.mode.audioRetention
+                    guard next != current else { return }
+                    if Self.reducesRetention(from: current, to: next) {
+                        pendingRetention = next
+                        confirmReduction = true
+                    } else {
+                        commit(next, applyCleanup: false)
+                    }
                 }),
             options: [AudioRetention.afterTranscription, .sevenDays, .forever],
             label: { KeepAudioRow.label($0) })
             .disabled(!library.settings.heartMode)
+            .confirmationDialog(
+                confirmTitle,
+                isPresented: $confirmReduction,
+                titleVisibility: .visible,
+                presenting: pendingRetention
+            ) { target in
+                Button(Self.confirmAction(for: target), role: .destructive) {
+                    confirmPending(target)
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { target in
+                Text(verbatim: Self.confirmMessage(for: target))
+            }
+    }
+
+    private var confirmTitle: String {
+        switch pendingRetention {
+        case .afterTranscription:
+            return String(localized: "Delete audio after transcription?")
+        case .sevenDays:
+            return String(localized: "Delete audio after 7 days?")
+        case .forever, nil:
+            return ""
+        }
+    }
+
+    private func confirmPending(_ target: AudioRetention) {
+        guard library.settings.heartMode else { return }
+        let current = library.settings.mode.audioRetention
+        guard Self.reducesRetention(from: current, to: target) else { return }
+        commit(target, applyCleanup: true)
+    }
+
+    private func commit(_ retention: AudioRetention, applyCleanup: Bool) {
+        library.settings.heartAudioRetention = retention
+        Log.write("心力模式：本机音频保留改为 \(retention.rawValue)")
+        if applyCleanup {
+            library.applyAudioRetention()
+        }
+    }
+
+    static func reducesRetention(from current: AudioRetention, to next: AudioRetention) -> Bool {
+        rank(next) < rank(current)
+    }
+
+    private static func rank(_ retention: AudioRetention) -> Int {
+        switch retention {
+        case .afterTranscription: return 0
+        case .sevenDays: return 1
+        case .forever: return 2
+        }
+    }
+
+    private static func confirmAction(for retention: AudioRetention) -> String {
+        switch retention {
+        case .afterTranscription: return String(localized: "Delete after transcription")
+        case .sevenDays: return String(localized: "Delete after 7 days")
+        case .forever: return label(.forever)
+        }
+    }
+
+    private static func confirmMessage(for retention: AudioRetention) -> String {
+        switch retention {
+        case .afterTranscription:
+            return String(localized: "Local audio of transcribed all-day journal recordings will be removed from this iPhone right away, and future recordings once transcribed. Transcripts, summaries and marks stay. This can't be undone.")
+        case .sevenDays:
+            return String(localized: "Local audio of transcribed all-day journal recordings older than 7 days will be removed from this iPhone right away, and future recordings after 7 days. Transcripts, summaries and marks stay. This can't be undone.")
+        case .forever:
+            return ""
+        }
     }
 
     static func label(_ retention: AudioRetention) -> String {
@@ -116,16 +195,41 @@ struct DayStartRow: View {
     }
 }
 
-/// 「同步后从录音豆删除」：默认关
+/// 「同步后从录音豆删除」：默认关。开启前必须二次确认；关闭直接生效。
 struct DeleteAfterSyncRow: View {
     let settings: Settings
+    @State private var confirmEnable = false
 
     var body: some View {
         BeanSettingsToggleRow(
             title: "Delete from the recorder after syncing",
             subtitle: "Only once the copy on this iPhone is checked complete. It can't be recovered.",
-            isOn: Binding(get: { settings.heartDeleteFromRecorder }, set: { settings.heartDeleteFromRecorder = $0 }))
+            isOn: Binding(
+                get: { settings.heartDeleteFromRecorder },
+                set: { on in
+                    if !on {
+                        guard settings.heartDeleteFromRecorder else { return }
+                        settings.heartDeleteFromRecorder = false
+                        Log.write("心力模式：关闭同步后从录音豆删除")
+                    } else if settings.heartMode, !settings.heartDeleteFromRecorder {
+                        confirmEnable = true
+                    }
+                }))
             .disabled(!settings.heartMode)
+            .confirmationDialog(
+                "Delete from the recorder after syncing?",
+                isPresented: $confirmEnable,
+                titleVisibility: .visible
+            ) {
+                Button("Turn on automatic deletion", role: .destructive) {
+                    guard settings.heartMode else { return }
+                    settings.heartDeleteFromRecorder = true
+                    Log.write("心力模式：开启同步后从录音豆删除")
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Recordings synced in all-day journal will be permanently deleted from the recorder once the copy on this iPhone is checked complete and transcribed. This can't be undone.")
+            }
     }
 }
 

@@ -165,18 +165,32 @@ struct HeartIntroSheet: View {
                 IntroRow("arrow.triangle.2.circlepath", "Syncs automatically when the recorder goes back in its case")
                 BeanHairline()
                 if deleteFromRecorder {
-                    IntroRow("trash", "Synced recordings are deleted from the recorder")
+                    IntroRow("trash",
+                             "Synced recordings are permanently deleted from the recorder once checked and transcribed on this iPhone. This can't be undone.",
+                             tint: BeanTheme.signalText)
                 } else {
                     IntroRow("tray.full", "Recordings stay on the recorder")
                 }
                 BeanHairline()
-                IntroRow("waveform", verbatim: SyncRunText.retention(retention))
+                IntroRow("waveform", verbatim: retentionReviewText,
+                         tint: retention == .forever ? BeanTheme.inkSecondary : BeanTheme.signalText)
                 BeanHairline()
                 IntroRow("iphone.radiowaves.left.and.right",
                          "Works in the background. Keep Bluetooth on, and don't swipe OpenBean away in the app switcher — iOS then stops waking it until you open it again.")
                 BeanHairline()
                 IntroRow("bell", "A notification when today's record is updated or something needs you (iOS asks once).")
             }
+        }
+    }
+
+    private var retentionReviewText: String {
+        switch retention {
+        case .afterTranscription:
+            return String(localized: "Local audio is removed from this iPhone once transcribed. Transcripts and summaries stay. This can't be undone.")
+        case .sevenDays:
+            return String(localized: "Local audio is removed from this iPhone after 7 days. Transcripts and summaries stay. This can't be undone.")
+        case .forever:
+            return SyncRunText.retention(.forever)
         }
     }
 
@@ -205,21 +219,24 @@ struct HeartIntroSheet: View {
 private struct IntroRow: View {
     private let icon: String
     private let text: Text
+    private let tint: Color
 
-    init(_ icon: String, _ text: LocalizedStringKey) {
+    init(_ icon: String, _ text: LocalizedStringKey, tint: Color = BeanTheme.inkSecondary) {
         self.icon = icon
         self.text = Text(text)
+        self.tint = tint
     }
 
-    init(_ icon: String, verbatim text: String) {
+    init(_ icon: String, verbatim text: String, tint: Color = BeanTheme.inkSecondary) {
         self.icon = icon
         self.text = Text(verbatim: text)
+        self.tint = tint
     }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 14) {
             Image(systemName: icon)
-                .foregroundStyle(BeanTheme.inkSecondary)
+                .foregroundStyle(tint)
                 .frame(width: 26)
                 .accessibilityHidden(true)
             text
