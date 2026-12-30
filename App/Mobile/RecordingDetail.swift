@@ -47,13 +47,17 @@ struct RecordingDetail: View {
     private var playback: Playback { Playback.shared }
     private var recording: Recording? { library.recordings.first { $0.id == id && !$0.isDictation } }
     private var heart: Bool { library.settings.mode.callsDeviceHeartBean }
+    private var hasLocalPlayer: Bool { recording.map(Playback.hasAudio) ?? false }
 
     var body: some View {
-        if let r = recording {
-            content(r)
-        } else {
-            ContentUnavailableView("Recording deleted", systemImage: "trash", description: Text("This recording is no longer on this iPhone."))
+        Group {
+            if let r = recording {
+                content(r)
+            } else {
+                ContentUnavailableView("Recording deleted", systemImage: "trash", description: Text("This recording is no longer on this iPhone."))
+            }
         }
+        .suppressBottomAccessory(hasLocalPlayer)
     }
 
     private func content(_ r: Recording) -> some View {

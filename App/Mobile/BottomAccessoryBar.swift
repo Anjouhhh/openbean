@@ -4,7 +4,9 @@ import OpenBeanKit
 import OpenBeanLibrary
 import SwiftUI
 
-/// Native iOS 26 `tabViewBottomAccessory` recorder bar, always present on every tab.
+/// Native iOS 26 `tabViewBottomAccessory` recorder bar.
+/// Shown on root tabs, and suppressed on detail views with a local player unless an
+/// urgent live state (priorities 1–3) needs to stay reachable.
 ///
 /// Priority (first match wins):
 /// 1. Binding key needed
@@ -22,7 +24,6 @@ struct BottomAccessoryBar: View {
     @Environment(\.tabViewBottomAccessoryPlacement) private var placement
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hapticToggle = 0
-    @State private var showBinding = false
 
     private var device: DeviceController { model.device }
     private var library: LibraryStore { model.library }
@@ -39,6 +40,14 @@ struct BottomAccessoryBar: View {
         case .downloading, .listing: return true
         default: return false
         }
+    }
+
+    /// Important recorder states (binding key needed, recording, syncing) that stay reachable
+    /// even when a detail view provides its own local playback controls.
+    static func hasUrgentState(device: DeviceController, library: LibraryStore) -> Bool {
+        device.bindingRequired
+            || (device.isReady && device.isRecording)
+            || isSyncing(library)
     }
 
     var body: some View {
@@ -61,16 +70,6 @@ struct BottomAccessoryBar: View {
         .padding(.trailing, isInline ? 6 : 6)
         .padding(.vertical, isInline ? 2 : 6)
         .sensoryFeedback(.impact(weight: .medium), trigger: hapticToggle)
-        .sheet(isPresented: $showBinding) {
-            NavigationStack {
-                RecorderBindingView(model: model)
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { showBinding = false }
-                        }
-                    }
-            }
-        }
     }
 
     // MARK: - 1. Binding Key Needed
@@ -106,7 +105,7 @@ struct BottomAccessoryBar: View {
             .buttonStyle(.plain)
 
             barActionButton(title: "Set up", variant: .primary) {
-                showBinding = true
+                router.showBindingSheet = true
             }
         }
     }

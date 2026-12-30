@@ -29,13 +29,20 @@ struct ConversationDetailView: View {
         _ = library.conversations.revision
         return library.conversations.conversations(key.recording).first { $0.index == key.index }
     }
+    private var hasLocalPlayer: Bool {
+        guard let r = recording, conversation != nil else { return false }
+        return hasAudio(r)
+    }
 
     var body: some View {
-        if let r = recording, let c = conversation {
-            content(r, c)
-        } else {
-            ContentUnavailableView("This conversation is no longer here", systemImage: "text.bubble")
+        Group {
+            if let r = recording, let c = conversation {
+                content(r, c)
+            } else {
+                ContentUnavailableView("This conversation is no longer here", systemImage: "text.bubble")
+            }
         }
+        .suppressBottomAccessory(hasLocalPlayer)
     }
 
     private func content(_ r: Recording, _ c: Conversation) -> some View {

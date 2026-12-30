@@ -289,6 +289,7 @@ struct OpenBeanMobileApp: App {
 struct RootView: View {
     let model: MobileModel
     @Bindable private var router = MobileRouter.shared
+    @State private var accessorySuppression = BottomAccessorySuppression()
 
     /// 截图用：启动参数 -tab heart|recordings|search
     static var initialTab: MobileTab {
@@ -299,20 +300,34 @@ struct RootView: View {
         TabView(selection: $router.tab) {
             Tab("Today", systemImage: "sun.horizon.fill", value: MobileTab.heart) {
                 HeartTab(model: model)
+                    .environment(\.mobileTab, .heart)
             }
             Tab("Memories", systemImage: "waveform", value: MobileTab.recordings) {
                 RecordingsTab(library: model.library)
+                    .environment(\.mobileTab, .recordings)
             }
             Tab(value: MobileTab.search, role: .search) {
                 SearchTab(model: model)
+                    .environment(\.mobileTab, .search)
             }
         }
+        .environment(accessorySuppression)
         .tabBarMinimizeBehavior(.onScrollDown)
-        .modifier(LiveBottomAccessoryModifier(model: model))
+        .modifier(LiveBottomAccessoryModifier(model: model, suppression: accessorySuppression))
         .tint(BeanTheme.accent)
         .sheet(isPresented: $router.showBeanSheet) {
             BeanSheetView(model: model, isPresentedAsSheet: true)
                 .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $router.showBindingSheet) {
+            NavigationStack {
+                RecorderBindingView(model: model)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { router.showBindingSheet = false }
+                        }
+                    }
+            }
         }
         .sheet(isPresented: $router.showSettingsSheet) {
             MobileSettingsTab(model: model, isPresentedAsSheet: true)
@@ -343,16 +358,97 @@ enum MobileTab: String, Hashable {
     case heart, recordings, search
 }
 
-private struct LiveBottomAccessoryModifier: ViewModifier {
-    let model: MobileModel
+/// Tracks active detail views with a local player per tab using per-instance UUID tokens,
+/// avoiding single-Bool race conditions during overlapping navigation transitions or tab switches.
+@MainActor @Observable
+final class BottomAccessorySuppression {
+    private var tokensByTab: [MobileTab: Set<UUID>] = [:]
+
+    func setSuppressed(_ suppressed: Bool, token: UUID, in tab: MobileTab?) {
+        guard let tab else { return }
+        if suppressed {
+            guard tokensByTab[tab]?.contains(token) != true else { return }
+            tokensByTab[tab, default: []].insert(token)
+        } else {
+            guard tokensByTab[tab]?.contains(token) == true else { return }
+            tokensByTab[tab]?.remove(token)
+            if tokensByTab[tab]?.isEmpty == true {
+                tokensByTab.removeValue(forKey: tab)
+            }
+        }
+    }
+
+    func isSuppressed(in tab: MobileTab) -> Bool {
+        !(tokensByTab[tab]?.isEmpty ?? true)
+    }
+}
+
+private struct MobileTabKey: EnvironmentKey {
+    static let defaultValue: MobileTab? = nil
+}
+
+extension EnvironmentValues {
+    var mobileTab: MobileTab? {
+        get { self[MobileTabKey.self] }
+        set { self[MobileTabKey.self] = newValue }
+    }
+}
+
+private struct BottomAccessorySuppressionModifier: ViewModifier {
+    let active: Bool
+    @Environment(BottomAccessorySuppression.self) private var suppression: BottomAccessorySuppression?
+    @Environment(\.mobileTab) private var tab
+    @State private var token = UUID()
+    @State private var isVisible = false
 
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content.tabViewBottomAccessory {
+        content
+            .onAppear {
+                isVisible = true
+                suppression?.setSuppressed(active, token: token, in: tab)
+            }
+            .onChange(of: active) { _, now in
+                if isVisible {
+                    suppression?.setSuppressed(now, token: token, in: tab)
+                }
+            }
+            .onDisappear {
+                isVisible = false
+                suppression?.setSuppressed(false, token: token, in: tab)
+            }
+    }
+}
+
+extension View {
+    func suppressBottomAccessory(_ active: Bool) -> some View {
+        modifier(BottomAccessorySuppressionModifier(active: active))
+    }
+}
+
+private struct LiveBottomAccessoryModifier: ViewModifier {
+    let model: MobileModel
+    let suppression: BottomAccessorySuppression
+    private var router: MobileRouter { MobileRouter.shared }
+
+    private var isEnabled: Bool {
+        if !suppression.isSuppressed(in: router.tab) { return true }
+        return BottomAccessoryBar.hasUrgentState(device: model.device, library: model.library)
+    }
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.1, *) {
+            content.tabViewBottomAccessory(isEnabled: isEnabled) {
                 BottomAccessoryBar(model: model)
             }
         } else {
-            content
+            // iOS 26.0 lacks `tabViewBottomAccessory(isEnabled:content:)`. Keep the modifier
+            // permanently attached so toggling visibility never changes TabView structural
+            // identity or resets NavigationStack state; omit duplicate content inside it.
+            content.tabViewBottomAccessory {
+                if isEnabled {
+                    BottomAccessoryBar(model: model)
+                }
+            }
         }
     }
 }

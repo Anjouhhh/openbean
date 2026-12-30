@@ -427,6 +427,8 @@ final class MobileRouter {
     var showOnboarding = false
     /// 硬件与同步弹窗（从顶部胶囊、底部配件或通知打开）
     var showBeanSheet = false
+    /// 绑定密钥设置弹窗（从底部配件打开，挂在 RootView 防止配件隐藏时被连带关掉）
+    var showBindingSheet = false
     /// 设置弹窗（从顶部设置入口或通知打开）
     var showSettingsSheet = false
     /// 实时旁听字幕与现场笔记弹窗
@@ -440,17 +442,21 @@ final class MobileRouter {
         switch route {
         case .today:
             showBeanSheet = false
+            showBindingSheet = false
             showSettingsSheet = false
             tab = .heart
             todayRequests += 1
         case .recorder:
+            showBindingSheet = false
             showSettingsSheet = false
             showBeanSheet = true
         case .findBean:
+            showBindingSheet = false
             showSettingsSheet = false
             showFindBean = true
         case .settings:
             showBeanSheet = false
+            showBindingSheet = false
             showSettingsSheet = true
         }
     }
