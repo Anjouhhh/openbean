@@ -169,7 +169,6 @@ jobs:
       - name: Check that every shown string has a Chinese translation
         id: check-strings
         if: ${{ !cancelled() && steps.build-sim.outcome == 'success' }}
-        continue-on-error: true
         timeout-minutes: 5
         run: python3 Privacy/check-strings.py "$RUNNER_TEMP/sim-build"
 
