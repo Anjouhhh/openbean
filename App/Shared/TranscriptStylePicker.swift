@@ -6,6 +6,7 @@ import SwiftUI
 struct TranscriptStylePicker: View {
     @Bindable var settings: Settings
 
+    #if os(macOS)
     var body: some View {
         Picker("Transcript text", selection: $settings.cleanTranscripts) {
             Text("Clean").tag(true)
@@ -16,4 +17,28 @@ struct TranscriptStylePicker: View {
         .fixedSize()
         .help("Clean hides filler words, stutters and repeats. Original is the text as recognised.")
     }
+    #else
+    /// iPhone 上是一个「干净版 ▾」菜单
+    var body: some View {
+        Menu {
+            Picker("Transcript text", selection: $settings.cleanTranscripts) {
+                Text("Clean version").tag(true)
+                Text("Original").tag(false)
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(settings.cleanTranscripts ? "Clean version" : "Original")
+                    .font(BeanTheme.note.weight(.medium))
+                    .foregroundStyle(BeanTheme.ink)
+                Image(systemName: "chevron.down")
+                    .font(BeanTheme.footnote)
+                    .foregroundStyle(BeanTheme.inkTertiary)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .accessibilityHint(Text("Clean hides filler words, stutters and repeats. Original is the text as recognised."))
+    }
+    #endif
 }

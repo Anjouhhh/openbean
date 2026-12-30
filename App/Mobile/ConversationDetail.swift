@@ -2,19 +2,26 @@
 
 import OpenBeanKit
 import OpenBeanLibrary
+import OpenBeanVoice
 import SwiftUI
 
-// MARK: - 一段对话：小标题、时间、段摘要、这段的转写；点一句从那里播放
+// MARK: - 一段对话：标题和时间，摘要 / 全文两段，底部是播放器；点一句从那里播放
 //
-// 播放用共用的 PlayerModel（按帧定位）。本机音频按心力模式的保留期删掉以后只剩转写，播放按钮换成一句说明。
+// 播放用自己的 PlayerModel（按帧定位），离开就停。本机音频按心力模式的保留期删掉以后只剩转写，播放器换成一句说明。
 
 struct ConversationDetailView: View {
+    private typealias Segment = RecordingDetail.Segment
+
     let library: LibraryStore
     let key: ConversationKey
     @State private var player = PlayerModel()
     @State private var loaded = false
+    /// 演示数据的音频是占位文件，读不出来：只摆出「在播」的样子
+    @State private var fake = false
+    @State private var picked: RecordingDetail.Segment?
     @State private var editingSpeaker: Int?
     @State private var speakerDraft = ""
+    @ScaledMetric(relativeTo: .subheadline) private var timeColumn: CGFloat = 54
 
     private var recording: Recording? { library.recordings.first { $0.id == key.recording } }
     private var conversation: Conversation? {
@@ -31,107 +38,42 @@ struct ConversationDetailView: View {
     }
 
     private func content(_ r: Recording, _ c: Conversation) -> some View {
-        let lines = library.transcript(r.id)
-        // 每句显示的文字（干净版或原文，跟着设置）；下标和 lines 一一对应
-        let shown = library.readingLines(r.id)
-        let range = c.lines.clamped(to: 0..<lines.count)
-        let typed = Set(c.voiceTyping)
-        let audio = hasAudio(r)
+        let selected = picked ?? initialSegment(c)
+        let title = ConversationRow.title(c, library: library, recording: r)
         return ScrollViewReader { proxy in
-            List {
-                Section {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(verbatim: (c.wallApprox ? "~" : "") + c.wallStart.formatted(date: .abbreviated, time: .shortened)
-                             + "–" + c.wallEnd.formatted(date: .omitted, time: .shortened) + " · " + LibraryStore.clock(c.duration))
-                            .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
-                        if let s = c.summary?.summary, !s.isEmpty {
-                            Text(s).textSelection(.enabled)
-                        }
-                    }
-                    .padding(.vertical, 2)
-                }
-                Section {
-                    if range.isEmpty {
-                        Text("No transcript for this conversation.").foregroundStyle(.secondary)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    DetailHeader(title: title,
+                                 facts: DetailHeader.facts(from: c.wallStart, to: c.wallEnd, approximate: c.wallApprox))
+                    BeanSegmentedControl(
+                        selection: Binding(get: { selected }, set: { picked = $0 }),
+                        options: [Segment.summary, .transcript],
+                        title: { $0 == .summary ? String(localized: "Summary") : String(localized: "Transcript") }
+                    )
+                    .padding(.top, 16)
+                    if selected == .summary {
+                        summary(c)
                     } else {
-                        TranscriptStylePicker(settings: library.settings)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    let shownIndices = Array(range).filter { !shown[$0].isEmpty }
-                    let hasSpeakers = shownIndices.contains { lines[$0].speaker != nil }
-                    // 干净版里空了的句子（整句是语气词）不显示
-                    ForEach(Array(shownIndices.enumerated()), id: \.element) { idx, i in
-                        let line = lines[i]
-                        let prevSpeaker = idx > 0 ? lines[shownIndices[idx - 1]].speaker : nil
-                        VStack(alignment: .leading, spacing: 6) {
-                            if hasSpeakers, let sp = line.speaker, sp != prevSpeaker {
-                                MobileSpeakerChip(recordingID: r.id, speaker: sp, library: library) {
-                                    speakerDraft = library.speakerNames(r.id)[sp] ?? ""
-                                    editingSpeaker = sp
-                                }
-                                .padding(.leading, 62)
-                            }
-                            Button {
-                                play(from: line.start, r)
-                            } label: {
-                                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                                    Text(verbatim: r.start.addingTimeInterval(line.start).formatted(date: .omitted, time: .shortened))
-                                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                                        .frame(width: 52, alignment: .leading)
-                                    Text(library.speakers.showsMarks && !hasSpeakers && line.isWearer == true ? WearerMark.prefix + AttributedString(shown[i])
-                                         : AttributedString(shown[i]))
-                                        .foregroundStyle(typed.contains(i) ? .secondary : .primary)
-                                        .fontWeight(isPlaying(line) ? .semibold : .regular)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                }
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        .listRowBackground(isPlaying(line) ? Color.accentColor.opacity(0.12) : nil)
-                        .id(i)
-                        .accessibilityHint(audio ? Text("Plays from here") : Text(verbatim: ""))
-                    }
-                } header: {
-                    Text("Transcript")
-                } footer: {
-                    if !typed.isEmpty { Text("Greyed lines were voice typing and are left out of summaries.") }
-                }
-                if let s = c.summary, !s.keyPoints.isEmpty {
-                    Section("Key points") {
-                        ForEach(Array(s.keyPoints.enumerated()), id: \.offset) { i, p in
-                            // 「认出我的声音」核过是谁说的：轻轻标一下
-                            if library.speakers.showsMarks, let by = s.speaker(ofKeyPoint: i), by != .unknown {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(p)
-                                    Text(by == .me ? "said by you" : "said by others").font(.caption).foregroundStyle(.secondary)
-                                }
-                            } else {
-                                Text(p)
-                            }
-                        }
+                        transcript(r, c)
                     }
                 }
-                if let s = c.summary, !s.todos.isEmpty {
-                    // 「认出我的声音」标出了我的待办：我的在前，别人的另起一节（没有就不显示）
-                    if library.speakers.showsMarks, !s.myTodos.isEmpty {
-                        todoSection("My to-dos", s.myTodos)
-                        if !s.otherTodos.isEmpty { todoSection("Other people's to-dos", s.otherTodos) }
-                    } else {
-                        todoSection("To-dos", s.todos)
-                    }
-                }
+                .padding(.horizontal, BeanTheme.pageMargin)
+                .padding(.top, 6)
+                .padding(.bottom, 24)
             }
-            .scrollContentBackground(.hidden)
             .background(BeanTheme.canvas.ignoresSafeArea())
+            .tint(BeanTheme.accent)
             .scrollEdgeEffectStyle(.soft, for: .all)
-            .safeAreaInset(edge: .bottom) { playerBar(r, c, audio: audio) }
-            .onChange(of: currentLine(range, lines)) { _, i in
-                guard let i, player.playing else { return }
+            .safeAreaInset(edge: .bottom) { playerBar(r, c, inTranscript: selected == .transcript) }
+            .onChange(of: currentLine(r, c)) { _, i in
+                guard let i, player.playing, selected == .transcript else { return }
                 withAnimation { proxy.scrollTo(i, anchor: .center) }
             }
         }
-        .navigationTitle(Text(verbatim: ConversationRow.title(c, library: library, recording: r)))
+        .navigationTitle(Text(verbatim: title))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(removing: .title)
+        .toolbar(.hidden, for: .tabBar)
         .onDisappear { player.stop() }
         .onAppear {
             // 演示数据截图：-heartPlay YES 摆出「正在播第二句」
@@ -140,6 +82,7 @@ struct ConversationDetailView: View {
                 if range.count > 1 { play(from: lines[range.lowerBound + 1].start + 0.1, r) }
             }
         }
+        .task(id: r.id) { await library.loadPeaks(r.id) }
         .alert("Rename speaker", isPresented: Binding(
             get: { editingSpeaker != nil },
             set: { if !$0 { editingSpeaker = nil } }
@@ -158,12 +101,158 @@ struct ConversationDetailView: View {
         }
     }
 
-    private func todoSection(_ title: LocalizedStringKey, _ items: [String]) -> some View {
-        Section(title) {
-            ForEach(Array(items.enumerated()), id: \.offset) { _, t in
-                Label(t, systemImage: "circle").labelStyle(BulletLabel())
+    private func initialSegment(_ c: Conversation) -> RecordingDetail.Segment {
+        if Flavor.isDemo, UserDefaults.standard.bool(forKey: "heartPlay") { return .transcript }
+        if Flavor.isDemo, let s = UserDefaults.standard.string(forKey: "detailSegment")
+            .flatMap(RecordingDetail.Segment.init(rawValue:)), s != .ai {
+            return s
+        }
+        return (c.summary?.summary.isEmpty ?? true) ? .transcript : .summary
+    }
+
+    // MARK: 摘要
+
+    private func summary(_ c: Conversation) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let s = c.summary {
+                if !s.summary.isEmpty {
+                    Text(verbatim: s.summary)
+                        .beanJournalStyle(size: 18, lineSpacing: 8)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if !s.decisions.isEmpty {
+                    header("Decided", top: 22)
+                    ForEach(Array(s.decisions.enumerated()), id: \.offset) { _, d in DetailBulletRow(text: d, strong: true) }
+                }
+                if !s.keyPoints.isEmpty {
+                    header("Key points", top: 24)
+                    ForEach(Array(s.keyPoints.enumerated()), id: \.offset) { i, p in
+                        DetailBulletRow(text: p, note: saidBy(s, keyPoint: i))
+                    }
+                }
+                if !s.todos.isEmpty {
+                    // 「认出我的声音」标出了我的待办：我的在前，别人的另起一节（没有就不显示）
+                    if library.speakers.showsMarks, !s.myTodos.isEmpty {
+                        todos("My to-dos", s.myTodos)
+                        if !s.otherTodos.isEmpty { todos("Other people's to-dos", s.otherTodos) }
+                    } else {
+                        todos("To-dos", s.todos)
+                    }
+                }
+            } else {
+                Text("No summary for this conversation yet.")
+                    .font(BeanTheme.note)
+                    .foregroundStyle(BeanTheme.inkSecondary)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 20)
+    }
+
+    /// 「认出我的声音」核过是谁说的：轻轻标一下
+    private func saidBy(_ s: ConversationSummary, keyPoint i: Int) -> LocalizedStringKey? {
+        guard library.speakers.showsMarks, let by = s.speaker(ofKeyPoint: i), by != .unknown else { return nil }
+        return by == .me ? "said by you" : "said by others"
+    }
+
+    private func header(_ title: LocalizedStringKey, top: CGFloat) -> some View {
+        BeanSectionHeader(title)
+            .padding(.top, top)
+            .padding(.bottom, 8)
+    }
+
+    private func todos(_ title: LocalizedStringKey, _ items: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header(title, top: 24)
+            ForEach(Array(items.enumerated()), id: \.offset) { _, t in DetailBulletRow(text: t) }
+        }
+    }
+
+    // MARK: 全文
+
+    @ViewBuilder
+    private func transcript(_ r: Recording, _ c: Conversation) -> some View {
+        let lines = library.transcript(r.id)
+        // 每句显示的文字（干净版或原文，跟着设置）；下标和 lines 一一对应
+        let shown = library.readingLines(r.id)
+        let range = c.lines.clamped(to: 0..<lines.count)
+        let typed = Set(c.voiceTyping)
+        if range.isEmpty {
+            Text("No transcript for this conversation.")
+                .font(BeanTheme.note)
+                .foregroundStyle(BeanTheme.inkSecondary)
+                .padding(.top, 20)
+        } else {
+            TranscriptStylePicker(settings: library.settings)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .padding(.top, 12)
+            // 干净版里空了的句子（整句是语气词）不显示
+            let visible = range.filter { $0 < shown.count && !shown[$0].isEmpty }
+            let hasSpeakers = visible.contains { lines[$0].speaker != nil }
+            let marked = MarkPlacement.byLine(c.marks, spans: lines.map { (start: $0.start, end: $0.end) })
+            ForEach(visible, id: \.self) { i in
+                line(i, r, lines: lines, shown: shown[i], typed: typed.contains(i), mark: marked[i]?.first,
+                     showName: showsName(i, visible: visible, lines: lines), hasSpeakers: hasSpeakers)
+            }
+            if !typed.isEmpty {
+                Text("Greyed lines were voice typing and are left out of summaries.")
+                    .font(BeanTheme.footnote)
+                    .foregroundStyle(BeanTheme.inkTertiary)
+                    .padding(.top, 12)
+            }
+        }
+    }
+
+    private func showsName(_ i: Int, visible: [Int], lines: [TranscriptSegment]) -> Bool {
+        guard let speaker = lines[i].speaker else { return false }
+        let previous = visible.last { $0 < i }.flatMap { lines[$0].speaker }
+        return speaker != previous
+    }
+
+    private func line(_ i: Int, _ r: Recording, lines: [TranscriptSegment], shown: String, typed: Bool,
+                      mark: Double?, showName: Bool, hasSpeakers: Bool) -> some View {
+        let segment = lines[i]
+        let playing = isPlaying(segment)
+        var text = AttributedString(shown)
+        if playing { text.backgroundColor = BeanTheme.accentSoft }
+        if library.speakers.showsMarks, !hasSpeakers, segment.isWearer == true { text = WearerMark.prefix + text }
+        var onMark: (() -> Void)?
+        if let mark, hasAudio(r) {
+            onMark = {
+                play(from: MarkPlacement.playbackStart(for: mark, spans: lines.map { (start: $0.start, end: $0.end) }), r)
+            }
+        }
+        return BeanTimeRow(
+            time: BeanFormat.clockTime(r.start.addingTimeInterval(segment.start)),
+            timeColor: playing ? BeanTheme.accent : BeanTheme.inkTertiary,
+            timeWeight: playing ? .semibold : .medium,
+            marked: mark != nil,
+            columnWidth: timeColumn,
+            onMark: onMark
+        ) {
+            VStack(alignment: .leading, spacing: 2) {
+                if showName, let speaker = segment.speaker {
+                    SpeakerNameButton(recordingID: r.id, speaker: speaker, library: library) {
+                        speakerDraft = library.speakerNames(r.id)[speaker] ?? ""
+                        editingSpeaker = speaker
+                    }
+                }
+                Button { play(from: segment.start, r) } label: {
+                    Text(text)
+                        .font(BeanTheme.body)
+                        .lineSpacing(6)
+                        .foregroundStyle(typed ? BeanTheme.inkTertiary : BeanTheme.ink)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(hasAudio(r) ? Text("Plays from here") : Text(verbatim: ""))
+            }
+        }
+        .padding(.vertical, 10)
+        .id(i)
     }
 
     // MARK: 播放
@@ -178,68 +267,86 @@ struct ConversationDetailView: View {
         loaded = true
         if FileManager.default.fileExists(atPath: library.audioURL(r.id).path) {
             player.load(library.audioURL(r.id))
-        } else if Flavor.isDemo {
+        }
+        if Flavor.isDemo, player.duration == 0 {
             player.demoDuration(r.duration)
+            fake = true
         }
     }
 
     private func play(from t: Double, _ r: Recording) {
         guard hasAudio(r) else { return }
         load(r)
-        if Flavor.isDemo && !FileManager.default.fileExists(atPath: library.audioURL(r.id).path) {
-            player.demoPlaying(at: t) // 演示数据没有音频：只摆出「在播」的样子
-            return
+        if fake {
+            player.demoPlaying(at: t)
+        } else {
+            player.play(from: t)
         }
-        player.play(from: t)
+    }
+
+    private func seek(to t: Double, _ r: Recording) {
+        guard hasAudio(r) else { return }
+        load(r)
+        if !fake {
+            player.seek(t)
+        } else if player.playing {
+            player.demoPlaying(at: t)
+        } else {
+            player.time = t
+        }
+    }
+
+    private func toggle(_ r: Recording, _ c: Conversation) {
+        if player.playing { player.pause() }
+        else if player.time >= c.start && player.time < c.end { play(from: player.time, r) }
+        else { play(from: c.start, r) }
     }
 
     private func isPlaying(_ line: TranscriptSegment) -> Bool {
         player.playing && player.time >= line.start && player.time < max(line.end, line.start + 0.5)
     }
 
-    private func currentLine(_ range: Range<Int>, _ lines: [TranscriptSegment]) -> Int? {
+    private func currentLine(_ r: Recording, _ c: Conversation) -> Int? {
         guard player.playing else { return nil }
-        return range.first { lines[$0].start <= player.time && player.time < lines[$0].end }
+        let lines = library.transcript(r.id)
+        return c.lines.clamped(to: 0..<lines.count).first { lines[$0].start <= player.time && player.time < lines[$0].end }
     }
 
-    @ViewBuilder private func playerBar(_ r: Recording, _ c: Conversation, audio: Bool) -> some View {
-        HStack(spacing: 14) {
-            if audio {
-                Button {
-                    if player.playing { player.pause() }
-                    else if player.time >= c.start && player.time < c.end { play(from: player.time, r) }
-                    else { play(from: c.start, r) }
-                } label: {
-                    Image(systemName: player.playing ? "pause.fill" : "play.fill")
-                        .font(.title2).frame(width: 44, height: 44)
-                }
-                .accessibilityLabel(player.playing ? Text("Pause") : Text("Play"))
-                VStack(alignment: .leading, spacing: 2) {
-                    let t = player.playing || player.time > 0 ? player.time : c.start
-                    Text(verbatim: r.start.addingTimeInterval(t).formatted(date: .omitted, time: .standard))
-                        .font(.callout.monospacedDigit())
-                    Text("Tap a line to play from there").font(.caption).foregroundStyle(.secondary)
-                }
-            } else {
-                Image(systemName: "waveform.slash").foregroundStyle(.secondary)
-                Text(r.audioRemoved ? "The audio was removed from this iPhone as set in Heart mode. The transcript is kept."
-                     : "The audio isn't on this iPhone.")
-                    .font(.callout).foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 16).padding(.vertical, 10)
-        .glassEffect(.regular, in: .capsule)
-        .padding(.horizontal, 16)
-        .padding(.bottom, 6)
+    /// 整条录音的波形里这一段对话的部分
+    private func peaks(_ r: Recording, _ c: Conversation) -> [Float] {
+        guard let all = library.peaks(r.id), !all.isEmpty, r.duration > 0 else { return [] }
+        let from = min(max(Int(c.start / r.duration * Double(all.count)), 0), all.count - 1)
+        let to = min(max(Int(c.end / r.duration * Double(all.count)), from + 1), all.count)
+        return Array(all[from..<to])
     }
-}
 
-private struct BulletLabel: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            configuration.icon.font(.caption).foregroundStyle(.secondary)
-            configuration.title
+    @ViewBuilder
+    private func playerBar(_ r: Recording, _ c: Conversation, inTranscript: Bool) -> some View {
+        if hasAudio(r) {
+            PlayerCard(
+                controls: PlayerControls(
+                    time: min(max(player.time - c.start, 0), c.duration),
+                    duration: c.duration,
+                    playing: player.playing,
+                    rate: player.rate,
+                    toggle: { toggle(r, c) },
+                    seek: { seek(to: c.start + $0, r) },
+                    skip: { seek(to: min(max((player.time < c.start ? c.start : player.time) + $0, c.start), c.end), r) },
+                    setRate: { player.rate = $0 }
+                ),
+                peaks: peaks(r, c),
+                marks: c.marks.map { $0 - c.start },
+                expanded: inTranscript || player.playing
+            )
+        } else {
+            DetailNotice(
+                systemImage: "waveform.slash",
+                text: r.audioRemoved
+                    ? String(localized: "The audio was removed from this iPhone as set in Heart mode. The transcript is kept.")
+                    : String(localized: "The audio isn't on this iPhone.")
+            )
+            .padding(.horizontal, BeanTheme.pageMargin)
+            .padding(.bottom, 6)
         }
     }
 }

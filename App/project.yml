@@ -93,9 +93,13 @@ targets:
         DEVELOPMENT_TEAM: ""
         ARCHS: "$(ARCHS_STANDARD)"
         SKIP_INSTALL: YES
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) OPENBEAN_WIDGET"
     sources:
       - path: LiveActivity
       - path: Shared/BeanActivityAttributes.swift
+      - path: Shared/StopRecordingActivityIntent.swift
+      - path: Mobile/Resources/Localizable.xcstrings
+        buildPhase: resources
     dependencies:
       - sdk: WidgetKit.framework
       - sdk: ActivityKit.framework
@@ -105,6 +109,8 @@ targets:
         CFBundleDisplayName: OpenBean Private Live Activity
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations: [en, zh-Hans]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
 schemes:

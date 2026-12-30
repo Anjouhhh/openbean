@@ -1,455 +1,272 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import SwiftUI
-import UIKit
 
-/// Optional, single-recording manual cloud AI sheet.
-/// Never sends automatically, never retries, and never logs secrets or transcript text.
+/// Optional, single-recording manual cloud AI sheet: choose the service, edit the instructions and the text,
+/// confirm, send once. Never sends automatically, never retries, and never logs secrets or transcript text.
 struct ManualCloudView: View {
-    let recordingFolder: URL
+    private enum Route: Hashable { case service }
+
     let initialTranscript: String
-    let onSavedResultChanged: () -> Void
+    /// The reply, not yet saved. The recording page shows it and offers to save it.
+    let onResult: (ManualCloudSavedResult) -> Void
 
     @Environment(\.dismiss) private var dismiss
 
-    private let settingsStore: ManualCloudSettingsStore
-    private let keyStore: ManualCloudKeychainStore
+    private let settingsStore = ManualCloudSettingsStore()
+    private let keyStore = ManualCloudKeychainStore()
 
     @State private var draft: ManualCloudDraft
+    @State private var path: [Route] = []
     @State private var pendingSnapshot: ManualCloudRequestSnapshot?
     @State private var inFlightTask: Task<Void, Never>?
     @State private var inFlightRequestID: UUID?
     @State private var inFlightHost: String?
-    @State private var latestResult: ManualCloudResult?
-    @State private var savedResult: ManualCloudSavedResult?
     @State private var errorMessage: String?
     @State private var statusBanner: String?
-    @State private var confirmForgetAll = false
-    @State private var confirmDeleteSaved = false
+    @FocusState private var editing: Bool
+    @ScaledMetric(relativeTo: .subheadline) private var instructionsHeight: CGFloat = 100
+    @ScaledMetric(relativeTo: .subheadline) private var textHeight: CGFloat = 270
 
     private var language: ManualCloudLanguage { ManualCloudLanguage.current() }
     private var isSending: Bool { inFlightTask != nil }
 
-    private func t(_ zh: String, _ en: String) -> String {
-        ManualCloudCopy.pick(zh, en, language: language)
+    init(initialTranscript: String, onResult: @escaping (ManualCloudSavedResult) -> Void) {
+        self.initialTranscript = initialTranscript
+        self.onResult = onResult
+        _draft = State(initialValue: Self.loadDraft(transcript: initialTranscript))
     }
 
-    init(recordingFolder: URL, initialTranscript: String, onSavedResultChanged: @escaping () -> Void) {
-        self.recordingFolder = recordingFolder
-        self.initialTranscript = initialTranscript
-        self.onSavedResultChanged = onSavedResultChanged
-        let settingsStore = ManualCloudSettingsStore()
-        let keyStore = ManualCloudKeychainStore()
-        self.settingsStore = settingsStore
-        self.keyStore = keyStore
-        _draft = State(initialValue: ManualCloudDraft.load(
-            initialTranscript: initialTranscript,
+    private static func loadDraft(transcript: String) -> ManualCloudDraft {
+        // Sample data never reads the real settings or Keychain.
+        if Flavor.isDemo { return MyAIDemo.draft(initialTranscript: transcript) }
+        return ManualCloudDraft.load(
+            initialTranscript: transcript,
             defaultInstructions: ManualCloudCopy.defaultInstructions(),
-            settingsStore: settingsStore,
-            keyStore: keyStore
-        ))
-        _savedResult = State(initialValue: ManualCloudResultStore.load(in: recordingFolder))
+            settingsStore: ManualCloudSettingsStore(),
+            keyStore: ManualCloudKeychainStore()
+        )
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                privacyNoticeSection
-                configurationSection
-                instructionsSection
-                transcriptPreviewSection
-                sendSection
-                if let latestResult {
-                    latestResultSection(latestResult)
+        NavigationStack(path: $path) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    serviceRow.padding(.top, 6)
+                    instructionsEditor.padding(.top, 26)
+                    textEditor.padding(.top, 24)
                 }
-                if let savedResult {
-                    savedResultSection(savedResult)
-                }
+                .padding(.horizontal, BeanTheme.pageMargin)
+                .padding(.bottom, 16)
             }
-            .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.interactively)
             .background(BeanTheme.canvas.ignoresSafeArea())
             .tint(BeanTheme.accent)
-            .navigationTitle(ManualCloudCopy.entryButtonTitle(language: language))
+            .safeAreaInset(edge: .bottom) { bottomBar }
+            .navigationTitle(Text(verbatim: ManualCloudCopy.entryButtonTitle(language: language)))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(t("关闭", "Close")) {
+                    Button {
                         cancelInFlight(showStatus: false)
                         dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
                     }
+                    .accessibilityLabel("Close")
                 }
-            }
-            .onDisappear {
-                cancelInFlight(showStatus: false)
-            }
-            .sheet(item: $pendingSnapshot) { snapshot in
-                ManualCloudConfirmSheet(
-                    snapshot: snapshot,
-                    language: language,
-                    onCancel: { pendingSnapshot = nil },
-                    onConfirmSend: {
-                        // A second tap while the sheet is closing must not send again.
-                        guard pendingSnapshot?.id == snapshot.id else { return }
-                        pendingSnapshot = nil
-                        sendConfirmed(snapshot)
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button {
+                        editing = false
+                    } label: {
+                        Image(systemName: "keyboard.chevron.compact.down")
                     }
-                )
-            }
-            .confirmationDialog(
-                t("清除所有已保存的云端配置和密钥？", "Forget all saved cloud settings and keys?"),
-                isPresented: $confirmForgetAll,
-                titleVisibility: .visible
-            ) {
-                Button(t("清除全部", "Forget all"), role: .destructive) {
-                    forgetAll()
+                    .accessibilityLabel("Hide keyboard")
                 }
-                Button(t("取消", "Cancel"), role: .cancel) {}
-            } message: {
-                Text(t(
-                    "将删除已保存的接口地址、模型以及本机钥匙串中保存的所有手动云端 API 密钥，并将指令重置为默认。当前转写预览不会被修改。",
-                    "This removes your saved API URL, model, and all manual cloud API keys from this device's Keychain, and resets instructions to the default. The transcript preview is kept."
-                ))
             }
-            .confirmationDialog(
-                t("删除本地保存的 AI 整理结果？", "Delete saved AI result?"),
-                isPresented: $confirmDeleteSaved,
-                titleVisibility: .visible
-            ) {
-                Button(t("删除", "Delete"), role: .destructive) {
-                    deleteSavedResult()
-                }
-                Button(t("取消", "Cancel"), role: .cancel) {}
-            } message: {
-                Text(t(
-                    "仅删除此录音文件夹中保存的 AI 整理结果，不影响原始转写和音频。",
-                    "Removes only the saved AI result from this recording's folder. Your transcript and audio are unchanged."
-                ))
-            }
+            .navigationDestination(for: Route.self) { _ in AIServiceView() }
         }
+        // On the stack, not on the page inside it: opening the service page must not count as closing.
+        .onDisappear {
+            cancelInFlight(showStatus: false)
+        }
+        .onChange(of: path) { _, p in
+            if p.isEmpty { reloadService() }
+        }
+        .sheet(item: $pendingSnapshot) { snapshot in
+            ManualCloudConfirmSheet(
+                snapshot: snapshot,
+                onCancel: { pendingSnapshot = nil },
+                onConfirmSend: {
+                    // A second tap while the sheet is closing must not send again.
+                    guard pendingSnapshot?.id == snapshot.id else { return }
+                    pendingSnapshot = nil
+                    sendConfirmed(snapshot)
+                }
+            )
+        }
+        .task { await showDemoState() }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
     }
 
-    // MARK: - Sections
+    /// Back from the service page: take the saved service, keep what was typed here.
+    private func reloadService() {
+        var fresh = Self.loadDraft(transcript: draft.transcriptText)
+        fresh.instructionsText = draft.instructionsText
+        draft = fresh
+        errorMessage = nil
+        statusBanner = nil
+    }
 
-    private var privacyNoticeSection: some View {
-        Section {
-            Label {
-                Text(t(
-                    "此功能默认关闭且仅在您手动确认后发送一次。仅发送下方编辑后的指令与当前这条录音的转写文本，不包含音频、词表、元数据或其他录音。",
-                    "Optional and manual only. Nothing is sent until you confirm. Only the edited instructions and this single transcript below are sent over HTTPS—never audio, glossary, metadata, or other recordings."
-                ))
-                .font(.footnote)
-                .foregroundStyle(BeanTheme.inkSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            } icon: {
-                Image(systemName: "lock.shield")
-                    .foregroundStyle(BeanTheme.accent)
+    // MARK: - Compose
+
+    private var configured: Bool {
+        draft.parsedEndpoint != nil && !draft.modelText.isEmpty && !draft.apiKeyText.isEmpty
+    }
+
+    private var serviceRow: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: draft.parsedEndpoint?.host ?? String(localized: "No service yet"))
+                    .font(BeanTheme.rowTitle)
+                    .foregroundStyle(BeanTheme.ink)
+                Text(verbatim: configured
+                     ? String(localized: "\(draft.modelText), key in this iPhone's keychain")
+                     : String(localized: "Add an address, model and key"))
+                    .font(BeanTheme.footnote)
+                    .foregroundStyle(BeanTheme.inkTertiary)
             }
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 0)
+            Button(configured ? "Change" : "Choose") {
+                editing = false
+                path = [.service]
+            }
+            .buttonStyle(.beanQuiet(compact: true))
+            .disabled(isSending)
         }
     }
 
-    private var configurationSection: some View {
-        Section {
-            TextField(
-                "https://api.example.com/v1/chat/completions",
-                text: Binding(
-                    get: { draft.endpointText },
-                    set: {
-                        errorMessage = nil
-                        statusBanner = nil
-                        draft.updateEndpoint($0, keyStore: keyStore)
-                    }
-                )
-            )
-            .textContentType(.URL)
-            .keyboardType(.URL)
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-            .disabled(isSending)
-
-            if let endpointError = draft.endpointValidationError {
-                Label(
-                    ManualCloudCopy.validationMessage(endpointError, language: language),
-                    systemImage: "exclamationmark.triangle"
-                )
-                .font(.caption)
-                .foregroundStyle(BeanTheme.ochre)
-            }
-
-            TextField(
-                t("模型名称（如 gpt-4o-mini）", "Model (e.g. gpt-4o-mini)"),
-                text: $draft.modelText
-            )
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-            .disabled(isSending)
-
-            SecureField(
-                t("API 密钥", "API key"),
-                text: Binding(
-                    get: { draft.apiKeyText },
-                    set: {
-                        errorMessage = nil
-                        statusBanner = nil
-                        draft.updateAPIKey($0)
-                    }
-                )
-            )
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-            .disabled(isSending || draft.parsedEndpoint == nil)
-
-            if draft.parsedEndpoint == nil {
-                Text(t(
-                    "请先输入有效的 HTTPS 接口地址，再输入该地址对应的 API 密钥。",
-                    "Enter a valid HTTPS API URL first so the API key binds strictly to that exact endpoint."
-                ))
-                .font(.caption)
-                .foregroundStyle(BeanTheme.inkSecondary)
-            } else if draft.staleKeyClearedNotice {
-                Label(
-                    t(
-                        "接口地址已更改，已清空之前的密钥以防发送到新地址。",
-                        "Endpoint changed. Cleared the previous API key so it cannot be forwarded to the new URL."
-                    ),
-                    systemImage: "key.slash"
-                )
-                .font(.caption)
-                .foregroundStyle(BeanTheme.ochre)
-            } else if draft.hasStoredKeyForCurrentEndpoint {
-                Label(
-                    t(
-                        "此精确地址的密钥保存在本机钥匙串（仅限此设备，不同步云端）。",
-                        "Key stored in ThisDeviceOnly Keychain bound to this exact endpoint."
-                    ),
-                    systemImage: "checkmark.shield"
-                )
-                .font(.caption)
-                .foregroundStyle(BeanTheme.sage)
-            }
-
-            if draft.hasStoredKeyForCurrentEndpoint || !draft.apiKeyText.isEmpty {
-                Button(role: .destructive) {
-                    forgetCurrentKey()
-                } label: {
-                    Label(t("忘记此地址的 API 密钥", "Forget key for this endpoint"), systemImage: "key.slash")
-                }
-                .disabled(isSending)
-            }
-
-            Button(role: .destructive) {
-                confirmForgetAll = true
-            } label: {
-                Label(t("清除所有已保存配置和密钥", "Forget saved settings & keys"), systemImage: "trash")
-            }
-            .disabled(isSending)
-        } header: {
-            Text(t("OpenAI 兼容接口（仅 HTTPS）", "OpenAI-compatible endpoint (HTTPS only)"))
-        } footer: {
-            Text(t(
-                "发送确认后仅保存接口地址和模型，不保存自定义指令；API 密钥仅存本机钥匙串并与精确接口地址绑定，不写入 UserDefaults。",
-                "Only the endpoint and model are remembered after you confirm a send; custom instructions are never saved. The API key is stored only in ThisDeviceOnly Keychain bound to the exact endpoint."
-            ))
-        }
-    }
-
-    private var instructionsSection: some View {
-        let charCount = draft.instructionsText.trimmingCharacters(in: .whitespacesAndNewlines).count
-        return Section {
-            TextEditor(text: $draft.instructionsText)
-                .frame(minHeight: 88)
-                .disabled(isSending)
-        } header: {
-            HStack {
-                Text(t("整理指令（可编辑）", "Instructions (editable)"))
-                Spacer()
-                Button(t("恢复默认", "Reset")) {
+    private var instructionsEditor: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                fieldTitle("Your instructions")
+                Spacer(minLength: 0)
+                accentButton("Restore default") {
                     draft.instructionsText = ManualCloudCopy.defaultInstructions(language: language)
                 }
-                .font(.caption)
-                .buttonStyle(.borderless)
-                .disabled(isSending)
             }
-        } footer: {
-            Text(t(
-                "作为唯一系统指令原样发送，不附加任何隐藏提示词，且不会保存到本地或跨录音保留。当前 \(charCount) 字。",
-                "Sent verbatim as the only system instruction with no hidden prompt text. Custom instructions are never saved or carried across recordings. \(charCount) chars."
-            ))
+            editor($draft.instructionsText, height: instructionsHeight)
+                .accessibilityLabel("Your instructions")
         }
     }
 
-    private var transcriptPreviewSection: some View {
-        let charCount = draft.transcriptText.trimmingCharacters(in: .whitespacesAndNewlines).count
-        return Section {
-            TextEditor(text: $draft.transcriptText)
-                .frame(minHeight: 160)
-                .disabled(isSending)
-        } header: {
-            HStack {
-                Text(t("当前录音转写预览（可编辑删敏）", "Transcript preview (editable)"))
-                Spacer()
-                Button(t("恢复原文", "Restore")) {
-                    draft.transcriptText = initialTranscript
+    private var textEditor: some View {
+        let count = draft.transcriptText.trimmingCharacters(in: .whitespacesAndNewlines).count
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                fieldTitle("Text to send")
+                Spacer(minLength: 0)
+                if draft.transcriptText != initialTranscript {
+                    accentButton("Restore original") { draft.transcriptText = initialTranscript }
                 }
-                .font(.caption)
-                .buttonStyle(.borderless)
-                .disabled(isSending || draft.transcriptText == initialTranscript)
+                Text("\(count) characters")
+                    .font(BeanTheme.note.monospacedDigit())
+                    .foregroundStyle(BeanTheme.inkSecondary)
             }
-        } footer: {
-            Text(t(
-                "您可以在发送前删去敏感姓名或内容，此处的编辑不会改动本地保存的原始转写。当前 \(charCount) 字。",
-                "Redact or trim before sending. Edits here only affect what is sent and do not change your local transcript. \(charCount) chars."
-            ))
+            editor($draft.transcriptText, height: textHeight)
+                .accessibilityLabel("Text to send")
+            Text("Delete anything you don't want to send right here. The original transcript stays as it is.")
+                .font(BeanTheme.footnote)
+                .foregroundStyle(BeanTheme.inkTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 2)
         }
     }
 
-    private var sendSection: some View {
-        Section {
-            if isSending {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 10) {
-                        ProgressView()
-                        Text(t("正在向 \(inFlightHost ?? "") 发送一次请求…", "Sending once to \(inFlightHost ?? "")…"))
-                            .font(.callout)
-                            .foregroundStyle(BeanTheme.inkSecondary)
-                    }
-                    Button(role: .destructive) {
-                        cancelInFlight(showStatus: true)
-                    } label: {
-                        Label(t("取消请求", "Cancel request"), systemImage: "xmark.circle")
-                    }
-                    .buttonStyle(.bordered)
-                }
-            } else {
-                Button {
-                    prepareConfirmation()
-                } label: {
-                    HStack {
-                        Spacer()
-                        Label(t("预览确认并发送一次…", "Review & send once…"), systemImage: "paperplane.fill")
-                            .fontWeight(.semibold)
-                        Spacer()
-                    }
-                }
-            }
+    private func fieldTitle(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .font(BeanTheme.rowTitle)
+            .foregroundStyle(BeanTheme.ink)
+            .accessibilityAddTraits(.isHeader)
+    }
 
+    private func accentButton(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(BeanTheme.note.weight(.medium))
+                .foregroundStyle(BeanTheme.accent)
+                .padding(.vertical, 12)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.vertical, -12)
+        .disabled(isSending)
+    }
+
+    private func editor(_ text: Binding<String>, height: CGFloat) -> some View {
+        TextEditor(text: text)
+            .focused($editing)
+            .font(BeanTheme.note)
+            .lineSpacing(6)
+            .foregroundStyle(BeanTheme.ink)
+            .scrollContentBackground(.hidden)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 6)
+            .frame(height: height)
+            .background(BeanTheme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .disabled(isSending)
+    }
+
+    // MARK: - Bottom bar
+
+    private var bottomBar: some View {
+        VStack(spacing: 8) {
             if let errorMessage {
-                Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                    .font(.footnote)
-                    .foregroundStyle(BeanTheme.ochre)
+                DetailNotice(systemImage: "exclamationmark.triangle", text: errorMessage)
+            }
+            if let statusBanner {
+                Text(verbatim: statusBanner)
+                    .font(BeanTheme.footnote)
+                    .foregroundStyle(BeanTheme.inkSecondary)
+            }
+            if isSending {
+                sendingSlip
+            } else {
+                Button("Check what will be sent", action: prepareConfirmation)
+                    .buttonStyle(.beanOutbound)
+            }
+        }
+        .padding(.horizontal, BeanTheme.pageMargin)
+        .padding(.vertical, 8)
+        .background(BeanTheme.canvas)
+    }
+
+    private var sendingSlip: some View {
+        VStack(spacing: 14) {
+            HStack(spacing: 10) {
+                ProgressView().tint(BeanTheme.outboundInk)
+                Text("Sending once to \(inFlightHost ?? "")…")
+                    .font(BeanTheme.note)
+                    .foregroundStyle(BeanTheme.outboundInk)
                     .fixedSize(horizontal: false, vertical: true)
             }
-
-            if let statusBanner {
-                Label(statusBanner, systemImage: "checkmark.circle")
-                    .font(.footnote)
-                    .foregroundStyle(BeanTheme.sage)
-            }
+            .accessibilityElement(children: .combine)
+            Button("Cancel request") { cancelInFlight(showStatus: true) }
+                .buttonStyle(.beanOnOutbound)
         }
-    }
-
-    @ViewBuilder
-    private func literalResultText(_ text: String) -> some View {
-        Text(verbatim: text)
-            .font(BeanTheme.editorialBody)
-            .lineSpacing(6)
-            .textSelection(.enabled)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func latestResultSection(_ result: ManualCloudResult) -> some View {
-        let alreadySaved = savedResult?.text == result.text
-            && savedResult?.model == result.model
-            && savedResult?.endpointHost == result.endpointHost
-        return Section {
-            VStack(alignment: .leading, spacing: 10) {
-                literalResultText(result.text)
-
-                Text(verbatim: "\(result.model) · \(result.endpointHost)")
-                    .font(.caption)
-                    .foregroundStyle(BeanTheme.inkSecondary)
-
-                HStack(spacing: 12) {
-                    Button {
-                        saveLatestResult(result)
-                    } label: {
-                        Label(
-                            alreadySaved
-                                ? t("已保存到此录音", "Saved to recording")
-                                : (savedResult == nil
-                                    ? t("保存到此录音", "Save to recording")
-                                    : t("覆盖已保存结果", "Replace saved result")),
-                            systemImage: alreadySaved ? "checkmark.circle.fill" : "square.and.arrow.down"
-                        )
-                        .font(.callout.weight(.medium))
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(alreadySaved)
-
-                    Spacer()
-
-                    Button {
-                        UIPasteboard.general.string = result.text
-                        statusBanner = t("已复制返回结果。", "Copied result.")
-                    } label: {
-                        Label(t("复制", "Copy"), systemImage: "doc.on.doc")
-                            .font(.callout)
-                    }
-                    .buttonStyle(.borderless)
-                }
-            }
-            .padding(.vertical, 4)
-        } header: {
-            Text(t("本次返回结果（原文显示）", "Response (literal text)"))
-        } footer: {
-            Text(t(
-                "仅在您点击“保存到此录音”后才会写入本机录音文件夹。",
-                "Nothing is saved to disk until you tap Save to recording."
-            ))
-        }
-    }
-
-    private func savedResultSection(_ saved: ManualCloudSavedResult) -> some View {
-        Section {
-            VStack(alignment: .leading, spacing: 10) {
-                literalResultText(saved.text)
-
-                Text(verbatim: "\(saved.model) · \(saved.endpointHost) · \(saved.savedAt.formatted(date: .abbreviated, time: .shortened))")
-                    .font(.caption)
-                    .foregroundStyle(BeanTheme.inkSecondary)
-
-                HStack(spacing: 12) {
-                    Button {
-                        UIPasteboard.general.string = saved.text
-                        statusBanner = t("已复制已保存结果。", "Copied saved result.")
-                    } label: {
-                        Label(t("复制", "Copy"), systemImage: "doc.on.doc")
-                            .font(.callout)
-                    }
-                    .buttonStyle(.borderless)
-
-                    Spacer()
-
-                    Button(role: .destructive) {
-                        confirmDeleteSaved = true
-                    } label: {
-                        Label(t("删除本地结果", "Delete saved"), systemImage: "trash")
-                            .font(.callout)
-                    }
-                    .buttonStyle(.borderless)
-                }
-            }
-            .padding(.vertical, 4)
-        } header: {
-            Text(t("此录音已保存的结果", "Saved on this recording"))
-        }
+        .padding(20)
+        .frame(maxWidth: .infinity)
+        .background(BeanTheme.outbound, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
     // MARK: - Actions
 
     private func prepareConfirmation() {
+        editing = false
         errorMessage = nil
         statusBanner = nil
         do {
@@ -466,6 +283,11 @@ struct ManualCloudView: View {
         errorMessage = nil
         statusBanner = nil
 
+        if Flavor.isDemo {
+            sendSample(snapshot)
+            return
+        }
+
         do {
             try draft.persistConfiguration(for: snapshot, settingsStore: settingsStore, keyStore: keyStore)
         } catch {
@@ -481,7 +303,10 @@ struct ManualCloudView: View {
             do {
                 let result = try await ManualCloudClient.send(snapshot)
                 await MainActor.run {
-                    finishInFlight(requestID) { latestResult = result }
+                    finishInFlight(requestID) {
+                        deliver(text: result.text, model: result.model, host: result.endpointHost,
+                                sent: snapshot.transcriptCharacterCount)
+                    }
                 }
             } catch let error as ManualCloudError {
                 await MainActor.run {
@@ -503,6 +328,28 @@ struct ManualCloudView: View {
         }
     }
 
+    /// Sample data: nothing is stored and nothing is sent; a fixed reply arrives after a moment.
+    private func sendSample(_ snapshot: ManualCloudRequestSnapshot) {
+        let requestID = snapshot.id
+        inFlightRequestID = requestID
+        inFlightHost = snapshot.endpoint.host
+        let wait: Double = MyAIDemo.state == .sending ? 3600 : 1
+        inFlightTask = Task {
+            try? await Task.sleep(for: .seconds(wait))
+            guard !Task.isCancelled else { return }
+            finishInFlight(requestID) {
+                deliver(text: MyAIDemo.resultText, model: snapshot.model, host: snapshot.endpoint.host,
+                        sent: snapshot.transcriptCharacterCount)
+            }
+        }
+    }
+
+    private func deliver(text: String, model: String, host: String, sent: Int) {
+        onResult(ManualCloudSavedResult(text: text, model: model, endpointHost: host, savedAt: Date(),
+                                        sentCharacterCount: sent))
+        dismiss()
+    }
+
     private func finishInFlight(_ requestID: UUID, update: () -> Void) {
         guard inFlightRequestID == requestID else { return }
         inFlightTask = nil
@@ -522,151 +369,148 @@ struct ManualCloudView: View {
         }
     }
 
-    private func saveLatestResult(_ result: ManualCloudResult) {
-        errorMessage = nil
-        let toSave = ManualCloudSavedResult(
-            text: result.text,
-            model: result.model,
-            endpointHost: result.endpointHost,
-            savedAt: Date()
-        )
-        do {
-            try ManualCloudResultStore.save(toSave, in: recordingFolder)
-            savedResult = toSave
-            statusBanner = t("已保存到此录音文件夹。", "Saved inside this recording folder.")
-            onSavedResultChanged()
-        } catch {
-            errorMessage = ManualCloudCopy.errorMessage(.storageFailed, language: language)
-        }
-    }
-
-    private func deleteSavedResult() {
-        errorMessage = nil
-        do {
-            try ManualCloudResultStore.delete(in: recordingFolder)
-            savedResult = nil
-            statusBanner = t("已删除本地保存的整理结果。", "Deleted saved AI result.")
-            onSavedResultChanged()
-        } catch {
-            errorMessage = ManualCloudCopy.errorMessage(.storageFailed, language: language)
-        }
-    }
-
-    private func forgetCurrentKey() {
-        errorMessage = nil
-        do {
-            try draft.forgetCurrentKey(keyStore: keyStore)
-            statusBanner = t("已清除当前地址的 API 密钥。", "Cleared API key for this endpoint.")
-        } catch {
-            errorMessage = ManualCloudCopy.errorMessage(.storageFailed, language: language)
-        }
-    }
-
-    private func forgetAll() {
-        errorMessage = nil
-        do {
-            try draft.forgetAllSaved(
-                defaultInstructions: ManualCloudCopy.defaultInstructions(language: language),
-                settingsStore: settingsStore,
-                keyStore: keyStore
-            )
-            statusBanner = t("已清除所有手动云端配置和密钥。", "Cleared all saved manual cloud settings and keys.")
-        } catch {
-            errorMessage = ManualCloudCopy.errorMessage(.storageFailed, language: language)
+    private func showDemoState() async {
+        guard let state = MyAIDemo.state, state == .confirm || state == .sending || state == .error else { return }
+        try? await Task.sleep(for: .milliseconds(700)) // let this sheet finish presenting
+        switch state {
+        case .confirm: prepareConfirmation()
+        case .sending: if let snapshot = try? draft.buildSnapshot() { sendSample(snapshot) }
+        case .error: errorMessage = ManualCloudCopy.errorMessage(.httpError(statusCode: 401), language: language)
+        default: break
         }
     }
 }
 
+// MARK: - Second confirmation
+
+/// The slip that lists what is about to leave the iPhone. Sending takes the button on it, once.
 private struct ManualCloudConfirmSheet: View {
     let snapshot: ManualCloudRequestSnapshot
-    let language: ManualCloudLanguage
     let onCancel: () -> Void
     let onConfirmSend: () -> Void
 
-    private func t(_ zh: String, _ en: String) -> String {
-        ManualCloudCopy.pick(zh, en, language: language)
-    }
+    @State private var height: CGFloat = 600
+    @State private var showingRequest = false
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section(t("实际发送目标", "Actual destination")) {
-                    LabeledContent(t("主机", "Host")) {
-                        Text(verbatim: snapshot.endpoint.host)
-                            .fontWeight(.semibold)
-                    }
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(t("完整地址", "Exact URL"))
-                            .font(.caption)
-                            .foregroundStyle(BeanTheme.inkSecondary)
-                        Text(verbatim: snapshot.endpoint.canonicalString)
-                            .font(.footnote.monospaced())
-                            .textSelection(.enabled)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    LabeledContent(t("模型", "Model")) {
-                        Text(verbatim: snapshot.model)
-                    }
-                }
-
-                Section(t("发送内容说明", "Text disclosure")) {
-                    Text(ManualCloudCopy.confirmationDisclosure(for: snapshot, language: language))
-                        .font(.footnote)
-                        .foregroundStyle(BeanTheme.inkSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-
-                    LabeledContent(t("整理指令", "Instructions")) {
-                        Text(t("\(snapshot.instructionsCharacterCount) 字", "\(snapshot.instructionsCharacterCount) chars"))
-                            .monospacedDigit()
-                    }
-                    LabeledContent(t("转写预览", "Transcript")) {
-                        Text(t("\(snapshot.transcriptCharacterCount) 字", "\(snapshot.transcriptCharacterCount) chars"))
-                            .monospacedDigit()
-                    }
-                    LabeledContent(t("请求体大小", "Payload size")) {
-                        Text(t("\(snapshot.payloadByteCount) 字节", "\(snapshot.payloadByteCount) bytes"))
-                            .monospacedDigit()
-                    }
-                }
-
-                Section {
-                    Button {
-                        onConfirmSend()
-                    } label: {
-                        HStack {
-                            Spacer()
-                            Label(
-                                t("确认发送到 \(snapshot.endpoint.host)", "Send once to \(snapshot.endpoint.host)"),
-                                systemImage: "paperplane.fill"
-                            )
-                            .fontWeight(.semibold)
-                            Spacer()
-                        }
-                    }
-
-                    Button(role: .cancel) {
-                        onCancel()
-                    } label: {
-                        HStack {
-                            Spacer()
-                            Text(t("取消", "Cancel"))
-                            Spacer()
-                        }
-                    }
-                }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                heading
+                dashes
+                OutboundRow(label: "Model", value: snapshot.model)
+                OutboundRow(label: "Your instructions",
+                            value: String(localized: "\(snapshot.instructionsCharacterCount) characters"))
+                OutboundRow(label: "Recording text",
+                            value: String(localized: "\(snapshot.transcriptCharacterCount) characters"))
+                OutboundRow(label: "Request size",
+                            value: String(localized: "\(snapshot.payloadByteCount) bytes"))
+                exactRequest
+                dashes
+                Text("No audio, vocabulary, recording time or other recordings are sent. It is sent only once and is not retried if it fails.")
+                    .font(BeanTheme.note)
+                    .lineSpacing(4)
+                    .foregroundStyle(BeanTheme.outboundInkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                buttons
             }
-            .scrollContentBackground(.hidden)
-            .background(BeanTheme.canvas.ignoresSafeArea())
-            .tint(BeanTheme.accent)
-            .navigationTitle(t("确认发送", "Confirm send"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(t("取消", "Cancel"), action: onCancel)
-                }
+            .padding(.horizontal, 24)
+            .padding(.top, 26)
+            .padding(.bottom, 12)
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.size.height
+            } action: {
+                height = $0
             }
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents([.height(height), .large])
+        .presentationBackground(BeanTheme.outbound)
+        .presentationDragIndicator(.hidden)
+    }
+
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("This text will leave your iPhone")
+                .font(BeanTheme.note)
+                .foregroundStyle(BeanTheme.outboundInkSecondary)
+            Text(verbatim: snapshot.endpoint.host)
+                .font(BeanTheme.pageTitle)
+                .foregroundStyle(BeanTheme.outboundInk)
+                .padding(.top, 2)
+            Text(verbatim: snapshot.endpoint.canonicalString)
+                .font(BeanTheme.footnote)
+                .foregroundStyle(BeanTheme.outboundInkSecondary)
+                .textSelection(.enabled)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var dashes: some View {
+        DashLine()
+            .stroke(BeanTheme.outboundLine, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+            .frame(height: 1.5)
+            .padding(.vertical, 12)
+            .accessibilityHidden(true)
+    }
+
+    private var exactRequest: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                showingRequest.toggle()
+            } label: {
+                HStack(spacing: 6) {
+                    Text(showingRequest ? "Hide the exact request" : "Show the exact request")
+                    Image(systemName: showingRequest ? "chevron.up" : "chevron.down")
+                        .accessibilityHidden(true)
+                }
+                .font(BeanTheme.note.weight(.medium))
+                .foregroundStyle(BeanTheme.outboundInk)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if showingRequest {
+                Text(verbatim: requestText)
+                    .font(.footnote.monospaced())
+                    .foregroundStyle(BeanTheme.outboundInkSecondary)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    /// The request as it is built for sending, with the key blanked out.
+    private var requestText: String {
+        let request = snapshot.makeURLRequest()
+        let headers = (request.allHTTPHeaderFields ?? [:])
+            .sorted { $0.key < $1.key }
+            .map { name, value in name == "Authorization" ? "\(name): Bearer ••••" : "\(name): \(value)" }
+        let head = ["\(request.httpMethod ?? "POST") \(snapshot.endpoint.canonicalString)"] + headers
+        return head.joined(separator: "\n") + "\n\n" + String(decoding: snapshot.payloadData, as: UTF8.self)
+    }
+
+    private var buttons: some View {
+        VStack(spacing: 4) {
+            Button("Send to \(snapshot.endpoint.host)", action: onConfirmSend)
+                .buttonStyle(.beanOnOutbound)
+            Button(action: onCancel) {
+                Text("Don't send yet")
+                    .font(BeanTheme.body.weight(.medium))
+                    .foregroundStyle(BeanTheme.outboundInk)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.top, 20)
+    }
+}
+
+private struct DashLine: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX, y: rect.midY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        return p
     }
 }

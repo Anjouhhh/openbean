@@ -4,12 +4,10 @@ import OpenBeanKit
 import OpenBeanLibrary
 import OpenBeanVoice
 import SwiftUI
-import UIKit
-import UserNotifications
 
-// MARK: - 心力模式设置（心力模式页右上角齿轮；设置页里也有一个入口）
+// MARK: - 全天记录（心力模式）设置：「今天」页和设置里都能进
 //
-// 总开关、大模型服务状态、一天从几点开始、同步后从心力豆删除、本机音频留多久、后台和通知。
+// 总开关、一天从几点开始、同步后从录音豆删除、本机音频留多久、端侧模型状态、说话人、后台和通知。
 // 和 Mac 一样的设置项（存在同一组键里）；Mac 专属的（日记文件夹、每条录音写笔记、允许 Agent 读转写）这里没有。
 // 打开开关：没走过引导就先走引导，看完最后一步才开。
 
@@ -18,123 +16,111 @@ struct HeartSettingsView: View {
     @State private var showIntro = false
     @State private var status: LLMService.Status?
     @State private var checking = false
-    @State private var notifications: UNAuthorizationStatus?
-    @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        @Bindable var settings = model.settings
-        let heart = settings.mode.callsDeviceHeartBean
-        Form {
-            Section {
-                Toggle("Heart mode", isOn: Binding(get: { settings.heartMode }, set: { on in
-                    if on { showIntro = true } else { settings.heartMode = false }
-                }))
-                .tint(BeanTheme.accent)
-            } footer: {
-                Text("Wear your Heart bean all day. When it goes back in its case, OpenBean syncs the day, splits it into conversations and writes today's diary and to-dos.")
+        BeanPage("All-day journal") {
+            VStack(alignment: .leading, spacing: 26) {
+                switchGroup
+                Group {
+                    dayGroup
+                    syncGroup
+                    audioGroup
+                }
+                .disabled(!model.settings.heartMode)
+                modelGroup
+                backgroundGroup
             }
-
-            Group {
-                Section {
-                    serviceRow
-                    Button("Change in Settings") { MobileRouter.shared.showSettingsSheet = true }
-                } header: {
-                    Text("On-device AI")
-                } footer: {
-                    Text("Recordings are still synced over Bluetooth and transcribed offline without it; the diary and conversation summaries run when Apple Intelligence is enabled.")
-                }
-
-                Section {
-                    Picker("A day starts at", selection: $settings.dayStartHour) {
-                        ForEach(0..<7) { h in Text(verbatim: Self.hour(h)).tag(h) }
-                    }
-                } header: {
-                    Text("Each day")
-                } footer: {
-                    Text("With 4:00 AM, a conversation at 2 AM still counts as the day before.")
-                }
-
-                Section {
-                    Label {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(heart ? "Syncs automatically when the Heart bean goes back in its case" : "Syncs automatically when the recorder goes back in its case")
-                            Text("Always on in Heart mode, over Bluetooth, also in the background.")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                    } icon: { Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(.secondary) }
-                    Toggle(isOn: $settings.heartDeleteFromRecorder) {
-                        Text("Delete the recording from the Heart bean after it's synced and transcribed")
-                    }
-                    .tint(BeanTheme.accent)
-                } header: {
-                    Text("Sync")
-                } footer: {
-                    Text("Deleted recordings can't be recovered. A recording is only deleted when the copy on this iPhone is complete and checked against the Heart bean.")
-                }
-
-                Section {
-                    Picker("Keep audio on this iPhone", selection: $settings.heartAudioRetention) {
-                        Text("Delete after transcription").tag(AudioRetention.afterTranscription)
-                        Text("7 days").tag(AudioRetention.sevenDays)
-                        Text("Keep").tag(AudioRetention.forever)
-                    }
-                    .onChange(of: settings.heartAudioRetention) { _, r in
-                        Log.write("心力模式：本机音频保留改为 \(r.rawValue)")
-                        model.library.applyAudioRetention()
-                    }
-                } header: {
-                    Text("Audio")
-                } footer: {
-                    Text("Transcripts, summaries and the diary are kept. Applies to recordings synced in Heart mode.")
-                }
-
-                MyVoiceSection(speakers: model.library.speakers)
-
-                Section {
-                    notificationRow
-                } header: {
-                    Text("Background")
-                } footer: {
-                    Text("Keep Bluetooth on. If you swipe OpenBean away in the app switcher, iOS stops waking it in the background until you open it again. Transcribing and the diary run when iOS allows it, or when you open OpenBean.")
-                }
-            }
-            .disabled(!settings.heartMode)
+            .padding(.top, 20)
         }
-        .scrollContentBackground(.hidden)
-        .background(BeanTheme.canvas.ignoresSafeArea())
-        .tint(BeanTheme.accent)
-        .navigationTitle("Heart mode")
         .sheet(isPresented: $showIntro) { HeartIntroSheet(model: model, step: 0) }
-        .task(id: settings.llmChoiceStored) { await check() }
-        .task(id: phase) { await readNotifications() }
+        .task(id: model.settings.llmChoiceStored) { await check() }
     }
 
-    private static func hour(_ h: Int) -> String {
-        Calendar.current.date(bySettingHour: h, minute: 0, second: 0, of: Date())!.formatted(date: .omitted, time: .shortened)
+    private var switchGroup: some View {
+        BeanSettingsGroup(footer: "Wear your recorder all day. When it goes back in its case, OpenBean syncs the day, splits it into conversations and writes today's journal and to-dos.") {
+            BeanSettingsToggleRow(title: "All-day journal", isOn: Binding(
+                get: { model.settings.heartMode },
+                set: { on in
+                    if on { showIntro = true } else { model.settings.heartMode = false }
+                }))
+        }
     }
 
-    // MARK: 大模型服务
+    private var dayGroup: some View {
+        BeanSettingsGroup(title: "Each day",
+                          footer: "Recordings before this hour count toward the previous day, in Today and in the diary.") {
+            DayStartRow(settings: model.settings)
+        }
+    }
 
-    @ViewBuilder private var serviceRow: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+    private var syncGroup: some View {
+        BeanSettingsGroup(title: "Sync",
+                          footer: "Deleted recordings can't be recovered. A recording is only deleted when the copy on this iPhone is complete and checked against the recorder.") {
+            BeanSettingsRow("Syncs when the recorder goes back in its case",
+                            subtitle: "Always on in all-day journal, over Bluetooth, also in the background.",
+                            showsChevron: false)
+            BeanHairline()
+            DeleteAfterSyncRow(settings: model.settings)
+        }
+    }
+
+    private var audioGroup: some View {
+        BeanSettingsGroup(title: "Audio",
+                          footer: "Transcripts, summaries and the diary are kept. Applies to recordings synced while all-day journal is on.") {
+            KeepAudioRow(library: model.library)
+        }
+    }
+
+    private var modelGroup: some View {
+        BeanSettingsGroup(title: "On-device AI",
+                          footer: "Recordings are still synced over Bluetooth and transcribed offline without it; the diary and conversation summaries run when Apple Intelligence is enabled.") {
+            serviceRow
+            BeanHairline()
+            NavigationLink { ModelChoiceView(model: model) } label: {
+                BeanSettingsRow("Summaries and journal")
+            }
+            .buttonStyle(.plain)
+            BeanHairline()
+            NavigationLink { VoiceSettingsView(model: model) } label: {
+                BeanSettingsRow("Speakers and my voice")
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var backgroundGroup: some View {
+        BeanSettingsGroup(title: "Background",
+                          footer: "Keep Bluetooth on. If you swipe OpenBean away in the app switcher, iOS stops waking it in the background until you open it again. Transcribing and the diary run when iOS allows it, or when you open OpenBean.") {
+            NotificationPermissionRow(showsGranted: true)
+        }
+    }
+
+    // MARK: 端侧模型
+
+    private var serviceRow: some View {
+        VStack(alignment: .leading, spacing: 4) {
             if checking {
-                ProgressView().controlSize(.small)
-                Text("Checking Apple Intelligence…").foregroundStyle(.secondary)
-            } else if let status {
-                Circle().fill(status == .ok ? Color.green : .orange).frame(width: 8, height: 8)
-                VStack(alignment: .leading, spacing: 2) {
-                    switch status {
-                    case .ok: Text("Apple on-device model ready")
-                    case .unauthorized, .unreachable: Text("Apple Intelligence unavailable")
-                    }
-                    Text(model.settings.llmDisclosure.sentence).font(.caption).foregroundStyle(.secondary)
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Checking Apple Intelligence…")
+                        .foregroundStyle(BeanTheme.inkSecondary)
                 }
-                Spacer()
-                if status != .ok { Button("Check again") { Task { await check() } }.buttonStyle(.borderless) }
-            } else {
-                Text(model.settings.llmDisclosure.sentence).foregroundStyle(.secondary)
+            } else if let status {
+                Text(status == .ok ? "Apple on-device model ready" : "Apple Intelligence unavailable")
+                    .foregroundStyle(BeanTheme.ink)
+            }
+            Text(verbatim: model.settings.llmDisclosure.sentence)
+                .font(BeanTheme.footnote)
+                .foregroundStyle(BeanTheme.inkTertiary)
+            if !checking, let status, status != .ok {
+                Button("Check again") { Task { await check() } }
+                    .font(BeanTheme.note.weight(.semibold))
+                    .frame(minHeight: 44)
             }
         }
+        .font(BeanTheme.body)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 12)
     }
 
     private func check() async {
@@ -143,40 +129,5 @@ struct HeartSettingsView: View {
         checking = true
         status = await s.check()
         checking = false
-    }
-
-    // MARK: 通知
-
-    @ViewBuilder private var notificationRow: some View {
-        switch notifications {
-        case .denied?:
-            LabeledContent {
-                Button("Open Settings") { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) }
-                    .buttonStyle(.borderless)
-            } label: {
-                Text("Notifications are off")
-                Text("You won't hear when today's record is updated or a sync needs you.")
-            }
-        case .notDetermined?:
-            LabeledContent {
-                Button("Allow") { Notifier.requestPermission(); Task { try? await Task.sleep(for: .seconds(1)); await readNotifications() } }
-                    .buttonStyle(.borderless)
-            } label: {
-                Text("Notifications")
-                Text("When today's record is updated or a sync needs you.")
-            }
-        default:
-            LabeledContent {
-                Image(systemName: "checkmark").foregroundStyle(.green)
-            } label: {
-                Text("Notifications")
-                Text("When today's record is updated or a sync needs you.")
-            }
-        }
-    }
-
-    private func readNotifications() async {
-        if Flavor.isDemo { notifications = .authorized; return }
-        notifications = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
     }
 }

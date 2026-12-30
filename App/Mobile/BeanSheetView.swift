@@ -5,30 +5,24 @@ import OpenBeanLibrary
 import SwiftUI
 import UIKit
 
-/// Sculpted Hardware & Sync Sheet:
-/// Presents the physical Bean & Charging Case with live state, remote Record/Stop,
-/// battery gauges, storage meter, Bluetooth sync, and 03.6x binding key access.
+/// 录音豆面板：照片、现在的状态、开始和停止、录音豆和充电盒的电量、录音豆存储、
+/// 等待同步的录音，以及查找、绑定密钥、硬件详情和忘记设备
 struct BeanSheetView: View {
     let model: MobileModel
     var isPresentedAsSheet = true
     @Environment(\.dismiss) private var dismiss
-    @State private var confirmForget = false
-    @State private var showBinding = false
+    @State private var path: [Page] = []
     @State private var showFindBean = false
+    @State private var confirmForget = false
     @State private var hapticCount = 0
+
+    private enum Page: Hashable { case binding, hardware, onRecorder }
 
     private var device: DeviceController { model.device }
     private var library: LibraryStore { model.library }
-    private var heart: Bool { model.settings.mode.callsDeviceHeartBean }
     private var started: Bool { Flavor.defaults.bool(forKey: MobileModel.connectKey) || Flavor.isDemo }
     private var pending: [Recording] { library.pendingDownloads() }
-
-    private var stage: BeanPhysicalStage.Stage {
-        if device.isReady && device.isRecording { return .record }
-        if device.isReady && (device.isInCase == true || isActivelySyncing) { return .dock }
-        if device.isReady { return .wear }
-        return .hero
-    }
+    private var onRecorder: [Recording] { library.recordings.filter { $0.onDevice && !$0.isDictation } }
 
     private var isActivelySyncing: Bool {
         if library.syncRunning { return true }
@@ -39,37 +33,34 @@ struct BeanSheetView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
-                VStack(spacing: 18) {
-                    heroHardwareCard
-                    if device.bindingRequired { bindingBanner }
-                    if case .failed = device.state { failureCard }
-                    if let info = device.info {
-                        telemetryGrid(info)
-                        healthCheckSection(info)
-                    }
-                    syncControlsCard
-                    onBeanRecordingsCard
-                    utilitiesCard
+                VStack(spacing: 0) {
+                    header
+                    content
+                        .padding(.horizontal, BeanTheme.pageMargin)
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
                 .padding(.bottom, 32)
             }
             .background(BeanTheme.canvas.ignoresSafeArea())
-            .scrollEdgeEffectStyle(.soft, for: .all)
-            .navigationTitle(DeviceWord.title(heart: heart))
+            .tint(BeanTheme.accent)
+            .navigationTitle("Recorder")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar(removing: .title)
             .toolbar {
                 if isPresentedAsSheet {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { dismiss() }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { dismiss() } label: { Image(systemName: "xmark") }
+                            .accessibilityLabel(Text("Close"))
                     }
                 }
             }
-            .navigationDestination(isPresented: $showBinding) {
-                RecorderBindingView(model: model)
+            .navigationDestination(for: Page.self) { page in
+                switch page {
+                case .binding: RecorderBindingView(model: model)
+                case .hardware: BeanHardwareView(device: device)
+                case .onRecorder: OnRecorderView(library: library)
+                }
             }
             .sheet(isPresented: $showFindBean) {
                 FindBeanView(model: model)
@@ -77,139 +68,67 @@ struct BeanSheetView: View {
             }
             .refreshable { await device.refreshInfo() }
             .sensoryFeedback(.impact(weight: .medium), trigger: hapticCount)
-            .confirmationDialog(DeviceWord.pick(heart, "Forget this Heart bean?", "Forget this recorder?"), isPresented: $confirmForget) {
-                Button("Forget", role: .destructive) { device.forget() }
-            } message: {
-                Text(DeviceWord.pick(heart, "OpenBean scans for a Heart bean again next time it connects. Keep it out of its case and near this iPhone.",
-                                     "OpenBean scans for a recorder again next time it connects. Keep it out of its case and near this iPhone."))
-            }
         }
+        .presentationDragIndicator(.visible)
     }
 
-    // MARK: - Borderless Hero Physical Gallery (AirPods / HomePod spirit)
+    // MARK: 照片和状态
 
-    private var heroHardwareCard: some View {
-        VStack(spacing: 14) {
-            BeanPhysicalStage(stage: stage, finish: BeanFinish(color: device.info?.deviceColor))
-
-            VStack(spacing: 5) {
-                Text(heroHeadline)
-                    .font(.system(size: 24, weight: .bold))
-                    .tracking(-0.3)
-                    .foregroundStyle(BeanTheme.ink)
-                if device.isReady && device.isRecording {
-                    TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                        let elapsed = max(0, ctx.date.timeIntervalSince(device.recordingStartedAt ?? ctx.date))
-                        Text(verbatim: LibraryStore.clock(elapsed))
-                            .font(.title2.monospacedDigit().weight(.semibold))
-                            .foregroundStyle(BeanTheme.signal)
-                    }
-                }
-                Text(heroSubheadline)
-                    .font(.subheadline)
-                    .foregroundStyle(BeanTheme.inkSecondary)
+    private var header: some View {
+        VStack(spacing: 4) {
+            BeanSheetArtwork(finish: BeanFinish(color: device.info?.deviceColor),
+                             docked: device.isReady && !device.isRecording && (device.isInCase == true || isActivelySyncing),
+                             dimmed: !device.isReady)
+            VStack(spacing: 6) {
+                Text(headline)
+                    .beanPageTitleStyle()
                     .multilineTextAlignment(.center)
-                    .padding(.horizontal, 12)
+                    .accessibilityAddTraits(.isHeader)
+                if device.isReady && device.isRecording {
+                    recordingTimer
+                }
+                if let subheadline {
+                    Text(verbatim: subheadline)
+                        .font(BeanTheme.note)
+                        .foregroundStyle(BeanTheme.inkSecondary)
+                        .multilineTextAlignment(.center)
+                }
             }
-
-            // Primary hardware action button (iOS 27 Glass Prominent)
-            primaryActionButton
-                .padding(.top, 6)
+            .padding(.horizontal, BeanTheme.pageMargin)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.bottom, 6)
+        // 照片和右上角的关闭键在同一行
+        .padding(.top, isPresentedAsSheet ? -28 : 0)
     }
 
-    @ViewBuilder
-    private var primaryActionButton: some View {
-        if !started || device.state == .idle {
-            Button {
-                hapticCount += 1
-                model.connect()
-            } label: {
-                Label("Connect your bean", systemImage: "dot.radiowaves.left.and.right")
-                    .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
-            }
-            .buttonStyle(.glassProminent)
-            .tint(BeanTheme.accent)
-        } else if device.isReady && device.isRecording {
-            VStack(spacing: 10) {
-                Button {
-                    hapticCount += 1
-                    Task { await device.stopRecording() }
-                } label: {
-                    Label("Stop recording", systemImage: "stop.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
-                }
-                .buttonStyle(.glassProminent)
-                .tint(BeanTheme.signal)
-
-                Button {
-                    if isPresentedAsSheet { dismiss() }
-                    MobileRouter.shared.showLiveListen = true
-                } label: {
-                    Label("Live captions & field notes", systemImage: "captions.bubble")
-                        .font(.subheadline.weight(.medium))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 4)
-                }
-                .buttonStyle(.glass)
-            }
-        } else if device.isReady && !isActivelySyncing {
-            HStack(spacing: 10) {
-                if device.isInCase != true {
-                    Button {
-                        hapticCount += 1
-                        Task { await device.startRecording() }
-                    } label: {
-                        Label("Start recording", systemImage: "record.circle")
-                            .font(.subheadline.weight(.semibold))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 6)
-                    }
-                    .buttonStyle(.glassProminent)
-                    .tint(BeanTheme.signal)
-                }
-                if !pending.isEmpty {
-                    Button {
-                        hapticCount += 1
-                        Task { await library.syncAll() }
-                    } label: {
-                        Label("Sync now", systemImage: "arrow.triangle.2.circlepath")
-                            .font(.subheadline.weight(.semibold))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 6)
-                    }
-                    .buttonStyle(.glass)
-                }
-            }
+    private var recordingTimer: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            let elapsed = max(0, ctx.date.timeIntervalSince(device.recordingStartedAt ?? ctx.date))
+            Text(verbatim: BeanFormat.playbackClock(elapsed))
+                .font(.title2.monospacedDigit().weight(.semibold))
+                .foregroundStyle(BeanTheme.signalText)
         }
     }
 
-    private var heroHeadline: String {
-        if !started || device.state == .idle { return String(localized: "Ready to pair") }
+    private var headline: LocalizedStringKey {
+        if !started || device.state == .idle { return "Ready to pair" }
         if !device.isReady {
-            return device.state == .connecting ? String(localized: "Connecting…") : String(localized: "Looking for your bean…")
+            return device.state == .connecting ? "Connecting…" : "Looking for your recorder…"
         }
-        if device.isRecording { return String(localized: "Recording now") }
-        if isActivelySyncing { return String(localized: "Syncing from case") }
-        if device.isInCase == true { return String(localized: "Resting in charging case") }
-        return String(localized: "On you · Ready to capture")
+        if device.isRecording { return "Recording now" }
+        if isActivelySyncing { return "Syncing from the case" }
+        if device.isInCase == true { return "Resting in the charging case" }
+        return "On you, ready to record"
     }
 
-    private var heroSubheadline: String {
+    private var subheadline: String? {
         if !started || device.state == .idle {
-            return String(localized: "Take your bean out of the case and keep it nearby.")
+            return String(localized: "Take the recorder out of the case and keep it nearby.")
         }
         if !device.isReady {
             return String(localized: "Take it out of the case or press the case button to wake Bluetooth.")
         }
         if device.isRecording {
-            return String(localized: "Double-tap the top of the bean anytime to bookmark a key moment.")
+            return String(localized: "Double-tap the top of the recorder to mark a key moment.")
         }
         if isActivelySyncing {
             return String(localized: "Audio is transferring safely and will be transcribed automatically.")
@@ -219,365 +138,194 @@ struct BeanSheetView: View {
                 ? String(localized: "Everything is synced. Pick it up whenever your day starts.")
                 : String(localized: "\(pending.count) recordings are ready to sync.")
         }
-        return String(localized: "Press the physical button on the bean anytime to start recording.")
+        return nil
     }
 
-    // MARK: - Binding Alert Banner
+    // MARK: 正文
 
-    private var bindingBanner: some View {
-        EditorialCard(tint: BeanTheme.ochre, padding: 16) {
-            HStack(spacing: 12) {
-                Image(systemName: "key.fill")
-                    .font(.title3)
-                    .foregroundStyle(BeanTheme.ochre)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Firmware binding key needed").font(.subheadline.weight(.semibold)).foregroundStyle(BeanTheme.ink)
-                    Text("This recorder firmware requires a binding key before recordings can sync.")
-                        .font(.caption).foregroundStyle(BeanTheme.inkSecondary)
-                }
-                Spacer(minLength: 4)
-                Button("Set up") { showBinding = true }
-                    .buttonStyle(.glassProminent)
-                    .tint(BeanTheme.ochre)
-                    .controlSize(.small)
+    private var content: some View {
+        VStack(spacing: 0) {
+            actions
+                .padding(.top, 16)
+            warnings
+            if let info = device.info {
+                gauges(info)
+                    .padding(.top, 14)
+            }
+            card
+                .padding(.top, 14)
+            if started, !Flavor.isDemo {
+                forgetButton
+                    .padding(.top, 12)
             }
         }
     }
 
-    // MARK: - Failure Card
+    @ViewBuilder private var actions: some View {
+        if !started || device.state == .idle {
+            Button("Connect your recorder") {
+                hapticCount += 1
+                model.connect()
+            }
+            .buttonStyle(.beanPrimary)
+        } else if device.isReady && device.isRecording {
+            VStack(spacing: 10) {
+                Button {
+                    hapticCount += 1
+                    Task { await device.stopRecording() }
+                } label: {
+                    Label("Stop recording", systemImage: "stop.fill")
+                }
+                .buttonStyle(.beanRecord)
+
+                Button {
+                    if isPresentedAsSheet { dismiss() }
+                    MobileRouter.shared.showLiveListen = true
+                } label: {
+                    Label("Live captions & field notes", systemImage: "captions.bubble")
+                }
+                .buttonStyle(.beanQuiet)
+            }
+        } else if device.isReady && !isActivelySyncing && device.isInCase != true {
+            Button("Start recording") {
+                hapticCount += 1
+                Task { await device.startRecording() }
+            }
+            .buttonStyle(.beanRecord)
+        }
+    }
+
+    @ViewBuilder private var warnings: some View {
+        if device.bindingRequired {
+            BeanWarningCard(title: String(localized: "Binding key needed"),
+                            message: String(localized: "This recorder firmware requires a binding key before recordings can sync."),
+                            symbol: "key.fill",
+                            actionTitle: String(localized: "Set up")) { path.append(.binding) }
+                .padding(.top, 14)
+        }
+        if case .failed = device.state {
+            failureCard
+                .padding(.top, 14)
+        }
+        if let info = device.info, let free = lowStorageFree(info) {
+            BeanWarningCard(title: String(localized: "Recorder storage is nearly full"),
+                            message: String(localized: "Only \(free)% is free. Sync, then delete recordings you no longer need."),
+                            symbol: "externaldrive.badge.exclamationmark")
+                .padding(.top, 14)
+        }
+    }
 
     private var failureCard: some View {
-        let p = device.problem ?? .other
-        return EditorialCard(tint: BeanTheme.ochre, padding: 16) {
-            VStack(alignment: .leading, spacing: 8) {
-                Label(p.title, systemImage: p.symbol)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(BeanTheme.ochre)
-                Text(p.advice).font(.caption).foregroundStyle(BeanTheme.inkSecondary)
-                if let s = p.settings {
-                    Button(s.label) { UIApplication.shared.open(s.url) }
-                        .buttonStyle(.glass)
-                        .controlSize(.small)
-                }
-            }
+        let problem = device.problem ?? .other
+        let settings = problem.settings
+        return BeanWarningCard(title: problem.title, message: problem.advice, symbol: problem.symbol,
+                               actionTitle: settings?.label) {
+            if let url = settings?.url { UIApplication.shared.open(url) }
         }
     }
 
-    // MARK: - Telemetry Grid (Battery Rings + Storage)
+    /// 剩余空间不到 15% 时给出剩余百分比
+    private func lowStorageFree(_ info: DeviceInfo) -> Int? {
+        guard info.totalKB > 0 else { return nil }
+        let ratio = Double(info.freeKB) / Double(info.totalKB)
+        return ratio < 0.15 ? Int(ratio * 100) : nil
+    }
 
-    private func telemetryGrid(_ info: DeviceInfo) -> some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 12) {
-                let caseLevel = device.caseBattery ?? info.caseBattery
-                let caseIsCharging = (device.isInCase ?? info.micCharging) && (device.caseCharging ?? info.caseCharging)
-                let caseSub: String? = caseIsCharging
-                    ? String(localized: "Charging")
-                    : caseLevel.map { String(localized: "~\(Int(round(Double($0) / 100.0 * 24))) h reserve") }
-                batteryCard(
-                    title: String(localized: "Bean"),
-                    level: device.battery ?? info.micBattery,
-                    charging: device.isInCase ?? info.micCharging,
-                    subtitle: BatteryHealthPolicy.estimatedRecordingHours(batteryPercent: device.battery ?? info.micBattery)
-                        .map { String(localized: "~\(String(format: "%.1f", $0)) h rec") },
-                    tint: BeanTheme.sage
-                )
-                batteryCard(
-                    title: String(localized: "Charging case"),
-                    level: caseLevel,
-                    charging: caseIsCharging,
-                    subtitle: caseSub,
-                    tint: BeanTheme.slate
-                )
-            }
+    // MARK: 电量和存储
 
-            EditorialCard(padding: 16) {
-                let used = Double(Int(info.totalKB) - Int(info.freeKB))
-                let total = Double(max(info.totalKB, 1))
-                let frac = min(max(used / total, 0), 1)
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("RECORDER STORAGE")
-                            .font(BeanTheme.sectionKicker).tracking(0.8).foregroundStyle(BeanTheme.inkSecondary)
-                        Spacer()
-                        Text("\(bytes(used)) / \(bytes(total))")
-                            .font(.caption.monospacedDigit()).foregroundStyle(BeanTheme.inkSecondary)
-                    }
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(BeanTheme.well)
-                            Capsule().fill(frac > 0.85 ? BeanTheme.signal : BeanTheme.slate)
-                                .frame(width: max(8, geo.size.width * frac))
-                        }
-                    }
-                    .frame(height: 7)
-                    HStack(spacing: 12) {
-                        Text("Firmware \(info.firmware)")
-                        Text("·")
-                        Text("Case \(info.caseFirmware)")
-                    }
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(BeanTheme.inkTertiary)
-                }
-            }
+    private func gauges(_ info: DeviceInfo) -> some View {
+        VStack(spacing: 0) {
+            recorderGauge(info)
+            caseGauge(info)
+            storageGauge(info)
         }
     }
 
-    private func batteryCard(title: String, level: Int?, charging: Bool, subtitle: String?, tint: Color) -> some View {
-        EditorialCard(padding: 16) {
-            HStack(spacing: 12) {
-                ZStack {
-                    Circle().stroke(BeanTheme.well, lineWidth: 5)
-                    Circle()
-                        .trim(from: 0, to: CGFloat(level ?? 0) / 100.0)
-                        .stroke((level ?? 100) <= 20 ? BeanTheme.signal : tint, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                    if charging {
-                        Image(systemName: "bolt.fill")
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(tint)
-                    }
-                }
-                .frame(width: 36, height: 36)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.caption).foregroundStyle(BeanTheme.inkSecondary)
-                    Text(level.map { "\($0)%" } ?? "–")
-                        .font(.headline.monospacedDigit())
-                        .foregroundStyle(BeanTheme.ink)
-                    if let subtitle {
-                        Text(subtitle)
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(BeanTheme.inkTertiary)
-                    }
-                }
-            }
-        }
+    private func recorderGauge(_ info: DeviceInfo) -> BeanGauge {
+        let level = device.battery ?? info.micBattery
+        let charging = device.isInCase ?? info.micCharging
+        let hours = BatteryHealthPolicy.estimatedRecordingHours(batteryPercent: level)
+        let note: String? = charging
+            ? String(localized: "Charging")
+            : hours.map { String(localized: "About \(String(format: "%.1f", $0)) hr of recording") }
+        return BeanGauge(title: "Recorder", note: note, level: level)
     }
 
-    // MARK: - 24/7 Health & Hardware Check
-
-    private func healthCheckSection(_ info: DeviceInfo) -> some View {
-        let colorLabel: String = {
-            switch info.deviceColor {
-            case .white: return String(localized: "Pearl White")
-            case .black: return String(localized: "Obsidian Black")
-            case .other(let v): return String(localized: "Edition #\(v)")
-            case nil: return String(localized: "Unknown")
-            }
-        }()
-        let shortAutoOff = info.autoPowerOffEnabled == true && (info.autoPowerOffLevel ?? 0) <= 1
-        let freeRatio = Double(info.freeKB) / Double(max(info.totalKB, 1))
-        let lowStorage = info.totalKB > 0 && freeRatio < 0.15
-
-        return VStack(alignment: .leading, spacing: 8) {
-            SectionKicker(title: "24/7 health & hardware")
-            EditorialCard(padding: 0) {
-                VStack(spacing: 0) {
-                    healthRow(icon: "circle.lefthalf.filled", title: String(localized: "Finish"), value: colorLabel, tint: BeanTheme.inkSecondary)
-                    Divider().padding(.leading, 48)
-                    healthRow(
-                        icon: "power.circle",
-                        title: String(localized: "Auto power-off"),
-                        value: info.autoPowerOffEnabled == false
-                            ? String(localized: "Off")
-                            : (shortAutoOff ? String(localized: "Short timer") : String(localized: "Level \(info.autoPowerOffLevel ?? 0)")),
-                        tint: shortAutoOff ? BeanTheme.ochre : BeanTheme.sage
-                    )
-                    if shortAutoOff {
-                        Text("Tip: Extend auto power-off in the vendor app so idle wearing won’t disconnect.")
-                            .font(.caption2)
-                            .foregroundStyle(BeanTheme.ochre)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 16)
-                            .padding(.bottom, 10)
-                    }
-                    Divider().padding(.leading, 48)
-                    healthRow(
-                        icon: "light.beacon.max",
-                        title: String(localized: "Pickup LED"),
-                        value: info.pickupIndicatorOn == nil ? "–" : (info.pickupIndicatorOn == true ? String(localized: "On") : String(localized: "Off (stealth)")),
-                        tint: info.pickupIndicatorOn == false ? BeanTheme.slate : BeanTheme.inkSecondary
-                    )
-                    Divider().padding(.leading, 48)
-                    healthRow(
-                        icon: "case.fill",
-                        title: String(localized: "Case LED"),
-                        value: info.caseIndicatorOn == nil ? "–" : (info.caseIndicatorOn == true ? String(localized: "On") : String(localized: "Off")),
-                        tint: BeanTheme.inkSecondary
-                    )
-                    if lowStorage {
-                        Divider().padding(.leading, 48)
-                        healthRow(
-                            icon: "exclamationmark.triangle.fill",
-                            title: String(localized: "Storage"),
-                            value: String(localized: "Low (\(Int(freeRatio * 100))% free)"),
-                            tint: BeanTheme.signal
-                        )
-                    }
-                }
-            }
-        }
+    private func caseGauge(_ info: DeviceInfo) -> BeanGauge {
+        let level = device.caseBattery ?? info.caseBattery
+        let charging = (device.isInCase ?? info.micCharging) && (device.caseCharging ?? info.caseCharging)
+        let note: String? = charging
+            ? String(localized: "Charging")
+            : level.map { String(localized: "About \(Int(round(Double($0) / 100.0 * 24))) hr in reserve") }
+        return BeanGauge(title: "Charging case", note: note, level: level)
     }
 
-    private func healthRow(icon: String, title: String, value: String, tint: Color) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.subheadline)
-                .foregroundStyle(tint)
-                .frame(width: 22)
-            Text(title)
-                .font(.subheadline)
-                .foregroundStyle(BeanTheme.ink)
-            Spacer()
-            Text(value)
-                .font(.caption.weight(.medium))
-                .foregroundStyle(tint == BeanTheme.inkSecondary ? BeanTheme.inkSecondary : tint)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-    }
-
-    // MARK: - Sync Controls Card
-
-    private var syncControlsCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionKicker(title: "Transfer & sync")
-            EditorialCard(padding: 16) {
-                VStack(alignment: .leading, spacing: 12) {
-                    if case let .downloading(_, done, total, f, kbps) = library.sync {
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                Text("Downloading \(done + 1) of \(total)")
-                                    .font(.subheadline.weight(.semibold))
-                                Spacer()
-                                Text(String(format: "%.0f KB/s", kbps))
-                                    .font(.caption.monospacedDigit()).foregroundStyle(BeanTheme.inkSecondary)
-                            }
-                            ProgressView(value: f).tint(BeanTheme.slate)
-                        }
-                    } else if case let .failed(why) = library.sync {
-                        Label(why, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(BeanTheme.signal)
-                    }
-
-                    Button {
-                        Task { await library.syncAll() }
-                    } label: {
-                        Label("Sync over Bluetooth", systemImage: "arrow.triangle.2.circlepath")
-                            .font(.subheadline.weight(.medium))
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.glass)
-                    .disabled(!device.isReady || isActivelySyncing || pending.isEmpty)
-
-                    if let bt = library.pendingSyncSeconds, !pending.isEmpty {
-                        Text("Estimated ~\(DeviceTab.minutes(bt)) over Bluetooth.")
-                            .font(.caption)
-                            .foregroundStyle(BeanTheme.inkSecondary)
-                    } else {
-                        Text("Sync starts automatically over Bluetooth whenever you place the bean back in its charging case.")
-                            .font(.caption)
-                            .foregroundStyle(BeanTheme.inkSecondary)
-                    }
-                }
-            }
-        }
-    }
-
-    // MARK: - On-Bean Recordings
-
-    private var onBeanRecordingsCard: some View {
-        let onDevice = library.recordings.filter { $0.onDevice && !$0.isDictation }
-        return VStack(alignment: .leading, spacing: 8) {
-            SectionKicker(title: "On recorder", trailing: onDevice.isEmpty ? nil : "\(onDevice.count)")
-            EditorialCard(padding: 16) {
-                if onDevice.isEmpty {
-                    Text("No recordings currently stored on the bean.")
-                        .font(.subheadline)
-                        .foregroundStyle(BeanTheme.inkSecondary)
-                } else {
-                    VStack(spacing: 0) {
-                        ForEach(Array(onDevice.prefix(8).enumerated()), id: \.element.id) { idx, r in
-                            if idx > 0 { Divider().padding(.vertical, 10) }
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(r.start.formatted(date: .abbreviated, time: .shortened))
-                                        .font(.subheadline.weight(.medium))
-                                        .foregroundStyle(BeanTheme.ink)
-                                    Text(LibraryStore.clock(r.duration))
-                                        .font(.caption.monospacedDigit())
-                                        .foregroundStyle(BeanTheme.inkSecondary)
-                                }
-                                Spacer()
-                                Image(systemName: r.downloaded ? "checkmark.circle.fill" : "arrow.down.circle")
-                                    .foregroundStyle(r.downloaded ? BeanTheme.sage : BeanTheme.inkTertiary)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // MARK: - Utilities
-
-    private var utilitiesCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionKicker(title: "Hardware tools")
-            EditorialCard(padding: 0) {
-                VStack(spacing: 0) {
-                    Button { showFindBean = true } label: {
-                        HStack {
-                            Label("Find my bean", systemImage: "dot.radiowaves.left.and.right")
-                                .foregroundStyle(BeanTheme.ink)
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(BeanTheme.inkTertiary)
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 14)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-
-                    Divider().padding(.leading, 48)
-
-                    Button { showBinding = true } label: {
-                        HStack {
-                            Label("Firmware binding key", systemImage: "key")
-                                .foregroundStyle(BeanTheme.ink)
-                            Spacer()
-                            if device.bindingRequired {
-                                Text("Required").font(.caption.weight(.semibold)).foregroundStyle(BeanTheme.ochre)
-                            } else if BindingCredentials.exists() {
-                                Text("Installed").font(.caption).foregroundStyle(BeanTheme.inkSecondary)
-                            }
-                            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(BeanTheme.inkTertiary)
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 14)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-
-                    if started, !Flavor.isDemo {
-                        Divider().padding(.leading, 48)
-                        Button(role: .destructive) { confirmForget = true } label: {
-                            HStack {
-                                Label("Forget this recorder", systemImage: "trash")
-                                    .foregroundStyle(BeanTheme.signal)
-                                Spacer()
-                            }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 14)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-        }
+    private func storageGauge(_ info: DeviceInfo) -> BeanGauge {
+        let used = Double(Int(info.totalKB) - Int(info.freeKB))
+        let total = Double(max(info.totalKB, 1))
+        return BeanGauge(title: "Recorder storage",
+                         note: String(localized: "\(bytes(total)) total"),
+                         value: bytes(used),
+                         fraction: min(max(used / total, 0), 1))
     }
 
     private func bytes(_ kb: Double) -> String {
-        ByteCountFormatter.string(fromByteCount: Int64(kb * 1024), countStyle: .file)
+        StorageView.size(Int64(kb * 1024))
+    }
+
+    // MARK: 同步和工具
+
+    private var card: some View {
+        BeanSettingsGroup {
+            BeanSyncRow(library: library, pendingCount: pending.count, busy: isActivelySyncing,
+                        ready: device.isReady) {
+                hapticCount += 1
+                Task { await library.syncAll() }
+            }
+            BeanHairline()
+            Button { showFindBean = true } label: {
+                BeanSettingsRow("Find my recorder")
+            }
+            .buttonStyle(.plain)
+            BeanHairline()
+            link(.onRecorder, BeanSettingsRow("On the recorder", value: "\(onRecorder.count)"))
+            BeanHairline()
+            link(.binding, BeanSettingsRow("Binding key", value: bindingSummary))
+            if let info = device.info {
+                BeanHairline()
+                link(.hardware, BeanSettingsRow("Appearance, lights and firmware",
+                                                value: BeanHardwareView.finishName(info.deviceColor)))
+            }
+        }
+    }
+
+    private var bindingSummary: String? {
+        if device.bindingRequired { return String(localized: "Required") }
+        // 截图用：按启动参数打开的演示当作装好了
+        let installed = Flavor.launchedWithDemoArg || BindingCredentials.exists()
+        return installed ? String(localized: "Installed") : nil
+    }
+
+    private func link(_ page: Page, _ row: BeanSettingsRow) -> some View {
+        NavigationLink(value: page) { row }
+            .buttonStyle(.plain)
+    }
+
+    private var forgetButton: some View {
+        Button {
+            confirmForget = true
+        } label: {
+            Text("Forget this recorder")
+                .font(BeanTheme.body.weight(.medium))
+                .foregroundStyle(BeanTheme.signalText)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .confirmationDialog("Forget this recorder?", isPresented: $confirmForget, titleVisibility: .visible) {
+            Button("Forget", role: .destructive) { device.forget() }
+        } message: {
+            Text("OpenBean scans for a recorder again next time it connects. Keep it out of its case and near this iPhone.")
+        }
     }
 }

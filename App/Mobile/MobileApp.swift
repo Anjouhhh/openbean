@@ -32,6 +32,7 @@ final class MobileModel {
         if Flavor.isDemo {
             models.demoSet(.ready)
             applyDemoScenario()
+            if LiveActivityManager.demoRequested { LiveActivityManager.shared.attach(self) }
             return
         }
         sanitizeLegacyPreferences()
@@ -117,7 +118,8 @@ final class MobileModel {
         }
     }
 
-    /// 演示场景：启动参数 -demoState wearing|recording|inCase|syncing|authRequired|onboarding
+    /// 演示场景：启动参数 -demoState wearing|recording|inCase|syncing|disconnected|connecting|playing|authRequired|onboarding|beanSheet|whiteHealth|liveListen|findBean，
+    /// 设置页 -settingsScreen privacy|model|speech|journal|words|voice|aiService|storage|binding|about|licences|root
     private func applyDemoScenario() {
         let scenario = UserDefaults.standard.string(forKey: "demoState") ?? "wearing"
         switch scenario {
@@ -160,10 +162,10 @@ final class MobileModel {
             MobileRouter.shared.showBeanSheet = true
         case "liveListen":
             device.demoApply(state: .ready, info: DemoData.info(battery: 78, charging: false, caseBattery: 92, recording: true),
-                             activity: .idle, recordingAge: 245)
+                             activity: .idle, recordingAge: 870)
             MobileRouter.shared.showLiveListen = true
         case "findBean":
-            device.demoApply(state: .ready, info: DemoData.info(battery: 72, charging: false, caseBattery: 85, recording: false, color: 1),
+            device.demoApply(state: .ready, info: DemoData.info(battery: 72, charging: false, caseBattery: 85, recording: false),
                              activity: .idle)
             MobileRouter.shared.showFindBean = true
         default:

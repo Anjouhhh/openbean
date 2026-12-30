@@ -5,29 +5,42 @@ import OpenBeanVoice
 import SwiftUI
 import UIKit
 
-/// 一条录音：信息、摘要卡片、重点标记、按段落的转写（点句子从那里播，正在播的那句标亮并跟着滚动），底部是播放器
+/// 一条录音：标题和时间，摘要 / 全文 / 我的 AI 三段，底部是播放器。
+/// 全文里点一句从那里播，正在播的那句标亮并跟着滚动
+///
+/// 演示数据的启动参数：`-detailSegment summary|transcript|ai`、`-demoSpeakers YES`、`-aiDemo …`（见 MyAIDemo）
 struct RecordingDetail: View {
+    enum Segment: String, Hashable { case summary, transcript, ai }
     private enum PendingAIAction { case summarize, polish }
+    private enum Sheet: Identifiable {
+        case onDeviceSetup, compose, service
+        var id: Self { self }
+    }
 
     let library: LibraryStore
     let id: UInt32
     /// 从搜索点进来：转写里标出这个词，并滚到第一处
     var query = ""
 
+    /// nil：还没点过分段控件，用进来时该看的那一段
+    @State private var picked: Segment?
+    @State private var sheet: Sheet?
     @State private var renaming = false
     @State private var newTitle = ""
     @State private var confirmDelete = false
     @State private var follow = true
     @State private var scrolledToHit = false
     @State private var showPolished = false
-    @State private var showingAISetup = false
-    @State private var showingManualCloud = false
-    @State private var manualCloudSaved: ManualCloudSavedResult?
-    @State private var confirmDeleteManualCloud = false
     @State private var pendingAIAction: PendingAIAction?
     @State private var editingSpeaker: Int?
     @State private var speakerDraft = ""
-    @State private var copiedBanner: String?
+    @State private var toast: String?
+    @State private var service = AIService()
+    @State private var saved: ManualCloudSavedResult?
+    @State private var latest: ManualCloudSavedResult?
+    @State private var confirmDeleteSaved = false
+    @State private var confirmDiscardLatest = false
+    @State private var demoShown = false
     @Environment(\.dismiss) private var dismiss
 
     private var playback: Playback { Playback.shared }
@@ -43,72 +56,197 @@ struct RecordingDetail: View {
     }
 
     private func content(_ r: Recording) -> some View {
-        let segs = r.transcribed ? library.transcript(r.id) : []
+        let segs = transcript(r)
         // 每句显示的文字（干净版或原文，跟着设置）；下标和 segs 一一对应
         let shown = r.transcribed ? library.readingLines(r.id) : []
         let marks = r.downloaded ? library.marks(r.id) : []
-        let fieldNotes = library.fieldNotes(r.id)
-        let active = playback.id == r.id
-        let current = active && (playback.playing || playback.time > 0) ? Self.segment(at: playback.time, in: segs) : nil
         let sections = TranscriptLayout(segs, conversations: r.transcribed ? library.conversations.conversations(r.id) : [])
-        return ScrollViewReader { proxy in
-            List {
-                header(r)
-                SummaryCard(library: library, recording: r)
-                if let saved = manualCloudSaved { manualCloudSavedSection(r, saved: saved) }
-                if !fieldNotes.isEmpty { fieldNotesSection(r, notes: fieldNotes) }
-                if !marks.isEmpty { marksSection(r, marks: marks, segs: segs, shown: shown) }
-                transcriptSection(r, segs: segs, shown: shown, sections: sections, marks: marks, current: current)
-            }
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
-            .background(BeanTheme.canvas.ignoresSafeArea())
-            .scrollEdgeEffectStyle(.soft, for: .all)
-            .environment(\.openURL, OpenURLAction { url in handle(url, segs: segs) })
-            .onChange(of: current.flatMap { sections.paragraph(containing: $0) }) { _, p in
-                guard follow, playback.playing, let p else { return }
-                withAnimation(.easeInOut(duration: 0.35)) { proxy.scrollTo(ParagraphID(index: p), anchor: .center) }
+        let selected = picked ?? initialSegment(segs)
+        return page(r, segs: segs, shown: shown, marks: marks, sections: sections, selected: selected)
+            .navigationTitle(library.listTitle(r))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(removing: .title)
+            .toolbar(.hidden, for: .tabBar)
+            .toolbar { toolbar(r) }
+            .onAppear {
+                if Playback.hasAudio(r) { playback.open(r, library: library) }
+                demoPlay(r)
             }
             .task(id: r.id) {
-                manualCloudSaved = ManualCloudResultStore.load(in: library.folder(r.id))
-                scrollToHit(segs: segs, sections: sections, proxy: proxy)
+                saved = ManualCloudResultStore.load(in: library.folder(r.id))
+                refreshService()
+                await showDemoAI(segs: segs, shown: shown)
             }
+            .sheet(item: $sheet, onDismiss: { refreshService() }) { which in
+                sheetContent(which, r: r, segs: segs, shown: shown)
+            }
+            .modifier(RecordingDialogs(
+                renaming: $renaming, newTitle: $newTitle, onRename: { rename(r) },
+                confirmDelete: $confirmDelete, deleteMessage: DeleteText.message([r], heart: heart), onDelete: { delete(r) },
+                editingSpeaker: $editingSpeaker, speakerDraft: $speakerDraft,
+                onSpeakerName: { library.setSpeakerName(r.id, speaker: $0, name: speakerDraft) }
+            ))
+            .confirmationDialog("Delete saved AI result?", isPresented: $confirmDeleteSaved, titleVisibility: .visible) {
+                Button("Delete", role: .destructive) { deleteSaved(r) }
+            } message: {
+                Text("Removes only the saved AI result from this recording's folder. Your transcript and audio are unchanged.")
+            }
+            .confirmationDialog("Discard this result?", isPresented: $confirmDiscardLatest, titleVisibility: .visible) {
+                Button("Discard", role: .destructive) { latest = nil }
+            } message: {
+                Text("It hasn't been saved. Getting it again means sending the text again.")
+            }
+    }
+
+    private func page(_ r: Recording, segs: [TranscriptSegment], shown: [String], marks: [Double],
+                      sections: TranscriptLayout, selected: Segment) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    DetailHeader(title: library.listTitle(r),
+                                 facts: DetailHeader.facts(from: r.start, to: r.start.addingTimeInterval(r.duration)))
+                    notices(r)
+                    BeanSegmentedControl(
+                        selection: Binding(get: { selected }, set: { picked = $0 }),
+                        options: [Segment.summary, .transcript, .ai],
+                        title: { Self.title($0) }
+                    )
+                    .padding(.top, 16)
+                    segmentContent(r, segs: segs, shown: shown, marks: marks, sections: sections, selected: selected)
+                }
+                .padding(.horizontal, BeanTheme.pageMargin)
+                .padding(.top, 6)
+                .padding(.bottom, 24)
+            }
+            .background(BeanTheme.canvas.ignoresSafeArea())
+            .background {
+                PlaybackFollower(recording: r.id, segs: segs, sections: sections,
+                                 active: follow && selected == .transcript && !showPolished, proxy: proxy)
+            }
+            .tint(BeanTheme.accent)
+            .scrollEdgeEffectStyle(.soft, for: .all)
+            .environment(\.openURL, OpenURLAction { url in seek(url, segs: segs) })
+            .task(id: selected) { await scrollToHit(segs: segs, sections: sections, selected: selected, proxy: proxy) }
             .safeAreaInset(edge: .bottom) {
-                if Playback.hasAudio(r) {
-                    PlayerBar(recording: r, marks: marks, follow: $follow)
-                        .padding(.horizontal)
-                        .padding(.bottom, 6)
+                VStack(spacing: 8) {
+                    if let toast { DetailToast(text: toast) }
+                    if Playback.hasAudio(r) {
+                        RecordingPlayer(library: library, recording: r, marks: marks,
+                                        inTranscript: selected == .transcript, follow: $follow)
+                    }
                 }
             }
-        }
-        .navigationTitle(library.listTitle(r))
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar { toolbar(r) }
-        .onAppear {
-            if Playback.hasAudio(r) { playback.open(r, library: library) }
-            demoPlay(r)
-        }
-        .alert("Rename recording", isPresented: $renaming) {
-            TextField("Title", text: $newTitle)
-            Button("Cancel", role: .cancel) {}
-            Button("Save") {
-                let t = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-                library.rename(r.id, to: t)
-                if let r = recording { playback.retitle(r) }
+            .task(id: toast) {
+                guard let message = toast else { return }
+                UIAccessibility.post(notification: .announcement, argument: message)
+                try? await Task.sleep(for: .seconds(2.5))
+                if !Task.isCancelled { toast = nil }
             }
-        } message: {
-            Text("Leave it empty to show the date and time.")
         }
-        .confirmationDialog("Delete this recording from this iPhone?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                playback.forget([r.id])
-                library.deleteLocal(r.id)
-                dismiss()
+    }
+
+    private static func title(_ segment: Segment) -> String {
+        switch segment {
+        case .summary: return String(localized: "Summary")
+        case .transcript: return String(localized: "Transcript")
+        case .ai: return String(localized: "My AI")
+        }
+    }
+
+    @ViewBuilder
+    private func segmentContent(_ r: Recording, segs: [TranscriptSegment], shown: [String], marks: [Double],
+                                sections: TranscriptLayout, selected: Segment) -> some View {
+        switch selected {
+        case .summary:
+            SummarySegment(library: library, recording: r, segs: segs, shown: shown, marks: marks,
+                           onSummarize: { summarize(r) },
+                           onTranscribe: { transcribe(r) },
+                           onPlay: { play(r, from: $0) })
+                .padding(.top, 20)
+        case .transcript:
+            RecordingTranscript(library: library, recording: r, segs: segs, shown: shown, sections: sections,
+                                marks: marks, query: query, showPolished: $showPolished,
+                                onEditSpeaker: { speaker in
+                                    speakerDraft = library.speakerNames(r.id)[speaker] ?? ""
+                                    editingSpeaker = speaker
+                                },
+                                onPlay: { play(r, from: $0) },
+                                onPolish: { polish(r) },
+                                onTranscribe: { transcribe(r) },
+                                onCopy: { copy($0, message: $1) })
+        case .ai:
+            aiSegment(r, segs: segs, shown: shown)
+                .padding(.top, 28)
+        }
+    }
+
+    private func aiSegment(_ r: Recording, segs: [TranscriptSegment], shown: [String]) -> some View {
+        let text = segs.isEmpty ? "" : Self.manualCloudTranscript(segs: segs, shown: shown)
+        return MyAISegment(
+            service: service,
+            characterCount: text.trimmingCharacters(in: .whitespacesAndNewlines).count,
+            transcribed: r.transcribed,
+            transcribing: library.transcribing[r.id],
+            canTranscribe: r.downloaded && !r.audioRemoved,
+            saved: saved,
+            latest: latest,
+            onReview: { sheet = .compose },
+            onChooseService: { sheet = .service },
+            onTranscribe: { transcribe(r) },
+            onSave: { saveLatest(r) },
+            onDiscardLatest: { confirmDiscardLatest = true },
+            onDeleteSaved: { confirmDeleteSaved = true },
+            onCopy: { copy($0, message: String(localized: "Copied AI result")) }
+        )
+    }
+
+    // MARK: 状态提示
+
+    @ViewBuilder
+    private func notices(_ r: Recording) -> some View {
+        if r.audioRemoved, let at = r.audioDeletedAt {
+            DetailNotice(
+                systemImage: "waveform.slash",
+                text: String(localized: "Audio removed on \(at.formatted(date: .abbreviated, time: .omitted)) under Heart mode's audio retention. The transcript and summary are kept.")
+            )
+            .padding(.top, 14)
+        }
+        if !r.downloaded {
+            downloadNotice(r)
+                .padding(.top, 14)
+        }
+    }
+
+    private func downloadNotice(_ r: Recording) -> some View {
+        var progress: Double?
+        var detail = String(localized: "About \(BeanFormat.duration(library.downloadSeconds(r))) over Bluetooth.")
+        switch library.sync {
+        case let .downloading(current, _, _, fraction, _) where current == r.id:
+            progress = fraction
+        case let .failed(message):
+            detail = message
+        default:
+            break
+        }
+        return DetailNotice(systemImage: "arrow.down.circle",
+                            text: String(localized: "This recording is still on your recorder."),
+                            detail: progress == nil ? detail : nil) {
+            if let progress {
+                DetailProgress(label: "Downloading from the recorder…", value: progress)
+            } else {
+                Button("Download over Bluetooth") { Task { await library.syncAll(ids: [r.id]) } }
+                    .buttonStyle(.beanPrimary(compact: true))
+                    .disabled(Flavor.isFake || !library.recorderIdle)
             }
-        } message: {
-            Text(DeleteText.message([r], heart: heart))
         }
-        .sheet(isPresented: $showingAISetup) {
+    }
+
+    // MARK: 弹出的页面
+
+    @ViewBuilder
+    private func sheetContent(_ which: Sheet, r: Recording, segs: [TranscriptSegment], shown: [String]) -> some View {
+        switch which {
+        case .onDeviceSetup:
             MobileQuickAISetupSheet(
                 settings: library.settings,
                 onConfigured: {
@@ -124,357 +262,38 @@ struct RecordingDetail: View {
                     pendingAIAction = nil
                 },
                 onCopyForAI: {
-                    UIPasteboard.general.string = library.markdown(r.id)
-                    copiedBanner = String(localized: "Copied for AI")
+                    copy(library.markdown(r.id), message: String(localized: "Copied for AI"))
                 }
             )
-        }
-        .sheet(isPresented: $showingManualCloud) {
+        case .compose:
             ManualCloudView(
-                recordingFolder: library.folder(r.id),
                 initialTranscript: Self.manualCloudTranscript(segs: segs, shown: shown),
-                onSavedResultChanged: {
-                    manualCloudSaved = ManualCloudResultStore.load(in: library.folder(r.id))
+                onResult: {
+                    latest = $0
+                    picked = .ai
                 }
             )
-        }
-        .confirmationDialog(
-            ManualCloudCopy.pick("删除本地保存的 AI 整理结果？", "Delete saved AI result?"),
-            isPresented: $confirmDeleteManualCloud,
-            titleVisibility: .visible
-        ) {
-            Button(ManualCloudCopy.pick("删除", "Delete"), role: .destructive) {
-                try? ManualCloudResultStore.delete(in: library.folder(r.id))
-                manualCloudSaved = nil
-            }
-            Button(ManualCloudCopy.pick("取消", "Cancel"), role: .cancel) {}
-        } message: {
-            Text(ManualCloudCopy.pick(
-                "仅删除此录音文件夹中保存的 AI 整理结果，不影响原始转写和音频。",
-                "Removes only the saved AI result from this recording's folder. Your transcript and audio are unchanged."
-            ))
-        }
-        .alert("Rename speaker", isPresented: Binding(
-            get: { editingSpeaker != nil },
-            set: { if !$0 { editingSpeaker = nil } }
-        )) {
-            TextField(
-                editingSpeaker == 0 ? String(localized: "Me") : String(localized: "Speaker \(editingSpeaker ?? 1)"),
-                text: $speakerDraft
-            )
-            Button("Cancel", role: .cancel) { editingSpeaker = nil }
-            Button("Save") {
-                if let sp = editingSpeaker {
-                    library.setSpeakerName(r.id, speaker: sp, name: speakerDraft)
-                }
-                editingSpeaker = nil
-            }
+        case .service:
+            AIServiceSheet()
         }
     }
 
-    // MARK: 头部
+    // MARK: 动作
 
-    private func header(_ r: Recording) -> some View {
-        Section {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(library.listTitle(r)).font(BeanTheme.editorialHeading).foregroundStyle(BeanTheme.ink)
-                    .accessibilityAddTraits(.isHeader)
-                Text("\(r.start.formatted(date: .complete, time: .shortened)) · \(LibraryStore.clock(r.duration))")
-                    .font(.subheadline).foregroundStyle(.secondary)
-                FlowLayout(spacing: 6) {
-                    SourceBadge(source: r.recordingSource)
-                    StatusBadge(library: library, recording: r, heart: heart)
-                    if r.audioRemoved { Chip(text: Text("Transcript only"), icon: "waveform.slash") }
-                }
-            }
-            .padding(.vertical, 4)
-            if r.audioRemoved, let at = r.audioDeletedAt {
-                Label {
-                    Text("Audio removed on \(at.formatted(date: .abbreviated, time: .omitted)) under Heart mode's audio retention. The transcript and summary are kept.")
-                } icon: {
-                    Image(systemName: "waveform.slash")
-                }
-                .font(.callout).foregroundStyle(.secondary)
-            }
-            if !r.downloaded {
-                Label(DeviceWord.pick(heart, "This recording is still on your Heart bean.", "This recording is still on your recorder."),
-                      systemImage: "arrow.down.circle")
-                    .foregroundStyle(.secondary)
-                Button("Download over Bluetooth") { Task { await library.syncAll(ids: [r.id]) } }
-                    .disabled(Flavor.isFake || !library.recorderIdle)
-                Text("About \(SyncStatusText.minutes(library.downloadSeconds(r))) over Bluetooth.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
+    private func summarize(_ r: Recording) {
+        if library.notes.backend == nil {
+            pendingAIAction = .summarize
+            sheet = .onDeviceSetup
+        } else {
+            library.notes.summarize(r.id)
         }
     }
 
-    // MARK: 我的 AI 整理（本机保存）
-
-    private func manualCloudSavedSection(_ r: Recording, saved: ManualCloudSavedResult) -> some View {
-        Section {
-            VStack(alignment: .leading, spacing: 10) {
-                Text(verbatim: saved.text)
-                    .font(BeanTheme.editorialBody)
-                    .lineSpacing(6)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Text(verbatim: "\(saved.model) · \(saved.endpointHost) · \(saved.savedAt.formatted(date: .abbreviated, time: .shortened))")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                HStack(spacing: 12) {
-                    Button {
-                        UIPasteboard.general.string = saved.text
-                        copiedBanner = ManualCloudCopy.pick("已复制 AI 整理结果", "Copied AI result")
-                    } label: {
-                        Label(ManualCloudCopy.pick("复制", "Copy"), systemImage: "doc.on.doc")
-                            .font(.caption.weight(.medium))
-                    }
-                    .buttonStyle(.borderless)
-                    if r.transcribed, !library.transcript(r.id).isEmpty {
-                        Button {
-                            showingManualCloud = true
-                        } label: {
-                            Label(ManualCloudCopy.entryButtonTitle(), systemImage: "paperplane")
-                                .font(.caption.weight(.medium))
-                        }
-                        .buttonStyle(.borderless)
-                    }
-                    Spacer()
-                    Button(role: .destructive) {
-                        confirmDeleteManualCloud = true
-                    } label: {
-                        Label(ManualCloudCopy.pick("删除", "Delete"), systemImage: "trash")
-                            .font(.caption.weight(.medium))
-                    }
-                    .buttonStyle(.borderless)
-                }
-            }
-            .padding(.vertical, 4)
-        } header: {
-            Text(ManualCloudCopy.savedSectionTitle())
-        }
-    }
-
-    // MARK: 现场笔记
-
-    private func fieldNotesSection(_ r: Recording, notes: [FieldNote]) -> some View {
-        Section {
-            ForEach(notes) { note in
-                Button {
-                    if Playback.hasAudio(r) {
-                        playback.open(r, library: library)
-                        playback.play(from: max(note.offsetSeconds - 2, 0))
-                    }
-                } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Image(systemName: "note.text").foregroundStyle(BeanTheme.slate)
-                        Text(LibraryStore.clock(note.offsetSeconds))
-                            .font(.subheadline.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                        Text(note.text)
-                            .foregroundStyle(.primary)
-                            .lineLimit(3)
-                    }
-                }
-                .disabled(!Playback.hasAudio(r))
-            }
-        } header: {
-            Text("Field notes")
-        } footer: {
-            Text("Notes jotted down during live captions. Tap one to play from just before it.")
-        }
-    }
-
-    // MARK: 重点标记
-
-    private func marksSection(_ r: Recording, marks: [Double], segs: [TranscriptSegment], shown: [String]) -> some View {
-        Section {
-            ForEach(marks, id: \.self) { m in
-                Button {
-                    if Playback.hasAudio(r) {
-                        let start = MarkPlacement.playbackStart(for: m, spans: segs.map { ($0.start, $0.end) })
-                        playback.open(r, library: library)
-                        playback.play(from: start)
-                    }
-                } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Image(systemName: "flag.fill").foregroundStyle(.orange)
-                        Text(LibraryStore.clock(m)).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
-                        if let i = MarkPlacement.line(for: m, spans: segs.map { ($0.start, $0.end) }) {
-                            // 干净版里这句空了（整句是语气词）就显示原文
-                            Text(i < shown.count && !shown[i].isEmpty ? shown[i] : segs[i].text).lineLimit(2).foregroundStyle(.primary)
-                        }
-                    }
-                }
-                .disabled(!Playback.hasAudio(r))
-            }
-        } header: {
-            Text("Marks")
-        } footer: {
-            Text(DeviceWord.pick(heart, "Moments you marked on the Heart bean while recording. Tap one to play from a few seconds before it.",
-                                 "Moments you marked on the recorder while recording. Tap one to play from a few seconds before it."))
-        }
-    }
-
-    // MARK: 转写
-
-    @ViewBuilder
-    private func transcriptSection(_ r: Recording, segs: [TranscriptSegment], shown: [String], sections: TranscriptLayout,
-                                   marks: [Double], current: Int?) -> some View {
-        let polished = library.notes.polished(r.id)
-        let polishing = library.notes.polishing[r.id]
-        let polishError = library.notes.polishErrors[r.id]
-        let hasSpeakers = segs.contains { $0.speaker != nil }
-        let isDiarizing = library.speakers.diarizing.contains(r.id)
-        Section {
-            if let p = library.transcribing[r.id] {
-                ProgressView(value: p) { Text("Transcribing on this iPhone…") }
-            } else if r.transcribed {
-                if segs.isEmpty {
-                    Text("No speech found.").foregroundStyle(.secondary)
-                } else {
-                    VStack(alignment: .leading, spacing: 10) {
-                        if polished != nil {
-                            Picker("", selection: $showPolished) {
-                                Text("Transcript").tag(false)
-                                Text("Polished").tag(true)
-                            }
-                            .pickerStyle(.segmented)
-                        }
-                        if let p = polishing {
-                            ProgressView(value: max(p, 0.05)) {
-                                Label("Polishing draft…", systemImage: "sparkles")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        } else {
-                            FlowLayout(spacing: 8) {
-                                if !showPolished {
-                                    TranscriptStylePicker(settings: library.settings)
-                                }
-                                Button {
-                                    triggerPolish(r)
-                                } label: {
-                                    Label(polished == nil ? "Polish draft" : "Re-polish", systemImage: "sparkles")
-                                        .font(.caption.weight(.medium))
-                                }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
-                                Button {
-                                    showingManualCloud = true
-                                } label: {
-                                    Label(ManualCloudCopy.entryButtonTitle(), systemImage: "paperplane")
-                                        .font(.caption.weight(.medium))
-                                }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
-                                if !hasSpeakers && !r.audioRemoved && r.downloaded {
-                                    if isDiarizing {
-                                        HStack(spacing: 6) {
-                                            ProgressView().controlSize(.small)
-                                            Text("Identifying speakers…")
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
-                                        }
-                                    } else {
-                                        Button {
-                                            Task { await library.speakers.diarizeRecording(r.id) }
-                                        } label: {
-                                            Label("Identify speakers", systemImage: "person.2.wave.2")
-                                                .font(.caption.weight(.medium))
-                                        }
-                                        .buttonStyle(.bordered)
-                                        .controlSize(.small)
-                                    }
-                                }
-                            }
-                        }
-                        if let copiedBanner {
-                            Label(copiedBanner, systemImage: "checkmark")
-                                .font(.caption)
-                                .foregroundStyle(BeanTheme.sage)
-                        }
-                        if let polishError {
-                            Label(polishError, systemImage: "exclamationmark.triangle")
-                                .font(.footnote)
-                                .foregroundStyle(BeanTheme.ochre)
-                        }
-                    }
-                    .padding(.vertical, 2)
-                }
-                if showPolished, let polished {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text((try? AttributedString(markdown: polished.text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(polished.text))
-                            .font(BeanTheme.editorialBody)
-                            .lineSpacing(6)
-                            .textSelection(.enabled)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        HStack {
-                            Text("Polished with \(polished.model) · Original transcript & timestamps are unchanged.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            Spacer(minLength: 8)
-                            Button {
-                                UIPasteboard.general.string = polished.text
-                                copiedBanner = String(localized: "Copied polished draft")
-                            } label: {
-                                Label("Copy polished draft", systemImage: "doc.on.doc")
-                                    .font(.caption.weight(.medium))
-                            }
-                            .buttonStyle(.borderless)
-                        }
-                    }
-                    .padding(.vertical, 4)
-                } else {
-                    let byLine = MarkPlacement.byLine(marks, spans: segs.map { ($0.start, $0.end) })
-                    ForEach(Array(sections.paragraphs.enumerated()), id: \.offset) { k, range in
-                        let pMarks = byLine.filter { range.contains($0.key) }
-                        let texts = Array(shown[range])
-                        let turnSpeaker = hasSpeakers ? segs[range].compactMap(\.speaker).first : nil
-                        let prevTurnSpeaker = (hasSpeakers && k > 0) ? segs[sections.paragraphs[k - 1]].compactMap(\.speaker).last : nil
-                        // 干净版里整段都是语气词（又没有标记、没有小标题）时不显示这段
-                        if sections.heading(before: k) != nil || !pMarks.isEmpty || texts.contains(where: { !$0.isEmpty }) {
-                            VStack(alignment: .leading, spacing: 8) {
-                                if let c = sections.heading(before: k) { ConversationTitle(conversation: c) }
-                                if let sp = turnSpeaker, sp != prevTurnSpeaker {
-                                    MobileSpeakerChip(recordingID: r.id, speaker: sp, library: library) {
-                                        speakerDraft = library.speakerNames(r.id)[sp] ?? ""
-                                        editingSpeaker = sp
-                                    }
-                                }
-                                if !pMarks.isEmpty || texts.contains(where: { !$0.isEmpty }) {
-                                    ParagraphText(segments: Array(segs[range]), texts: texts, first: range.lowerBound,
-                                                  current: current.flatMap { range.contains($0) ? $0 : nil },
-                                                  marks: pMarks, query: query,
-                                                  wearer: library.speakers.showsMarks && !hasSpeakers)
-                                        .equatable()
-                                }
-                            }
-                            .id(ParagraphID(index: k))
-                        }
-                    }
-                }
-            } else if r.downloaded, !r.audioRemoved {
-                Text("Not transcribed yet.").foregroundStyle(.secondary)
-                Button("Transcribe now") { transcribe(r) }
-            } else if r.audioRemoved {
-                Text("No transcript, and the audio was removed.").foregroundStyle(.secondary)
-            } else {
-                Text("Sync the recording to transcribe it.").foregroundStyle(.secondary)
-            }
-        } header: {
-            Text(showPolished && polished != nil ? "Polished" : "Transcript")
-        } footer: {
-            if !showPolished, r.transcribed, !segs.isEmpty, Playback.hasAudio(r) { Text("Tap a sentence to play from there.") }
-        }
-    }
-
-    private func triggerPolish(_ r: Recording) {
+    private func polish(_ r: Recording) {
+        picked = .transcript
         if library.notes.backend == nil {
             pendingAIAction = .polish
-            showingAISetup = true
+            sheet = .onDeviceSetup
         } else {
             library.notes.polish(r.id)
             showPolished = true
@@ -484,6 +303,73 @@ struct RecordingDetail: View {
     private func transcribe(_ r: Recording) {
         if Flavor.isFake { DemoLibrary.fakeTranscribe(r.id, library: library); return }
         Task { await library.transcribe(r.id) }
+    }
+
+    private func identifySpeakers(_ r: Recording) {
+        picked = .transcript
+        Task { await library.speakers.diarizeRecording(r.id) }
+    }
+
+    private func play(_ r: Recording, from t: Double) {
+        guard Playback.hasAudio(r) else { return }
+        playback.open(r, library: library)
+        playback.play(from: t)
+    }
+
+    private func copy(_ text: String, message: String) {
+        UIPasteboard.general.string = text
+        toast = message
+    }
+
+    private func rename(_ r: Recording) {
+        library.rename(r.id, to: newTitle.trimmingCharacters(in: .whitespacesAndNewlines))
+        if let now = recording { playback.retitle(now) }
+    }
+
+    private func delete(_ r: Recording) {
+        playback.forget([r.id])
+        library.deleteLocal(r.id)
+        dismiss()
+    }
+
+    private func refreshService() {
+        service = MyAIDemo.state == .unset ? AIService() : AIService.load()
+    }
+
+    private func saveLatest(_ r: Recording) {
+        guard let latest else { return }
+        let result = ManualCloudSavedResult(text: latest.text, model: latest.model, endpointHost: latest.endpointHost,
+                                            savedAt: Date(), sentCharacterCount: latest.sentCharacterCount)
+        do {
+            try ManualCloudResultStore.save(result, in: library.folder(r.id))
+            saved = result
+            self.latest = nil
+            toast = String(localized: "Saved inside this recording folder.")
+        } catch {
+            toast = ManualCloudCopy.errorMessage(.storageFailed)
+        }
+    }
+
+    private func deleteSaved(_ r: Recording) {
+        do {
+            try ManualCloudResultStore.delete(in: library.folder(r.id))
+            saved = nil
+        } catch {
+            toast = ManualCloudCopy.errorMessage(.storageFailed)
+        }
+    }
+
+    // MARK: 文字
+
+    private func transcript(_ r: Recording) -> [TranscriptSegment] {
+        guard r.transcribed else { return [] }
+        var segs = library.transcript(r.id)
+        // 演示数据没有分过说话人：只在界面上摆几个标签，不写回
+        if Flavor.isDemo, UserDefaults.standard.bool(forKey: "demoSpeakers") {
+            let cycle = [1, 0, 1, 2, 0]
+            for i in segs.indices { segs[i].speaker = cycle[i % cycle.count] }
+        }
+        return segs
     }
 
     /// 仅提取当前录音的转写正文（不含标题、时间戳、说话人、标记、词表、音频或其他录音）
@@ -508,35 +394,31 @@ struct RecordingDetail: View {
         return preferred.isEmpty ? build(using: segs.map(\.text)) : preferred
     }
 
-    /// 点了转写里的链接：openbean-seek://<句子下标>，openbean-mark://<百分之一秒>
-    private func handle(_ url: URL, segs: [TranscriptSegment]) -> OpenURLAction.Result {
-        guard let r = recording, Playback.hasAudio(r) else { return .handled }
-        playback.open(r, library: library)
-        if url.scheme == "openbean-seek", let i = Int(url.host() ?? ""), segs.indices.contains(i) {
+    /// 点了转写里的链接：openbean-seek://<句子下标>
+    private func seek(_ url: URL, segs: [TranscriptSegment]) -> OpenURLAction.Result {
+        guard url.scheme == "openbean-seek" else { return .systemAction }
+        guard let r = recording, let i = Int(url.host() ?? ""), segs.indices.contains(i) else { return .handled }
+        if Playback.hasAudio(r) {
             follow = true
-            playback.play(from: segs[i].start)
-        } else if url.scheme == "openbean-mark", let c = Int(url.host() ?? "") {
-            let start = MarkPlacement.playbackStart(for: Double(c) / 100, spans: segs.map { ($0.start, $0.end) })
-            playback.play(from: start)
+            play(r, from: segs[i].start)
         }
         return .handled
     }
 
-    private func scrollToHit(segs: [TranscriptSegment], sections: TranscriptLayout, proxy: ScrollViewProxy) {
+    private func scrollToHit(segs: [TranscriptSegment], sections: TranscriptLayout, selected: Segment,
+                             proxy: ScrollViewProxy) async {
         let q = query.trimmingCharacters(in: .whitespaces)
-        guard !scrolledToHit, !q.isEmpty,
+        guard selected == .transcript, !scrolledToHit, !q.isEmpty,
               let i = segs.firstIndex(where: { LibraryStore.sentence($0.text, contains: q) }),
               let p = sections.paragraph(containing: i) else { return }
         scrolledToHit = true
         follow = false
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(300))
-            withAnimation { proxy.scrollTo(ParagraphID(index: p), anchor: .center) }
-        }
+        try? await Task.sleep(for: .milliseconds(300))
+        withAnimation { proxy.scrollTo(ParagraphID(index: p), anchor: .center) }
     }
 
     /// 时间 t 落在哪一句（最后一句开始时间不晚于 t 的）
-    static func segment(at t: Double, in segs: [TranscriptSegment]) -> Int? {
+    static func sentence(at t: Double, in segs: [TranscriptSegment]) -> Int? {
         var lo = 0, hi = segs.count
         while lo < hi {
             let mid = (lo + hi) / 2
@@ -555,62 +437,19 @@ struct RecordingDetail: View {
                     newTitle = r.title ?? ""
                     renaming = true
                 }
-                if library.notes.canSummarize(r) {
-                    Button(library.notes.summary(r.id) == nil ? "Summarise" : "Summarise again", systemImage: "sparkles") {
-                        if library.notes.backend == nil {
-                            pendingAIAction = .summarize
-                            showingAISetup = true
-                        } else {
-                            library.notes.summarize(r.id)
-                        }
-                    }
-                    .disabled(library.notes.summarizing[r.id] != nil)
-                }
-                if r.transcribed, !library.transcript(r.id).isEmpty {
-                    let hasPolished = library.notes.polished(r.id) != nil
-                    Button(hasPolished ? "Re-polish" : "Polish draft", systemImage: "text.badge.star") {
-                        triggerPolish(r)
-                    }
-                    .disabled(library.notes.polishing[r.id] != nil)
-                }
-                if r.downloaded, !r.audioRemoved, r.transcribed {
-                    Button("Identify speakers", systemImage: "person.2.wave.2") {
-                        Task { await library.speakers.diarizeRecording(r.id) }
-                    }
-                    .disabled(library.speakers.diarizing.contains(r.id))
-                    Button("Transcribe again", systemImage: "text.bubble") { transcribe(r) }
-                        .disabled(library.transcribing[r.id] != nil)
-                }
+                noteActions(r)
                 if r.transcribed {
                     if !library.transcript(r.id).isEmpty {
                         Button(ManualCloudCopy.entryButtonTitle(), systemImage: "paperplane") {
-                            showingManualCloud = true
+                            picked = .ai
+                            sheet = .compose
                         }
                     }
                     Button("Copy for AI", systemImage: "doc.on.doc") {
-                        UIPasteboard.general.string = library.markdown(r.id)
-                        copiedBanner = String(localized: "Copied for AI")
+                        copy(library.markdown(r.id), message: String(localized: "Copied for AI"))
                     }
                 }
-                Section("Share") {
-                    let name = library.exportName(r)
-                    ShareLink(item: MarkdownExport(name: name, text: library.markdown(r.id)),
-                              preview: SharePreview(Text(verbatim: "\(name).md"))) {
-                        Label("Transcript (Markdown)", systemImage: "doc.richtext")
-                    }
-                    .disabled(!r.transcribed)
-                    ShareLink(item: PlainTextExport(name: name, text: library.plainText(r.id)),
-                              preview: SharePreview(Text(verbatim: "\(name).txt"))) {
-                        Label("Transcript (plain text)", systemImage: "doc.plaintext")
-                    }
-                    .disabled(!r.transcribed)
-                    if Playback.hasAudio(r) {
-                        ShareLink(item: AudioExport(name: name, url: library.audioURL(r.id)),
-                                  preview: SharePreview(Text(verbatim: "\(name).ogg"))) {
-                            Label("Audio (Ogg Opus)", systemImage: "waveform")
-                        }
-                    }
-                }
+                shareSection(r)
                 Section {
                     Button("Delete from this iPhone", systemImage: "trash", role: .destructive) { confirmDelete = true }
                 }
@@ -620,6 +459,68 @@ struct RecordingDetail: View {
         }
     }
 
+    @ViewBuilder
+    private func noteActions(_ r: Recording) -> some View {
+        if library.notes.canSummarize(r) {
+            Button(library.notes.summary(r.id) == nil ? "Summarise" : "Summarise again", systemImage: "sparkles") {
+                picked = .summary
+                summarize(r)
+            }
+            .disabled(library.notes.summarizing[r.id] != nil)
+        }
+        if r.transcribed, !library.transcript(r.id).isEmpty {
+            let hasPolished = library.notes.polished(r.id) != nil
+            Button(hasPolished ? "Re-polish" : "Polish draft", systemImage: "text.badge.star") {
+                polish(r)
+            }
+            .disabled(library.notes.polishing[r.id] != nil)
+        }
+        if r.downloaded, !r.audioRemoved, r.transcribed {
+            Button("Identify speakers", systemImage: "person.2.wave.2") { identifySpeakers(r) }
+                .disabled(library.speakers.diarizing.contains(r.id))
+            Button("Transcribe again", systemImage: "text.bubble") {
+                picked = .transcript
+                transcribe(r)
+            }
+            .disabled(library.transcribing[r.id] != nil)
+        }
+    }
+
+    private func shareSection(_ r: Recording) -> some View {
+        Section("Share") {
+            let name = library.exportName(r)
+            ShareLink(item: MarkdownExport(name: name, text: library.markdown(r.id)),
+                      preview: SharePreview(Text(verbatim: "\(name).md"))) {
+                Label("Transcript (Markdown)", systemImage: "doc.richtext")
+            }
+            .disabled(!r.transcribed)
+            ShareLink(item: PlainTextExport(name: name, text: library.plainText(r.id)),
+                      preview: SharePreview(Text(verbatim: "\(name).txt"))) {
+                Label("Transcript (plain text)", systemImage: "doc.plaintext")
+            }
+            .disabled(!r.transcribed)
+            if Playback.hasAudio(r) {
+                ShareLink(item: AudioExport(name: name, url: library.audioURL(r.id)),
+                          preview: SharePreview(Text(verbatim: "\(name).ogg"))) {
+                    Label("Audio (Ogg Opus)", systemImage: "waveform")
+                }
+            }
+        }
+    }
+
+    // MARK: 演示数据
+
+    private func initialSegment(_ segs: [TranscriptSegment]) -> Segment {
+        if MyAIDemo.state != nil { return .ai }
+        if Flavor.isDemo, let s = UserDefaults.standard.string(forKey: "detailSegment").flatMap(Segment.init(rawValue:)) {
+            return s
+        }
+        let q = query.trimmingCharacters(in: .whitespaces)
+        if !q.isEmpty, segs.contains(where: { LibraryStore.sentence($0.text, contains: q) }) { return .transcript }
+        if Flavor.isDemo, UserDefaults.standard.string(forKey: "playAt") != nil { return .transcript }
+        return .summary
+    }
+
     /// 演示数据截图用：启动参数 -playAt <秒> 让详情页一打开就在那里播
     private func demoPlay(_ r: Recording) {
         guard Flavor.isFake, Playback.hasAudio(r), !playback.playing,
@@ -627,223 +528,144 @@ struct RecordingDetail: View {
         if let rate = UserDefaults.standard.string(forKey: "playRate").flatMap(Float.init) { playback.rate = rate }
         playback.play(from: t)
     }
-}
 
-struct ParagraphID: Hashable { let index: Int }
-
-/// 段落和对话段小标题：对话段对得上转写就按段分节（和 Mac 版的 TranscriptSections 同样的规则）
-struct TranscriptLayout {
-    let paragraphs: [Range<Int>]
-    private let starts: [Int: Conversation]
-
-    init(_ segs: [TranscriptSegment], conversations: [Conversation]) {
-        let valid = conversations.count > 1
-            && conversations.first?.from == 0 && conversations.last?.to == segs.count
-            && zip(conversations, conversations.dropFirst()).allSatisfy { $0.to == $1.from && $0.from < $0.to }
-        guard valid else {
-            paragraphs = TranscriptParagraphs.group(segs)
-            starts = [:]
-            return
+    /// -aiDemo：摆出「我的 AI」的各个状态。只改界面，不存不发
+    private func showDemoAI(segs: [TranscriptSegment], shown: [String]) async {
+        guard let state = MyAIDemo.state, !demoShown else { return }
+        demoShown = true
+        switch state {
+        case .unset, .ready:
+            break
+        case .result:
+            saved = MyAIDemo.savedResult(sentCharacterCount: Self.manualCloudTranscript(segs: segs, shown: shown).count)
+        case .setup, .compose, .confirm, .sending, .error:
+            try? await Task.sleep(for: .milliseconds(600)) // 等页面推进来再弹
+            sheet = state == .setup ? .service : .compose
         }
-        var paras: [Range<Int>] = [], starts: [Int: Conversation] = [:]
-        for c in conversations {
-            starts[paras.count] = c
-            paras += TranscriptParagraphs.group(Array(segs[c.from..<c.to])).map { ($0.lowerBound + c.from)..<($0.upperBound + c.from) }
-        }
-        paragraphs = paras
-        self.starts = starts
-    }
-
-    func heading(before paragraph: Int) -> Conversation? { starts[paragraph] }
-
-    func paragraph(containing segment: Int) -> Int? {
-        var lo = 0, hi = paragraphs.count
-        while lo < hi {
-            let mid = (lo + hi) / 2
-            if paragraphs[mid].upperBound <= segment { lo = mid + 1 } else { hi = mid }
-        }
-        return lo < paragraphs.count && paragraphs[lo].contains(segment) ? lo : nil
     }
 }
 
-struct ConversationTitle: View {
-    let conversation: Conversation
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            if let t = conversation.summary?.title, !t.isEmpty {
-                Text(t).font(.headline)
-            }
-            Text("\(conversation.clockRange) · \(LibraryStore.clock(conversation.duration))")
-                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-        }
-        .padding(.top, 4)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
-    }
-}
+// MARK: - 播放器和跟随（单独成视图：播放位置每 0.1 秒变一次，别让整页跟着重算）
 
-/// 一段转写：前面是这段第一句的时间，后面是连在一起的句子。每句是一个链接，点了从那句播；正在播的那句标亮
-struct ParagraphText: View, Equatable {
-    let segments: [TranscriptSegment]
-    /// 每句显示的文字（干净版或原文）；空的句子不显示（它的标记照样显示）
-    let texts: [String]
-    let first: Int
-    let current: Int?
-    let marks: [Int: [Double]]
-    let query: String
-    /// 「认出我的声音」开着：佩戴者说的句子前面放一个小圆点（WearerMark）
-    var wearer = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(LibraryStore.clock(segments.first?.start ?? 0))
-                .font(.caption.monospacedDigit()).foregroundStyle(.tertiary)
-                .accessibilityHidden(true)
-            Text(attributed)
-                .lineSpacing(4)
-                .tint(.primary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    private var attributed: AttributedString {
-        var out = AttributedString()
-        var previous: String?
-        for (k, seg) in segments.enumerated() {
-            let text = k < texts.count ? texts[k] : seg.text
-            let flags = marks[first + k] ?? []
-            // 干净版里空了的句子不显示（落在它上面的标记照样显示）
-            if text.isEmpty && flags.isEmpty { continue }
-            if let p = previous, !text.isEmpty { out += AttributedString(TranscriptParagraphs.joiner(after: p, before: text)) }
-            for m in flags {
-                var flag = AttributedString("⚑\u{2009}")
-                flag.link = URL(string: "openbean-mark://\(Int((m * 100).rounded()))")
-                flag.foregroundColor = .orange
-                out += flag
-            }
-            guard !text.isEmpty else { continue }
-            previous = text
-            if wearer, seg.isWearer == true { out += WearerMark.prefix }
-            var piece = Highlight.text(text, query)
-            piece.link = URL(string: "openbean-seek://\(first + k)")
-            if first + k == current {
-                piece.foregroundColor = .accentColor
-                piece.backgroundColor = Color.accentColor.opacity(0.16)
-            }
-            out += piece
-        }
-        return out
-    }
-}
-
-/// 详情页底部的播放器（玻璃底板）：进度条（上面标着重点标记）、时间、倍速、后退 15 秒、播放 / 暂停、前进 15 秒
-struct PlayerBar: View {
+private struct RecordingPlayer: View {
+    let library: LibraryStore
     let recording: Recording
     let marks: [Double]
+    let inTranscript: Bool
     @Binding var follow: Bool
-    @State private var scrub: Double?
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var playback: Playback { Playback.shared }
-    private var active: Bool { playback.id == recording.id }
 
     var body: some View {
-        let duration = max(active ? playback.duration : recording.duration, 0.1)
-        let time = scrub ?? (active ? playback.time : 0)
-        VStack(spacing: 6) {
-            Slider(value: Binding(get: { time }, set: { scrub = $0 }), in: 0...duration) { editing in
-                if !editing, let s = scrub { playback.seek(s); scrub = nil }
-            }
-            .accessibilityLabel("Position")
-            .accessibilityValue(Text("\(LibraryStore.clock(time)) of \(LibraryStore.clock(duration))"))
-            .overlay {
-                MarkTicks(marks: marks, duration: duration)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
-            HStack {
-                Text(LibraryStore.clock(time))
-                Spacer()
-                Text("-" + LibraryStore.clock(max(duration - time, 0)))
-            }
-            .font(.caption.monospacedDigit())
-            .foregroundStyle(.secondary)
-            controls
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .glassEffect(.regular, in: .rect(cornerRadius: 28))
+        let active = playback.id == recording.id
+        PlayerCard(
+            controls: PlayerControls(
+                time: active ? playback.time : 0,
+                duration: active ? playback.duration : recording.duration,
+                playing: active && playback.playing,
+                rate: playback.rate,
+                toggle: { open(); playback.toggle() },
+                seek: { open(); playback.seek($0) },
+                skip: { open(); playback.skip(by: $0) },
+                setRate: { playback.rate = $0 }
+            ),
+            peaks: library.peaks(recording.id) ?? [],
+            marks: marks,
+            expanded: inTranscript || (active && playback.playing),
+            follow: inTranscript ? $follow : nil
+        )
+        .task(id: recording.id) { await library.loadPeaks(recording.id) }
     }
 
-    private var controls: some View {
-        HStack {
-            Menu {
-                Picker("Speed", selection: Binding(get: { playback.rate }, set: { playback.rate = $0 })) {
-                    ForEach(Playback.rates, id: \.self) { Text(Self.rateText($0)).tag($0) }
+    /// 别的录音占着播放器时，先换成这一条
+    private func open() {
+        playback.open(recording, library: library)
+    }
+}
+
+/// 播到下一段时把它滚到中间
+private struct PlaybackFollower: View {
+    let recording: UInt32
+    let segs: [TranscriptSegment]
+    let sections: TranscriptLayout
+    let active: Bool
+    let proxy: ScrollViewProxy
+
+    var body: some View {
+        let playback = Playback.shared
+        var paragraph: Int?
+        if active, playback.id == recording, playback.playing,
+           let i = RecordingDetail.sentence(at: playback.time, in: segs) {
+            paragraph = sections.paragraph(containing: i)
+        }
+        return Color.clear
+            .onChange(of: paragraph) { _, p in
+                guard let p else { return }
+                withAnimation(.easeInOut(duration: 0.35)) { proxy.scrollTo(ParagraphID(index: p), anchor: .center) }
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+// MARK: - 重命名、删除、说话人改名
+
+private struct RecordingDialogs: ViewModifier {
+    @Binding var renaming: Bool
+    @Binding var newTitle: String
+    let onRename: () -> Void
+    @Binding var confirmDelete: Bool
+    let deleteMessage: String
+    let onDelete: () -> Void
+    @Binding var editingSpeaker: Int?
+    @Binding var speakerDraft: String
+    let onSpeakerName: (Int) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .alert("Rename recording", isPresented: $renaming) {
+                TextField("Title", text: $newTitle)
+                Button("Cancel", role: .cancel) {}
+                Button("Save", action: onRename)
+            } message: {
+                Text("Leave it empty to show the date and time.")
+            }
+            .confirmationDialog("Delete this recording from this iPhone?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button("Delete", role: .destructive, action: onDelete)
+            } message: {
+                Text(deleteMessage)
+            }
+            .alert("Rename speaker", isPresented: Binding(
+                get: { editingSpeaker != nil },
+                set: { if !$0 { editingSpeaker = nil } }
+            )) {
+                TextField(
+                    editingSpeaker == 0 ? String(localized: "Me") : String(localized: "Speaker \(editingSpeaker ?? 1)"),
+                    text: $speakerDraft
+                )
+                Button("Cancel", role: .cancel) { editingSpeaker = nil }
+                Button("Save") {
+                    if let sp = editingSpeaker { onSpeakerName(sp) }
+                    editingSpeaker = nil
                 }
-            } label: {
-                Text(Self.rateText(playback.rate))
-                    .font(.subheadline.monospacedDigit().weight(.semibold))
-                    .frame(minWidth: 44, minHeight: 44)
             }
-            .accessibilityLabel("Playback speed")
-            .accessibilityValue(Self.rateText(playback.rate))
-            Spacer()
-            Button { playback.skip(by: -Playback.skip) } label: {
-                Image(systemName: "gobackward.15").font(.title2).frame(minWidth: 44, minHeight: 44)
-            }
-            .accessibilityLabel("Back 15 seconds")
-            Spacer()
-            Button { playback.toggle() } label: {
-                Image(systemName: active && playback.playing ? "pause.fill" : "play.fill")
-                    .font(.title).frame(minWidth: 52, minHeight: 52)
-                    .contentTransition(.symbolEffect(.replace))
-            }
-            .accessibilityLabel(active && playback.playing ? "Pause" : "Play")
-            Spacer()
-            Button { playback.skip(by: Playback.skip) } label: {
-                Image(systemName: "goforward.15").font(.title2).frame(minWidth: 44, minHeight: 44)
-            }
-            .accessibilityLabel("Forward 15 seconds")
-            Spacer()
-            Button { follow.toggle() } label: {
-                Image(systemName: follow ? "text.line.first.and.arrowtriangle.forward" : "text.alignleft")
-                    .font(.title3).frame(minWidth: 44, minHeight: 44)
-            }
-            .accessibilityLabel(follow ? "Stop following playback" : "Follow playback in the transcript")
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(.tint)
-        .disabled(!active)
-    }
-
-    static func rateText(_ r: Float) -> String {
-        r == r.rounded() ? "\(Int(r))×" : String(format: "%g×", r)
     }
 }
 
-/// 进度条上的重点标记：橙色小竖线
-struct MarkTicks: View {
-    let marks: [Double]
-    let duration: Double
+/// 从「我的 AI」一段直接打开填服务的页面（和设置里是同一页）
+struct AIServiceSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
     var body: some View {
-        GeometryReader { g in
-            // Slider 两头各有约半个滑块宽的空白
-            let inset: CGFloat = 12, w = max(g.size.width - inset * 2, 1)
-            ForEach(marks, id: \.self) { m in
-                Capsule().fill(.orange)
-                    .frame(width: 3, height: 14)
-                    .position(x: inset + w * CGFloat(min(m / duration, 1)), y: g.size.height / 2 - 11)
-            }
+        NavigationStack {
+            AIServiceView()
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button { dismiss() } label: { Image(systemName: "xmark") }
+                            .accessibilityLabel("Close")
+                    }
+                }
         }
-    }
-}
-
-/// 「大约 N 分钟」（Mac 版的 SyncStatus.phrase 在 Mac 目标里）
-enum SyncStatusText {
-    static func minutes(_ s: Double) -> String {
-        let m = max(Int((s / 60).rounded()), 1)
-        return m < 60 ? String(localized: "\(m) min") : String(localized: "\(m / 60) h \(m % 60) min")
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
     }
 }

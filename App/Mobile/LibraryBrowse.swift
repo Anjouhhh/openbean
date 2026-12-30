@@ -8,36 +8,20 @@ import UniformTypeIdentifiers
 
 // 录音标签用的纯逻辑：筛选、搜索命中、分组、导出的文字。界面在 RecordingsTab / RecordingDetail
 
-/// 按来源筛选
-enum SourceFilter: String, CaseIterable, Identifiable {
-    case all, heart, normal
+/// 按状态筛选。常用的几个做成一行胶囊，其余放在右上角菜单里
+enum StatusFilter: String, CaseIterable, Identifiable {
+    case all, onRecorder, untranscribed, summarized, marked, todos
+
+    static let chips: [StatusFilter] = [.all, .marked, .todos, .untranscribed]
+    static let menu: [StatusFilter] = [.summarized, .onRecorder]
+
     var id: String { rawValue }
     var label: LocalizedStringKey {
         switch self {
-        case .all: return "All sources"
-        case .heart: return "Heart mode"
-        case .normal: return "Normal"
-        }
-    }
-    func includes(_ r: Recording) -> Bool {
-        switch self {
-        case .all: return true
-        case .heart: return r.recordingSource == .heart
-        case .normal: return r.recordingSource == .normal
-        }
-    }
-}
-
-/// 按状态筛选
-enum StatusFilter: String, CaseIterable, Identifiable {
-    case all, onRecorder, untranscribed, summarized, marked, todos
-    var id: String { rawValue }
-    func label(heart: Bool) -> LocalizedStringKey {
-        switch self {
-        case .all: return "Any status"
-        case .onRecorder: return DeviceWord.pick(heart, "On Heart bean", "On recorder")
-        case .untranscribed: return "Waiting for transcript"
-        case .summarized: return "Summarised"
+        case .all: return "All"
+        case .onRecorder: return "On recorder"
+        case .untranscribed: return "Not transcribed yet"
+        case .summarized: return "Has a summary"
         case .marked: return "Has marks"
         case .todos: return "Has to-dos"
         }
@@ -47,9 +31,9 @@ enum StatusFilter: String, CaseIterable, Identifiable {
         case .all: return "line.3.horizontal.decrease"
         case .onRecorder: return "arrow.down.circle"
         case .untranscribed: return "text.bubble"
-        case .summarized: return "sparkles"
+        case .summarized: return "doc.text"
         case .marked: return "flag"
-        case .todos: return "checklist"
+        case .todos: return "checkmark.square"
         }
     }
 }
@@ -61,16 +45,6 @@ enum RecordingStatus: Equatable {
     case waiting
     case transcribed
     case summarized
-
-    var label: LocalizedStringKey {
-        switch self {
-        case .onRecorder: return "Not synced"
-        case .transcribing: return "Transcribing…"
-        case .waiting: return "Waiting for transcript"
-        case .transcribed: return "Transcribed"
-        case .summarized: return "Summarised"
-        }
-    }
 }
 
 /// 搜索命中：第几句、句子文字（只在转写里找到时有）、一共几处
@@ -79,6 +53,8 @@ struct SearchHit {
     var text: String?
     var start: Double?
     var count: Int
+    /// 转写里每一处命中句子的开始时间（秒），在小声波上标位置用
+    var times: [Double] = []
 }
 
 @MainActor
@@ -114,6 +90,7 @@ extension LibraryStore {
         guard !q.isEmpty else { return SearchHit(count: 0) }
         var count = 0
         var first: SearchHit?
+        var times: [Double] = []
         if listTitle(r).localizedCaseInsensitiveContains(q) { count += 1 }
         if let s = notes.cachedSummary(r.id),
            ([s.summary] + s.keyPoints + s.actionItems).contains(where: { $0.localizedCaseInsensitiveContains(q) }) { count += 1 }
@@ -124,12 +101,14 @@ extension LibraryStore {
                 let text = seg.text.localizedCaseInsensitiveContains(q) && (shown[i].isEmpty || !shown[i].localizedCaseInsensitiveContains(q))
                     ? seg.text : shown[i]
                 count += Self.occurrences(of: q, in: text)
+                times.append(seg.start)
                 if first == nil { first = SearchHit(segment: i, text: text, start: seg.start, count: 0) }
             }
         }
         guard count > 0 else { return nil }
         var hit = first ?? SearchHit(count: 0)
         hit.count = count
+        hit.times = times
         return hit
     }
 
@@ -156,15 +135,28 @@ extension LibraryStore {
         return order.map { ($0, groups[$0]!) }
     }
 
-    func dayTitle(_ day: Date) -> String {
+    /// 日期组的标题和后面的小字（「今天」「12月24日」）
+    func dayHeading(_ day: Date) -> (title: String, detail: String) {
         let b = dayBoundary
+        let today = b.day(of: Date())
+        let monthDay = day.formatted(.dateTime.month().day())
+        let weekday = day.formatted(.dateTime.weekday(.wide))
+        if day == today { return (String(localized: "Today"), monthDay) }
+        if day == b.day(today, offsetBy: -1) { return (String(localized: "Yesterday"), monthDay) }
+        let days = Calendar.current.dateComponents([.day], from: day, to: today).day ?? 99
+        if days < 7 { return (weekday, monthDay) }
+        if Calendar.current.isDate(day, equalTo: today, toGranularity: .year) { return (monthDay, weekday) }
+        return (day.formatted(date: .long, time: .omitted), weekday)
+    }
+
+    /// 今天、昨天，更早的是月日。窄列里用数字写法（12/18）
+    func shortDay(_ date: Date, numeric: Bool = true) -> String {
+        let b = dayBoundary
+        let day = b.day(of: date)
         let today = b.day(of: Date())
         if day == today { return String(localized: "Today") }
         if day == b.day(today, offsetBy: -1) { return String(localized: "Yesterday") }
-        let days = Calendar.current.dateComponents([.day], from: day, to: today).day ?? 99
-        if days < 7 { return day.formatted(.dateTime.weekday(.wide).month().day()) }
-        if Calendar.current.isDate(day, equalTo: today, toGranularity: .year) { return day.formatted(.dateTime.month().day().weekday()) }
-        return day.formatted(date: .long, time: .omitted)
+        return day.formatted(.dateTime.month(numeric ? .defaultDigits : .abbreviated).day())
     }
 
     /// 纯文本的转写：标题、时间，再按段落（每段前面是时间）
@@ -254,7 +246,8 @@ enum Highlight {
         var from = base.startIndex
         while let r = base.range(of: q, options: [.caseInsensitive, .diacriticInsensitive], range: from..<base.endIndex) {
             if let ar = Range(r, in: s) {
-                s[ar].backgroundColor = Color.yellow.opacity(0.45)
+                s[ar].backgroundColor = BeanTheme.accentSoft
+                s[ar].foregroundColor = BeanTheme.accent
                 s[ar].inlinePresentationIntent = .stronglyEmphasized
             }
             from = r.upperBound

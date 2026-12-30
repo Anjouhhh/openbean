@@ -42,12 +42,12 @@ struct BeanHardwareGlyph: View {
     private var statusColor: Color {
         switch mode {
         case .disconnected: return BeanTheme.inkTertiary
-        case .searching: return BeanTheme.ochre
-        case .wearing: return BeanTheme.sage
+        case .searching: return BeanTheme.inkSecondary
+        case .wearing: return BeanTheme.accent
         case .recording: return BeanTheme.signal
-        case .inCase: return BeanTheme.slate
-        case .syncing: return BeanTheme.slate
-        case .attention: return BeanTheme.ochre
+        case .inCase: return BeanTheme.inkSecondary
+        case .syncing: return BeanTheme.inkSecondary
+        case .attention: return BeanTheme.ink
         }
     }
 
@@ -284,9 +284,9 @@ struct BeanPhysicalStage: View {
     private var stageTint: Color {
         switch stage {
         case .hero: return BeanTheme.accent
-        case .wear: return BeanTheme.sage
+        case .wear: return BeanTheme.accent
         case .record: return BeanTheme.signal
-        case .dock: return BeanTheme.slate
+        case .dock: return BeanTheme.inkSecondary
         }
     }
 }

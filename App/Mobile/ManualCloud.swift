@@ -880,6 +880,8 @@ struct ManualCloudSavedResult: Codable, Equatable, Sendable {
     let model: String
     let endpointHost: String
     let savedAt: Date
+    /// Shown on the result only: how many transcript characters were sent. Absent in older files.
+    var sentCharacterCount: Int? = nil
 }
 
 enum ManualCloudResultStore {

@@ -3,7 +3,7 @@
 import OpenBeanLibrary
 import SwiftUI
 
-/// 存储：本机音频、转写和摘要、语音模型各占多少；按心力模式的音频保留规则清理（共用的 applyAudioRetention）
+/// 存储空间：本机音频、转写和摘要、语音模型各占多少；按心力模式的音频保留规则清理（共用的 applyAudioRetention）
 struct StorageView: View {
     let library: LibraryStore
     @State private var usage: StorageUsage?
@@ -13,53 +13,17 @@ struct StorageView: View {
     private var settings: Settings { library.settings }
 
     var body: some View {
-        List {
-            Section {
-                if let u = usage {
-                    UsageBar(usage: u)
-                        .listRowInsets(EdgeInsets(top: 16, leading: 16, bottom: 12, trailing: 16))
-                    row("Audio", detail: String(localized: "\(u.audioCount) recordings"), bytes: u.audio, color: .blue, icon: "waveform")
-                    row("Transcripts and summaries", detail: nil, bytes: u.text, color: .green, icon: "doc.text")
-                    row("Speech models", detail: u.models > 0 ? String(localized: "Bundled") : String(localized: "Missing"),
-                        bytes: u.models, color: .purple, icon: "cpu")
-                    LabeledContent("Total") { Text(Self.size(u.total)).monospacedDigit() }.bold()
-                } else {
-                    ProgressView().frame(maxWidth: .infinity)
-                }
-            } header: {
-                Text("On this iPhone")
-            } footer: {
-                if let u = usage, u.transcriptOnly > 0 {
-                    Text("\(u.transcriptOnly) recordings only have a transcript left: their audio was removed under Heart mode's audio retention.")
-                }
+        BeanPage("Storage") {
+            if let u = usage {
+                usageSummary(u)
+            } else {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 40)
             }
-
-            Section {
-                LabeledContent("Heart mode recordings", value: retentionText)
-                if let u = usage {
-                    LabeledContent("Audio that can be removed now") {
-                        Text(u.removable == 0 ? String(localized: "None") : String(localized: "\(u.removable) · \(Self.size(u.removableBytes))"))
-                            .monospacedDigit()
-                    }
-                }
-                Button("Clean up now", systemImage: "sparkles") { confirmClean = true }
-                    .disabled((usage?.removable ?? 0) == 0)
-                if let n = cleaned {
-                    Label(n == 0 ? String(localized: "Nothing was removed.") : String(localized: "Removed the audio of \(n) recordings."),
-                          systemImage: "checkmark.circle")
-                        .foregroundStyle(.secondary)
-                }
-            } header: {
-                Text("Audio retention")
-            } footer: {
-                Text("Only Heart mode recordings that are transcribed lose their audio; transcripts, summaries and marks stay. Normal recordings always keep their audio. Change the rule in Heart mode settings. OpenBean also applies it on its own every hour.")
-            }
+            cleanup
         }
-        .scrollContentBackground(.hidden)
-        .background(BeanTheme.canvas.ignoresSafeArea())
-        .navigationTitle("Storage")
-        .navigationBarTitleDisplayMode(.inline)
-        .task { await measure() }
+        .task(id: settings.heartAudioRetention) { await measure() }
         .refreshable { await measure() }
         .confirmationDialog("Remove audio now?", isPresented: $confirmClean, titleVisibility: .visible) {
             Button("Remove audio of \(usage?.removable ?? 0) recordings", role: .destructive) { clean() }
@@ -68,26 +32,118 @@ struct StorageView: View {
         }
     }
 
-    private func row(_ title: LocalizedStringKey, detail: String?, bytes: Int64, color: Color, icon: String) -> some View {
-        LabeledContent {
-            Text(Self.size(bytes)).monospacedDigit()
-        } label: {
-            Label {
-                Text(title)
-                if let detail { Text(detail) }
-            } icon: {
-                Image(systemName: icon).foregroundStyle(color)
+    @ViewBuilder private func usageSummary(_ u: StorageUsage) -> some View {
+        Text("\(Self.size(u.total)) used in total")
+            .font(BeanTheme.note.monospacedDigit())
+            .foregroundStyle(BeanTheme.inkSecondary)
+            .padding(.top, 4)
+        UsageBar(usage: u)
+            .padding(.top, 20)
+            .padding(.bottom, 10)
+        row(BeanTheme.ink, "Audio", detail: String(localized: "\(u.audioCount) recordings"), bytes: u.audio)
+        BeanHairline()
+        row(BeanTheme.accent, "Transcripts and summaries", detail: String(localized: "\(u.textCount) recordings"), bytes: u.text)
+        BeanHairline()
+        row(BeanTheme.quiet, "Speech models",
+            detail: u.models > 0 ? String(localized: "Built into the app, can't be removed") : String(localized: "Missing"),
+            bytes: u.models)
+    }
+
+    private func row(_ color: Color, _ title: LocalizedStringKey, detail: String, bytes: Int64) -> some View {
+        HStack(spacing: 14) {
+            Circle()
+                .fill(color)
+                .frame(width: 10, height: 10)
+                .accessibilityHidden(true)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    rowLabels(title, detail)
+                    Spacer(minLength: 8)
+                    rowSize(bytes)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    rowLabels(title, detail)
+                    rowSize(bytes)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+        }
+        .padding(.vertical, 8)
+        .frame(minHeight: 60)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func rowLabels(_ title: LocalizedStringKey, _ detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(BeanTheme.body)
+                .foregroundStyle(BeanTheme.ink)
+            Text(verbatim: detail)
+                .font(BeanTheme.footnote.monospacedDigit())
+                .foregroundStyle(BeanTheme.inkTertiary)
         }
     }
 
-    private var retentionText: String {
-        guard settings.heartMode else { return String(localized: "Heart mode is off: keep audio") }
-        switch settings.heartAudioRetention {
-        case .afterTranscription: return String(localized: "Delete audio after transcription")
-        case .sevenDays: return String(localized: "Keep audio for 7 days")
-        case .forever: return String(localized: "Keep audio")
+    private func rowSize(_ bytes: Int64) -> some View {
+        Text(verbatim: Self.size(bytes))
+            .font(BeanTheme.body.weight(.medium).monospacedDigit())
+            .foregroundStyle(BeanTheme.ink)
+    }
+
+    private var cleanup: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            BeanSectionHeader("Clean up audio")
+                .padding(.top, 28)
+            Text(verbatim: ruleText)
+                .font(BeanTheme.note)
+                .foregroundStyle(BeanTheme.inkSecondary)
+                .padding(.top, 8)
+                .padding(.bottom, 14)
+            BeanSettingsGroup {
+                KeepAudioRow(library: library)
+                BeanHairline()
+                BeanSettingsRow("Can be cleaned up now", value: removableText, showsChevron: false)
+            }
+            Button("Clean up now") { confirmClean = true }
+                .buttonStyle(.beanQuiet)
+                .disabled((usage?.removable ?? 0) == 0)
+                .padding(.top, 14)
+            if let n = cleaned {
+                Text(n == 0 ? String(localized: "Nothing was removed.") : String(localized: "Removed the audio of \(n) recordings."))
+                    .font(BeanTheme.footnote)
+                    .foregroundStyle(BeanTheme.inkSecondary)
+                    .padding(.top, 8)
+            }
+            notes
         }
+    }
+
+    private var notes: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let u = usage, u.transcriptOnly > 0 {
+                Text("\(u.transcriptOnly) recordings only have a transcript left: their audio was removed by this rule.")
+            }
+            Text("Only transcribed recordings synced in all-day journal lose their audio; transcripts, summaries and marks stay. OpenBean also applies the rule on its own every hour.")
+        }
+        .font(BeanTheme.footnote)
+        .foregroundStyle(BeanTheme.inkTertiary)
+        .padding(.top, 14)
+    }
+
+    private var ruleText: String {
+        switch settings.mode.audioRetention {
+        case .afterTranscription:
+            return String(localized: "The rule now is to delete audio after transcription. Transcribed recordings keep only their text.")
+        case .sevenDays:
+            return String(localized: "The rule now is to keep audio for 7 days. After that, transcribed recordings keep only their text.")
+        case .forever:
+            return String(localized: "The rule now is to keep everything. If you change it to 7 days, transcribed recordings will keep only their text after that.")
+        }
+    }
+
+    private var removableText: String {
+        guard let u = usage, u.removable > 0 else { return String(localized: "Nothing") }
+        return String(localized: "\(u.removable) recordings, \(Self.size(u.removableBytes))")
     }
 
     private func clean() {
@@ -109,11 +165,14 @@ struct StorageView: View {
                                               now: now, awaitingRecorderDelete: false) == nil
         }.map(\.id))
         let transcriptOnly = rs.filter(\.audioRemoved).count
+        let textCount = rs.filter(\.transcribed).count
         let fake = Flavor.isFake
-        usage = await Task.detached(priority: .userInitiated) {
+        var measured = await Task.detached(priority: .userInitiated) {
             StorageUsage.measure(library: AppPaths.library, models: AppPaths.models, removable: removable,
                                  transcriptOnly: transcriptOnly, fakeModels: fake)
         }.value
+        measured.textCount = textCount
+        usage = measured
     }
 
     static func size(_ b: Int64) -> String { ByteCountFormatter.string(fromByteCount: b, countStyle: .file) }
@@ -123,6 +182,8 @@ struct StorageUsage: Sendable {
     var audio: Int64 = 0
     var audioCount = 0
     var text: Int64 = 0
+    /// 有转写的录音条数（不由 `measure` 算，录音库里才知道）
+    var textCount = 0
     var models: Int64 = 0
     var removable = 0
     var removableBytes: Int64 = 0
@@ -172,22 +233,22 @@ struct StorageUsage: Sendable {
 /// 一条横条：音频、文字、模型各占多少
 struct UsageBar: View {
     let usage: StorageUsage
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(StorageView.size(usage.total)).font(.title2.bold().monospacedDigit())
-            GeometryReader { g in
-                let total = max(Double(usage.total), 1)
-                HStack(spacing: 2) {
-                    Rectangle().fill(.blue).frame(width: g.size.width * Double(usage.audio) / total)
-                    Rectangle().fill(.green).frame(width: max(g.size.width * Double(usage.text) / total, usage.text > 0 ? 2 : 0))
-                    Rectangle().fill(.purple).frame(width: g.size.width * Double(usage.models) / total)
-                    Spacer(minLength: 0)
-                }
+        GeometryReader { g in
+            let total = max(Double(usage.total), 1)
+            let room = max(g.size.width - 4, 0)
+            HStack(spacing: 2) {
+                Rectangle().fill(BeanTheme.ink).frame(width: room * Double(usage.audio) / total)
+                Rectangle().fill(BeanTheme.accent)
+                    .frame(width: max(room * Double(usage.text) / total, usage.text > 0 ? 4 : 0))
+                Rectangle().fill(BeanTheme.quiet).frame(width: room * Double(usage.models) / total)
+                Spacer(minLength: 0)
             }
-            .frame(height: 14)
-            .clipShape(.capsule)
-            .background(.quaternary, in: .capsule)
         }
+        .frame(height: 14)
+        .background(BeanTheme.well)
+        .clipShape(.capsule)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Total \(StorageView.size(usage.total))"))
     }

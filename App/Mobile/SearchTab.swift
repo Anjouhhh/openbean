@@ -4,32 +4,182 @@ import OpenBeanLibrary
 import OpenBeanVoice
 import SwiftUI
 
-/// Dedicated iOS 27 `Tab(role: .search)` — instant recall across every recording,
-/// summary, transcript sentence, marked moment, and person you've met.
+/// 搜索标签：没输入时给几个现成的入口（标记、待办、摘要、人、最近的标记）；
+/// 输入后按录音列出命中的那一句、它的时间和在录音里的位置
 struct SearchTab: View {
     let model: MobileModel
     @State private var query = ""
     @State private var quickFilter: StatusFilter? = nil
     @State private var path = NavigationPath()
+    @State private var routed = false
+    @FocusState private var fieldFocused: Bool
+
+    init(model: MobileModel) {
+        self.model = model
+    }
 
     private var library: LibraryStore { model.library }
     private var heart: Bool { model.settings.mode.callsDeviceHeartBean }
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var isSearching: Bool { !trimmed.isEmpty || quickFilter != nil }
 
-    private var results: [(recording: Recording, hit: SearchHit?)] {
-        library.recordings.compactMap { r in
-            guard library.includes(r, in: .all) else { return nil }
+    private var candidates: [Recording] {
+        library.recordings.filter { library.includes($0, in: .all) }
+    }
+
+    private var results: [SearchResult] {
+        candidates.compactMap { r in
             if let f = quickFilter, !library.includes(r, status: f) { return nil }
-            if !trimmed.isEmpty {
-                guard let hit = library.search(r, trimmed) else { return nil }
-                return (r, hit)
-            }
-            return (r, nil)
+            if trimmed.isEmpty { return SearchResult(recording: r, hit: nil) }
+            guard let hit = library.search(r, trimmed) else { return nil }
+            return SearchResult(recording: r, hit: hit)
         }
     }
 
-    /// Unique people names collected from recent diaries for one-tap recall
+    var body: some View {
+        NavigationStack(path: $path) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    searchField
+                    if let f = quickFilter {
+                        BeanFilterChip(f.label, isSelected: true) { quickFilter = nil }
+                            .accessibilityHint("Clear filter")
+                            .padding(.top, 8)
+                    }
+                    if isSearching {
+                        resultList
+                    } else {
+                        suggestions
+                    }
+                }
+                .padding(.horizontal, BeanTheme.pageMargin)
+                .padding(.top, 10)
+                .padding(.bottom, 36)
+            }
+            .background(BeanTheme.canvas.ignoresSafeArea())
+            .scrollEdgeEffectStyle(.soft, for: .all)
+            .scrollDismissesKeyboard(.interactively)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Text("Search")
+                        .font(BeanTheme.title)
+                        .foregroundStyle(BeanTheme.ink)
+                        .fixedSize()
+                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                .sharedBackgroundVisibility(.hidden)
+            }
+            .navigationDestination(for: LibraryRoute.self) { route in
+                switch route {
+                case let .recording(id): RecordingDetail(library: library, id: id, query: trimmed)
+                case .storage: StorageView(library: library)
+                case .words: WordListView()
+                }
+            }
+            .task {
+                library.notes.preload(library.recordings.map(\.id))
+                demoRoute()
+            }
+        }
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(BeanTheme.inkTertiary)
+                .accessibilityHidden(true)
+            TextField("Search words, people, titles", text: $query,
+                      prompt: Text("Search words, people, titles").foregroundStyle(BeanTheme.inkTertiary))
+                .font(BeanTheme.body)
+                .foregroundStyle(BeanTheme.ink)
+                .focused($fieldFocused)
+                .submitLabel(.search)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            if !query.isEmpty {
+                Button {
+                    query = ""
+                } label: {
+                    Image(systemName: "xmark")
+                        .foregroundStyle(BeanTheme.inkTertiary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear")
+            }
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, query.isEmpty ? 16 : 4)
+        .frame(minHeight: 48)
+        .background(BeanTheme.well, in: Capsule())
+        .contentShape(Capsule())
+        .onTapGesture { fieldFocused = true }
+    }
+
+    // MARK: - 没输入时
+
+    private var suggestions: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            shortcuts
+                .padding(.top, 16)
+            people
+            recentMarks
+        }
+    }
+
+    private var shortcuts: some View {
+        let all = candidates
+        let marks = all.reduce(0) { $0 + ($1.downloaded ? library.marks($1.id).count : 0) }
+        let todos = all.reduce(0) { $0 + library.notes.openTodos($1.id).count }
+        let summaries = all.filter { library.includes($0, status: .summarized) }.count
+        let waiting = all.filter { !$0.downloaded }.count
+        return VStack(spacing: 0) {
+            shortcut("flag.fill", tint: BeanTheme.mark, title: "Moments you marked", count: marks, filter: .marked)
+            BeanHairline()
+            shortcut("square", title: "Open to-dos", count: todos, filter: .todos)
+            BeanHairline()
+            shortcut("doc.text", title: "Recordings with a summary", count: summaries, filter: .summarized)
+            if waiting > 0 {
+                BeanHairline()
+                shortcut("arrow.down.circle", title: "On recorder", count: waiting, filter: .onRecorder)
+            }
+        }
+    }
+
+    private func shortcut(_ icon: String, tint: Color = BeanTheme.inkSecondary, title: LocalizedStringKey,
+                          count: Int, filter: StatusFilter) -> some View {
+        Button {
+            fieldFocused = false
+            quickFilter = filter
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: icon)
+                    .foregroundStyle(tint)
+                    .frame(width: 22)
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(BeanTheme.body)
+                    .foregroundStyle(BeanTheme.ink)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 8)
+                Text(verbatim: "\(count)")
+                    .font(BeanTheme.body.monospacedDigit())
+                    .foregroundStyle(BeanTheme.inkSecondary)
+                Image(systemName: "chevron.right")
+                    .font(BeanTheme.footnote.weight(.semibold))
+                    .foregroundStyle(BeanTheme.inkTertiary)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: 54)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// 最近两周日记里提到的人
     private var recentPeople: [String] {
         var seen = Set<String>()
         var out: [String] = []
@@ -47,223 +197,234 @@ struct SearchTab: View {
         return out
     }
 
-    var body: some View {
-        NavigationStack(path: $path) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    if !isSearching {
-                        discoveryView
-                    } else if results.isEmpty {
-                        emptySearchCard
-                    } else {
-                        resultsView
+    @ViewBuilder private var people: some View {
+        let names = recentPeople
+        if !names.isEmpty {
+            BeanSectionHeader("Recently mentioned")
+                .padding(.top, 26)
+            FlowLayout(spacing: 8) {
+                ForEach(names, id: \.self) { name in
+                    BeanFilterChip(verbatim: name) {
+                        fieldFocused = false
+                        query = name
                     }
                 }
-                .padding(.horizontal, 18)
-                .padding(.top, 10)
-                .padding(.bottom, 36)
             }
-            .background(BeanTheme.canvas.ignoresSafeArea())
-            .scrollEdgeEffectStyle(.soft, for: .all)
-            .navigationTitle("Search")
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search words, people, moments…"))
-            .navigationDestination(for: LibraryRoute.self) { route in
-                switch route {
-                case let .recording(id): RecordingDetail(library: library, id: id, query: trimmed)
-                case .storage: StorageView(library: library)
-                case .words: WordListView()
-                }
-            }
-            .task { library.notes.preload(library.recordings.map(\.id)) }
+            .padding(.top, 8)
         }
     }
 
-    // MARK: - Discovery (Empty Search State)
-
-    private var discoveryView: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            VStack(alignment: .leading, spacing: 10) {
-                SectionKicker(title: "Quick recall")
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                    recallTile(icon: "flag.fill", color: BeanTheme.ochre, title: "Marked moments",
-                               count: library.recordings.filter { library.includes($0, status: .marked) }.count) {
-                        quickFilter = .marked
-                    }
-                    recallTile(icon: "checklist", color: BeanTheme.accent, title: "Open to-dos",
-                               count: library.recordings.filter { library.includes($0, status: .todos) }.count) {
-                        quickFilter = .todos
-                    }
-                    recallTile(icon: "sparkles", color: BeanTheme.slate, title: "Summarised",
-                               count: library.recordings.filter { library.includes($0, status: .summarized) }.count) {
-                        quickFilter = .summarized
-                    }
-                    recallTile(icon: "arrow.down.circle", color: BeanTheme.teal, title: StatusFilter.onRecorder.label(heart: heart),
-                               count: library.recordings.filter { library.includes($0, status: .onRecorder) }.count) {
-                        quickFilter = .onRecorder
-                    }
+    @ViewBuilder private var recentMarks: some View {
+        let marked = Array(candidates.filter { $0.downloaded && !library.marks($0.id).isEmpty }.prefix(4))
+        if !marked.isEmpty {
+            BeanSectionHeader("Recent marks")
+                .padding(.top, 30)
+                .padding(.bottom, 4)
+            ForEach(marked) { r in
+                NavigationLink(value: LibraryRoute.recording(r.id)) {
+                    markRow(r)
                 }
-            }
-
-            if !recentPeople.isEmpty {
-                VStack(alignment: .leading, spacing: 10) {
-                    SectionKicker(title: "People you talked with")
-                    FlowLayout(spacing: 8) {
-                        ForEach(recentPeople, id: \.self) { person in
-                            Button {
-                                query = person
-                            } label: {
-                                Text(verbatim: person)
-                                    .font(.subheadline.weight(.medium))
-                                    .foregroundStyle(BeanTheme.ink)
-                                    .padding(.horizontal, 13)
-                                    .padding(.vertical, 7)
-                                    .background(BeanTheme.surface, in: Capsule())
-                                    .overlay {
-                                        Capsule().strokeBorder(BeanTheme.hairline.opacity(0.75), lineWidth: 0.5)
-                                    }
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-            }
-
-            let marked = Array(library.recordings.filter { !$0.isDictation && $0.downloaded && !library.marks($0.id).isEmpty }.prefix(4))
-            if !marked.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    SectionKicker(title: "Recently marked")
-                    EditorialCard(padding: 0) {
-                        VStack(spacing: 0) {
-                            ForEach(Array(marked.enumerated()), id: \.element.id) { idx, r in
-                                if idx > 0 { BeanHairline(leading: 48) }
-                                NavigationLink(value: LibraryRoute.recording(r.id)) {
-                                    HStack(spacing: 12) {
-                                        Image(systemName: "flag.fill")
-                                            .font(.subheadline)
-                                            .foregroundStyle(BeanTheme.ochre)
-                                            .frame(width: 20)
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(library.listTitle(r))
-                                                .font(.subheadline.weight(.medium))
-                                                .foregroundStyle(BeanTheme.ink)
-                                                .lineLimit(1)
-                                            Text("\(r.start.formatted(date: .abbreviated, time: .shortened)) · \(library.marks(r.id).count) marks")
-                                                .font(.caption.monospacedDigit())
-                                                .foregroundStyle(BeanTheme.inkTertiary)
-                                        }
-                                        Spacer()
-                                        Image(systemName: "chevron.right")
-                                            .font(.caption2.weight(.semibold))
-                                            .foregroundStyle(BeanTheme.inkTertiary)
-                                    }
-                                    .padding(.horizontal, 16)
-                                    .padding(.vertical, 13)
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-                }
+                .buttonStyle(.plain)
+                if r.id != marked.last?.id { BeanHairline(leading: 62) }
             }
         }
     }
 
-    private func recallTile(icon: String, color: Color, title: LocalizedStringKey, count: Int, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            EditorialCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(alignment: .top) {
-                        Image(systemName: icon)
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(color)
-                        Spacer()
-                        Text("\(count)")
-                            .font(.title3.monospacedDigit().weight(.semibold))
-                            .foregroundStyle(BeanTheme.ink)
-                    }
-                    Text(title)
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(BeanTheme.inkSecondary)
-                        .lineLimit(1)
-                }
-            }
-        }
-        .buttonStyle(.plain)
-    }
-
-    // MARK: - Search Results
-
-    private var resultsView: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if let f = quickFilter {
-                HStack {
-                    HStack(spacing: 6) {
-                        Image(systemName: f.icon).imageScale(.small)
-                        Text(f.label(heart: heart))
-                    }
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(BeanTheme.canvas)
-                    .padding(.horizontal, 11)
-                    .padding(.vertical, 6)
-                    .background(BeanTheme.ink, in: Capsule())
-
-                    Button("Clear") { quickFilter = nil }
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(BeanTheme.accent)
-                    Spacer()
-                    Text("\(results.count) results")
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(BeanTheme.inkSecondary)
-                }
-            } else {
-                SectionKicker(title: "Matches", trailing: "\(results.count)")
-            }
-
-            EditorialCard(padding: 0) {
-                VStack(spacing: 0) {
-                    ForEach(Array(results.enumerated()), id: \.element.recording.id) { idx, entry in
-                        if idx > 0 { BeanHairline(leading: 16) }
-                        NavigationLink(value: LibraryRoute.recording(entry.recording.id)) {
-                            HStack(alignment: .top, spacing: 10) {
-                                RecordingRow(library: library, recording: entry.recording, hit: entry.hit, query: trimmed, heart: heart)
-                                Spacer(minLength: 4)
-                                Image(systemName: "chevron.right")
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(BeanTheme.inkTertiary)
-                                    .padding(.top, 5)
-                            }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 14)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-        }
-    }
-
-    private var emptySearchCard: some View {
-        EditorialCard(padding: 24) {
-            VStack(spacing: 10) {
-                Image(systemName: "magnifyingglass")
-                    .font(.title)
-                    .foregroundStyle(BeanTheme.inkTertiary)
-                Text("No matching memories")
-                    .font(BeanTheme.editorialHeading)
+    private func markRow(_ r: Recording) -> some View {
+        let mark = library.marks(r.id).first ?? 0
+        let clock = BeanFormat.playbackClock(mark)
+        let title = library.listTitle(r)
+        return BeanTimeRow(time: library.shortDay(r.start), columnWidth: 62) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: sentence(in: r, at: mark) ?? title)
+                    .font(BeanTheme.body)
                     .foregroundStyle(BeanTheme.ink)
-                Text("Try a different word, person's name, or clear the active filter.")
-                    .font(.subheadline)
-                    .foregroundStyle(BeanTheme.inkSecondary)
-                    .multilineTextAlignment(.center)
-                if quickFilter != nil {
-                    Button("Clear filter") { quickFilter = nil }
-                        .buttonStyle(.glass)
-                        .padding(.top, 4)
+                    .lineLimit(3)
+                    .multilineTextAlignment(.leading)
+                Text("\(title), \(clock)")
+                    .font(BeanTheme.footnote.monospacedDigit())
+                    .foregroundStyle(BeanTheme.inkTertiary)
+            }
+        }
+        .padding(.vertical, 12)
+        .contentShape(Rectangle())
+    }
+
+    /// 某个时间点上正在说的那一句（读的时候显示的版本）
+    private func sentence(in r: Recording, at time: Double) -> String? {
+        guard r.transcribed else { return nil }
+        let segments = library.transcript(r.id)
+        guard !segments.isEmpty else { return nil }
+        let shown = library.readingLines(r.id)
+        let i = segments.lastIndex { $0.start <= time } ?? 0
+        let text = shown[i].isEmpty ? segments[i].text : shown[i]
+        return text.isEmpty ? nil : text
+    }
+
+    // MARK: - 结果
+
+    @ViewBuilder private var resultList: some View {
+        let found = results
+        if found.isEmpty {
+            emptyState
+        } else {
+            Text(verbatim: countText(found))
+                .font(BeanTheme.note.monospacedDigit())
+                .foregroundStyle(BeanTheme.inkSecondary)
+                .padding(.top, 16)
+            LazyVStack(alignment: .leading, spacing: 0) {
+                ForEach(found) { result in
+                    NavigationLink(value: LibraryRoute.recording(result.recording.id)) {
+                        resultRow(result)
+                    }
+                    .buttonStyle(.plain)
+                    .task { await library.loadPeaks(result.recording.id) }
+                    if result.id != found.last?.id { BeanHairline() }
                 }
             }
-            .frame(maxWidth: .infinity)
         }
     }
+
+    private func countText(_ found: [SearchResult]) -> String {
+        let recordings = found.count
+        guard !trimmed.isEmpty else {
+            return recordings == 1 ? String(localized: "1 recording") : String(localized: "\(recordings) recordings")
+        }
+        let places = found.reduce(0) { $0 + ($1.hit?.count ?? 0) }
+        if recordings == 1 {
+            return places == 1 ? String(localized: "1 match in 1 recording")
+                               : String(localized: "\(places) matches in 1 recording")
+        }
+        return String(localized: "\(places) matches in \(recordings) recordings")
+    }
+
+    private func resultRow(_ result: SearchResult) -> some View {
+        let r = result.recording
+        let places = result.hit?.count ?? 0
+        let date = "\(library.shortDay(r.start, numeric: false)) \(BeanFormat.clockTime(r.start))"
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(Highlight.text(library.listTitle(r), trimmed))
+                    .font(BeanTheme.rowTitle)
+                    .foregroundStyle(BeanTheme.ink)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                if places > 0 {
+                    Text(verbatim: places == 1 ? String(localized: "1 match") : String(localized: "\(places) matches"))
+                        .font(BeanTheme.footnote.monospacedDigit())
+                        .foregroundStyle(BeanTheme.inkTertiary)
+                }
+            }
+            Text(verbatim: date)
+                .font(BeanTheme.footnote.monospacedDigit())
+                .foregroundStyle(BeanTheme.inkTertiary)
+            resultWave(result)
+            resultLine(result)
+                .padding(.top, 4)
+        }
+        .padding(.vertical, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
+    /// 命中位置的小声波。按「标记过的时刻」看时改为在标记处点黄点
+    @ViewBuilder private func resultWave(_ result: SearchResult) -> some View {
+        let r = result.recording
+        let times = result.hit?.times ?? []
+        if !times.isEmpty {
+            let spoken = times.map { BeanFormat.playbackClock($0) }.formatted(.list(type: .and))
+            SpeechWave(bars: MiniWaves.recording(r, library: library, hits: times), barHeight: 22, barWidth: 3,
+                       reserveMarkTrack: false, accessibilitySummary: String(localized: "Matches at \(spoken)"))
+        } else if trimmed.isEmpty, quickFilter == .marked {
+            let marks = library.marks(r.id)
+            let dotted = MiniWaves.recording(r, library: library, hits: marks).map { bar in
+                SpeechWave.Bar(level: bar.level, tone: .quiet, marked: bar.tone == .accent)
+            }
+            let spoken = marks.map { BeanFormat.playbackClock($0) }.formatted(.list(type: .and))
+            SpeechWave(bars: dotted, barHeight: 22, barWidth: 3,
+                       accessibilitySummary: String(localized: "Marks at \(spoken)"))
+        }
+    }
+
+    @ViewBuilder private func resultLine(_ result: SearchResult) -> some View {
+        let r = result.recording
+        if let text = result.hit?.text {
+            line(quoted(text, time: result.hit?.start))
+        } else if trimmed.isEmpty, quickFilter == .marked, let mark = library.marks(r.id).first,
+                  let text = sentence(in: r, at: mark) {
+            line(quoted(text, time: mark))
+        } else if trimmed.isEmpty, quickFilter == .todos, let todo = library.notes.openTodos(r.id).first {
+            line(AttributedString(todo))
+        } else if let text = library.notes.cachedSummary(r.id)?.summary ?? library.snippet(r.id), !text.isEmpty {
+            line(Highlight.text(Highlight.excerpt(text, around: trimmed), trimmed))
+        }
+    }
+
+    private func line(_ text: AttributedString) -> some View {
+        Text(text)
+            .font(BeanTheme.note)
+            .foregroundStyle(BeanTheme.ink)
+            .lineSpacing(3)
+            .lineLimit(3)
+            .multilineTextAlignment(.leading)
+    }
+
+    private func quoted(_ text: String, time: Double?) -> AttributedString {
+        var out = AttributedString("“")
+        out += Highlight.text(Highlight.excerpt(text, around: trimmed), trimmed)
+        out += AttributedString("”")
+        if let time {
+            var stamp = AttributedString("  " + BeanFormat.playbackClock(time))
+            stamp.font = BeanTheme.footnote.monospacedDigit()
+            stamp.foregroundColor = BeanTheme.inkTertiary
+            out += stamp
+        }
+        return out
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "magnifyingglass")
+                .font(.title)
+                .foregroundStyle(BeanTheme.inkTertiary)
+                .accessibilityHidden(true)
+            Text("No matching memories")
+                .font(BeanTheme.section)
+                .foregroundStyle(BeanTheme.ink)
+            Text("Try a different word, person's name, or clear the active filter.")
+                .font(BeanTheme.note)
+                .foregroundStyle(BeanTheme.inkSecondary)
+                .multilineTextAlignment(.center)
+            if quickFilter != nil {
+                Button("Clear filter") { quickFilter = nil }
+                    .buttonStyle(.beanQuiet(compact: true))
+                    .padding(.top, 4)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 72)
+    }
+
+    // MARK: - 演示启动参数
+
+    /// -search <词>、-searchFilter marked|todos|summarized|onRecorder，以及旧的 -library search:<词>
+    private func demoRoute() {
+        guard Flavor.isDemo, !routed else { return }
+        routed = true
+        let defaults = UserDefaults.standard
+        if let q = defaults.string(forKey: "search") {
+            query = q
+        } else if let route = defaults.string(forKey: "library"), route.hasPrefix("search:") {
+            query = String(route.dropFirst(7))
+        }
+        if let raw = defaults.string(forKey: "searchFilter") {
+            quickFilter = StatusFilter(rawValue: raw)
+        }
+    }
+}
+
+private struct SearchResult: Identifiable {
+    let recording: Recording
+    let hit: SearchHit?
+    var id: UInt32 { recording.id }
 }
