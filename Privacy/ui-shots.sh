@@ -1162,6 +1162,9 @@ run_device_worker() {
         continue
       fi
 
+      local ready_elapsed=$(( SECONDS - launch_start ))
+      echo "[${size}] READY ${filename}: confirm page settled ${ready_elapsed}s after launch"
+
       scene_settle="$READY_SETTLE_SECONDS"
       if ! wait_settle_while_alive "$scene_settle" "$pid"; then
         if [[ "$CRASH_SETTLE_SECONDS" != "0" ]]; then

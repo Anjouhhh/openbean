@@ -439,9 +439,26 @@ private struct ManualCloudConfirmSheet: View {
     let onCancel: () -> Void
     let onConfirmSend: () -> Void
 
+    private let instructionsBlocks: [ManualCloudDisplayBlock]
+    private let transcriptBlocks: [ManualCloudDisplayBlock]
+    private let requestBlocks: [ManualCloudDisplayBlock]
+
     @State private var showingRequest = false
     @State private var confirmed = false
     @Environment(\.dynamicTypeSize) private var typeSize
+
+    init(
+        snapshot: ManualCloudRequestSnapshot,
+        onCancel: @escaping () -> Void,
+        onConfirmSend: @escaping () -> Void
+    ) {
+        self.snapshot = snapshot
+        self.onCancel = onCancel
+        self.onConfirmSend = onConfirmSend
+        self.instructionsBlocks = ManualCloudDisplayBlock.split(snapshot.instructions)
+        self.transcriptBlocks = ManualCloudDisplayBlock.split(snapshot.transcript)
+        self.requestBlocks = ManualCloudDisplayBlock.split(snapshot.redactedRequestPreview())
+    }
 
     var body: some View {
         ScrollView {
@@ -455,12 +472,12 @@ private struct ManualCloudConfirmSheet: View {
                 outboundTextSection(
                     title: "Your instructions",
                     count: snapshot.instructionsCharacterCount,
-                    content: snapshot.instructions
+                    blocks: instructionsBlocks
                 )
                 outboundTextSection(
                     title: "Recording text",
                     count: snapshot.transcriptCharacterCount,
-                    content: snapshot.transcript
+                    blocks: transcriptBlocks
                 )
                 .padding(.top, 16)
                 dashes
@@ -520,7 +537,8 @@ private struct ManualCloudConfirmSheet: View {
             .accessibilityHidden(true)
     }
 
-    private func outboundTextSection(title: LocalizedStringKey, count: Int, content: String) -> some View {
+    private func outboundTextSection(title: LocalizedStringKey, count: Int,
+                                     blocks: [ManualCloudDisplayBlock]) -> some View {
         let headerLayout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
@@ -539,23 +557,38 @@ private struct ManualCloudConfirmSheet: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            Text(verbatim: content)
-                .font(BeanTheme.note)
-                .lineSpacing(4)
-                .foregroundStyle(BeanTheme.outboundInk)
-                .multilineTextAlignment(.leading)
-                .textSelection(.enabled)
+            LazyVStack(alignment: .leading, spacing: 4) {
+                ForEach(blocks) { displayBlockView($0) }
+            }
+            .font(BeanTheme.note)
+            .lineSpacing(4)
+            .foregroundStyle(BeanTheme.outboundInk)
+            .multilineTextAlignment(.leading)
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(BeanTheme.outboundLine.opacity(0.24))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(BeanTheme.outboundLine.opacity(0.75), lineWidth: 1)
+            )
+        }
+    }
+
+    @ViewBuilder
+    private func displayBlockView(_ block: ManualCloudDisplayBlock) -> some View {
+        if block.isBlankLine {
+            Text(verbatim: " ")
+                .textSelection(.disabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityHidden(true)
+        } else {
+            Text(verbatim: block.text)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(14)
-                .background(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(BeanTheme.outboundLine.opacity(0.24))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(BeanTheme.outboundLine.opacity(0.75), lineWidth: 1)
-                )
         }
     }
 
@@ -578,18 +611,19 @@ private struct ManualCloudConfirmSheet: View {
             }
             .buttonStyle(.plain)
             if showingRequest {
-                Text(verbatim: snapshot.redactedRequestPreview())
-                    .font(.footnote.monospaced())
-                    .foregroundStyle(BeanTheme.outboundInkSecondary)
-                    .multilineTextAlignment(.leading)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(12)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(BeanTheme.outboundLine.opacity(0.24))
-                    )
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(requestBlocks) { displayBlockView($0) }
+                }
+                .font(.footnote.monospaced())
+                .foregroundStyle(BeanTheme.outboundInkSecondary)
+                .multilineTextAlignment(.leading)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(12)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(BeanTheme.outboundLine.opacity(0.24))
+                )
             }
         }
     }

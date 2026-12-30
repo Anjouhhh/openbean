@@ -12,8 +12,8 @@ Runs without Xcode or simulators (Linux and macOS). Verifies:
   fail with exit code 2.
 - End-to-end execution of `Privacy/ui-shots.sh` against a mock `xcrun` simulator harness
   emitting real, decodable PNGs:
-  - `-aiDemo confirm` passes a unique `-aiDemoReadyToken` and succeeds when the matching
-    signal is emitted.
+  - `-aiDemo confirm` passes a unique `-aiDemoReadyToken`, succeeds when the matching
+    signal is emitted, and prints a `READY` timing line with elapsed seconds since launch.
   - Missing signal, stale/wrong-token signal, and process crash while waiting all fail
     explicitly without leaving a PNG behind.
   - Concurrent simulator runs isolate containers and per-launch tokens cleanly.
@@ -749,6 +749,18 @@ def case_confirm_match():
     assert run["out_files"][confirm_png] == TEST_PNGS["content.png"]
     assert "0 slow launches" in res.stdout, f"expected '0 slow launches' in summary, got:\n{res.stdout}"
 
+    ready_re = re.compile(
+        rf"^\[402x874\] READY {re.escape(confirm_png)}: confirm page settled (\d+)s after launch$",
+        re.MULTILINE,
+    )
+    ready_matches = ready_re.findall(res.stdout)
+    assert len(ready_matches) == 1, (
+        f"expected exactly 1 READY timing line for {confirm_png}, got {ready_matches!r}\nstdout={res.stdout}"
+    )
+    assert len(re.findall(r"^\[[^\]]+\] READY ", res.stdout, re.MULTILINE)) == 1, (
+        f"expected READY timing line only for -aiDemo confirm shots, got:\n{res.stdout}"
+    )
+
     token_launches = [item for item in run["launches"] if "-aiDemoReadyToken" in item["args"]]
     assert len(token_launches) == 1, f"expected exactly 1 confirm launch with -aiDemoReadyToken in preview, got {len(token_launches)}"
     tok_args = token_launches[0]["args"]
@@ -773,6 +785,7 @@ def case_confirm_missing():
     assert confirm_png in res.stderr and "no signal emitted" in res.stderr, (
         f"expected clear missing-signal diagnostic in stderr, got:\n{res.stderr}"
     )
+    assert "] READY " not in res.stdout, f"unexpected READY line when signal was missing:\n{res.stdout}"
     return "confirm_missing passed"
 
 
@@ -785,6 +798,7 @@ def case_confirm_stale():
     assert confirm_png in res.stderr and "stale signal" in res.stderr, (
         f"expected clear stale-signal diagnostic in stderr, got:\n{res.stderr}"
     )
+    assert "] READY " not in res.stdout, f"unexpected READY line when signal was stale:\n{res.stdout}"
     return "confirm_stale passed"
 
 
@@ -797,6 +811,7 @@ def case_confirm_crash():
     assert confirm_png in res.stderr and "crashed while waiting for confirm readiness" in res.stderr, (
         f"expected crash diagnostic in stderr, got:\n{res.stderr}"
     )
+    assert "] READY " not in res.stdout, f"unexpected READY line when app crashed before ready:\n{res.stdout}"
     assert run["elapsed"] < 12.0, (
         f"crash detection appeared to wait for full 15s timeout ({run['elapsed']:.2f}s)"
     )
@@ -894,6 +909,11 @@ def case_confirm_launch_screen_then_content():
     assert run["out_files"][target] == TEST_PNGS["content_settled.png"], (
         "saved confirm PNG must be the post-re-settle content image"
     )
+    ready_re = re.compile(
+        rf"^\[402x874\] READY {re.escape(target)}: confirm page settled \d+s after launch$",
+        re.MULTILINE,
+    )
+    assert ready_re.search(res.stdout), f"expected READY line for confirm scene, got:\n{res.stdout}"
     slow_re = re.compile(
         rf"\[402x874\] SLOW {re.escape(target)}: launch screen still showing at \d+s, content after \d+s"
     )
