@@ -3,7 +3,7 @@
 and launch-screen detection.
 
 Runs without Xcode or simulators (Linux and macOS). Verifies:
-- Default `--list` matches `--list --batch all` and has 325 rows across 76 scenes.
+- Default `--list` matches `--list --batch all` and has 326 rows across 76 scenes.
 - The four CI batches (preview, 402x874-rest, 375x667, 440x956) are each single-size,
   pairwise disjoint, and their union matches `--list` row-for-row (filenames and args).
 - `preview` stays within 15..25 shots on 402x874 and puts today-402x874-light-zh.png first
@@ -605,9 +605,9 @@ def case_plan_and_batches():
     full_scenes = {scene_of(c[0], c[1], c[2], c[3]) for _, c in full_rows}
 
     assert len(full_files) == len(set(full_files)), "duplicate filenames in full plan"
-    assert len(full_rows) == 325, f"expected 325 total screenshots, got {len(full_rows)}"
+    assert len(full_rows) == 326, f"expected 326 total screenshots, got {len(full_rows)}"
     assert len(full_scenes) == 76, f"expected 76 total scenes, got {len(full_scenes)}"
-    assert full_summary.startswith("Total planned screenshots: 325 across 76 scenes"), full_summary
+    assert full_summary.startswith("Total planned screenshots: 326 across 76 scenes"), full_summary
 
     confirm_rows = [cols for _, cols in full_rows if " -aiDemo confirm" in cols[5]]
     assert len(confirm_rows) == 9, f"expected 9 -aiDemo confirm screenshots, got {len(confirm_rows)}"

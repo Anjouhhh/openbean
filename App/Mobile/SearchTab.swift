@@ -374,7 +374,8 @@ struct SearchTab: View {
         out += Highlight.text(Highlight.excerpt(text, around: trimmed), trimmed)
         out += AttributedString("”")
         if let time {
-            var stamp = AttributedString("  " + BeanFormat.playbackClock(time))
+            // 不换行空格：时间跟着句尾换行。它单独落到下一行时，小一号的行高会让整行被截成「…」
+            var stamp = AttributedString("\u{A0}\u{A0}" + BeanFormat.playbackClock(time))
             stamp.font = BeanTheme.footnote.monospacedDigit()
             stamp.foregroundColor = BeanTheme.inkTertiary
             out += stamp

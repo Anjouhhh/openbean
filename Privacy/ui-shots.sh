@@ -165,7 +165,7 @@ SCENES=(
   "settings-privacy          | ${V_CORE_EN}   | -settingsScreen privacy"
   "settings-privacy-a11y     | ${V_A11Y}      | -settingsScreen privacy"
   "storage                   | ${V_CORE}      | -settingsScreen storage"
-  "wordlist                  | ${V_CORE}      | -tab recordings -library words"
+  "wordlist                  | ${V_CORE_EN}   | -tab recordings -library words"
   "settings-binding          | ${V_CORE}      | -settingsScreen binding"
   "settings-ai-service       | ${V_STATE}     | -settingsScreen aiService"
   "settings-model            | ${V_SECONDARY} | -settingsScreen model"

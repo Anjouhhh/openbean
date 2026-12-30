@@ -21,11 +21,7 @@ struct WordListView: View {
 
     var body: some View {
         // 用 List：保留左滑删除和下拉搜索
-        List {
-            heading
-            words
-        }
-        .listSectionSpacing(8)
+        List { words }
         .scrollContentBackground(.hidden)
         .background(BeanTheme.canvas.ignoresSafeArea())
         .tint(BeanTheme.accent)
@@ -38,20 +34,20 @@ struct WordListView: View {
         .onAppear { file = GlossaryFile.load() }
     }
 
+    /// 放在分组页眉里：做成 List 的一行会被行的圆角裁掉左上角和左下角的字
     private var heading: some View {
-        Section {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Personal word list")
-                    .font(BeanTheme.title)
-                    .foregroundStyle(BeanTheme.ink)
-                    .accessibilityAddTraits(.isHeader)
-                Text("Add names and words that transcripts keep getting wrong. Earlier recordings are corrected too.")
-                    .font(BeanTheme.note)
-                    .foregroundStyle(BeanTheme.inkSecondary)
-            }
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Personal word list")
+                .font(BeanTheme.title)
+                .foregroundStyle(BeanTheme.ink)
+                .accessibilityAddTraits(.isHeader)
+            Text("Add names and words that transcripts keep getting wrong. Earlier recordings are corrected too.")
+                .font(BeanTheme.note)
+                .foregroundStyle(BeanTheme.inkSecondary)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .textCase(nil)
+        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 20, trailing: 0))
     }
 
     private var words: some View {
@@ -68,6 +64,8 @@ struct WordListView: View {
             } else if entries.isEmpty {
                 placeholderRow("No matching terms")
             }
+        } header: {
+            heading
         } footer: {
             if saved {
                 Text("Saved. Existing transcripts are being updated in the background.")
