@@ -6,25 +6,23 @@ import SwiftUI
 
 /// Tactile hardware presence card on Today:
 /// Displays the physical Bean glyph in its real-time state with restrained Braun-inspired telemetry
-/// and one-tap primary action (Record / Stop / Sync / Switch to Wi-Fi / Set up key).
+/// and one-tap primary action (Record / Stop / Sync / Set up key).
 struct WearableStatusCard: View {
     let model: MobileModel
     var onTapCard: (() -> Void)? = nil
     var onOpenBinding: (() -> Void)? = nil
-    @State private var confirmWifiSwitch = false
     @State private var hapticCount = 0
 
     private var device: DeviceController { model.device }
     private var library: LibraryStore { model.library }
-    private var uploads: UploadService { model.library.uploads }
     private var heart: Bool { model.settings.mode.callsDeviceHeartBean }
     private var started: Bool { Flavor.defaults.bool(forKey: MobileModel.connectKey) || Flavor.isDemo }
     private var pendingOnDevice: Int { library.pendingDownloads().count }
 
     private var isActivelySyncing: Bool {
-        if library.syncRunning || library.wifiRunning { return true }
+        if library.syncRunning { return true }
         switch library.sync {
-        case .downloading, .wifi, .listing: return true
+        case .downloading, .listing: return true
         default: return false
         }
     }
@@ -58,12 +56,6 @@ struct WearableStatusCard: View {
             if let onTapCard { onTapCard() } else { MobileRouter.shared.showBeanSheet = true }
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: hapticCount)
-        .alert("Sync over Wi‑Fi?", isPresented: $confirmWifiSwitch) {
-            Button("Switch to Wi‑Fi") { Task { await library.switchToWifi() } }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text(DeviceTab.wifiExplanation(seconds: library.pendingWifiSeconds ?? SyncPolicy.wifiOverhead, heart: heart))
-        }
     }
 
     // MARK: - Top Row
@@ -112,11 +104,11 @@ struct WearableStatusCard: View {
                 LiveWaveformBars(color: BeanTheme.signal, active: true, height: 11)
             }
         } else if isActivelySyncing {
-            Text(library.wifiRunning ? "Fast syncing over Wi‑Fi" : "Syncing from case")
+            Text("Syncing from case")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(BeanTheme.ink)
-        } else if uploads.isRunning || !library.transcribing.isEmpty {
-            Text(uploads.isRunning ? "Uploading audio" : "Processing recordings")
+        } else if !library.transcribing.isEmpty {
+            Text("Processing recordings")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(BeanTheme.ink)
         } else if !started || device.state == .idle {
@@ -151,16 +143,11 @@ struct WearableStatusCard: View {
                 var s = String(localized: "\(done + 1) of \(total) · \(Int(f * 100))%") + String(format: " · %.0f KB/s", kbps)
                 if let left = library.syncSecondsLeft { s += " · ~\(DeviceTab.minutes(left))" }
                 return s
-            case let .wifi(msg): return msg
             default: return String(localized: "Checking recordings…")
             }
         }
-        if uploads.isRunning, let p = uploads.progress.values.first {
-            return String(localized: "Uploading audio · \(Int(p * 100))%")
-        }
         if let p = library.transcribing.values.first {
-            let mode = model.settings.transcriptionEngine == .cloudAPI ? String(localized: "Cloud") : String(localized: "On-device")
-            return String(localized: "\(mode) transcription · \(Int(p * 100))%")
+            return String(localized: "On-device transcription · \(Int(p * 100))%")
         }
         if !started || device.state == .idle {
             return String(localized: "Take it out of its case to start 24/7 capture.")
@@ -199,7 +186,7 @@ struct WearableStatusCard: View {
             .buttonStyle(.glassProminent)
             .tint(BeanTheme.signal)
             .controlSize(.small)
-        } else if isActivelySyncing || uploads.isRunning || !library.transcribing.isEmpty {
+        } else if isActivelySyncing || !library.transcribing.isEmpty {
             ProgressView()
                 .controlSize(.small)
         } else if !started || device.state == .idle {
@@ -249,27 +236,8 @@ struct WearableStatusCard: View {
     @ViewBuilder
     private var progressContent: some View {
         if case let .downloading(_, _, _, fraction, _) = library.sync {
-            VStack(alignment: .leading, spacing: 8) {
-                ProgressView(value: fraction)
-                    .tint(BeanTheme.slate)
-                if let wifi = library.pendingWifiSeconds,
-                   WifiAdvice.suggest(bluetoothSeconds: library.syncSecondsLeft, wifiSeconds: wifi) {
-                    HStack {
-                        Text("Faster over Wi‑Fi (~\(DeviceTab.minutes(wifi)))")
-                            .font(.caption)
-                            .foregroundStyle(BeanTheme.inkSecondary)
-                        Spacer()
-                        Button { confirmWifiSwitch = true } label: {
-                            Label("Switch to Wi‑Fi", systemImage: "wifi")
-                                .font(.caption.weight(.semibold))
-                        }
-                        .buttonStyle(.glass)
-                        .controlSize(.mini)
-                    }
-                }
-            }
-        } else if let p = uploads.progress.values.first {
-            ProgressView(value: p).tint(BeanTheme.teal)
+            ProgressView(value: fraction)
+                .tint(BeanTheme.slate)
         } else if let p = library.transcribing.values.first {
             ProgressView(value: p).tint(BeanTheme.accent)
         }
@@ -280,24 +248,15 @@ struct WearableStatusCard: View {
     @ViewBuilder
     private var footerStrip: some View {
         let parts = telemetryParts
-        if !parts.isEmpty || uploads.failedCount > 0 {
+        if !parts.isEmpty {
             BeanHairline(leading: 0)
             HStack(spacing: 8) {
-                if !parts.isEmpty {
-                    Text(verbatim: parts.joined(separator: "  ·  "))
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(hasLowBattery ? BeanTheme.signal : BeanTheme.inkSecondary)
-                        .lineLimit(1)
-                }
+                Text(verbatim: parts.joined(separator: "  ·  "))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(hasLowBattery ? BeanTheme.signal : BeanTheme.inkSecondary)
+                    .lineLimit(1)
                 Spacer(minLength: 4)
-                if uploads.failedCount > 0 {
-                    Button { uploads.retryAllFailed() } label: {
-                        Text(String(localized: "\(uploads.failedCount) failed · Retry"))
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(BeanTheme.ochre)
-                    }
-                    .buttonStyle(.plain)
-                } else if device.isReady && device.isRecording {
+                if device.isReady && device.isRecording {
                     Button {
                         MobileRouter.shared.showLiveListen = true
                     } label: {
@@ -330,9 +289,6 @@ struct WearableStatusCard: View {
         }
         if pendingOnDevice > 0, !isActivelySyncing {
             items.append(String(localized: "\(pendingOnDevice) on bean"))
-        }
-        if uploads.pendingCount > 0 {
-            items.append(String(localized: "\(uploads.pendingCount) uploading"))
         }
         return items
     }

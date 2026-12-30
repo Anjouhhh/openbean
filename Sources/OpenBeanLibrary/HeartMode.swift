@@ -23,12 +23,12 @@ public enum RecordingSource: String, Codable, Sendable, Hashable {
 public enum AudioRetention: String, CaseIterable, Sendable, Hashable {
     /// 转写完成后就删
     case afterTranscription
-    /// 同步进来 7 天后删（默认）
+    /// 同步进来 7 天后删
     case sevenDays
-    /// 一直保留
+    /// 一直保留（默认）
     case forever
 
-    public static let `default`: AudioRetention = .sevenDays
+    public static let `default`: AudioRetention = .forever
 
     /// 同步后多久可以删；nil = 不删
     public var maxAge: TimeInterval? {
@@ -77,7 +77,7 @@ public struct ModeDefaults: Sendable, Equatable {
 
     /// 各项的出厂值（只改这一处）
     public static let heartRecordingNotesDefault = false
-    public static let heartDeleteFromRecorderDefault = true
+    public static let heartDeleteFromRecorderDefault = false
     public static let heartAgentTranscriptsDefault = false
 
     /// 注册给 UserDefaults 的出厂值

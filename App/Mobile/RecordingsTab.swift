@@ -5,7 +5,7 @@ import OpenBeanVoice
 import SwiftUI
 
 /// Memories archive: warm editorial day-grouped cards with horizontal filter pills,
-/// live upload & transcription badges, iOS 27 zoom transitions, and multi-select cleanup.
+/// live transcription badges, iOS 27 zoom transitions, and multi-select cleanup.
 struct RecordingsTab: View {
     let library: LibraryStore
     @State private var query = ""
@@ -233,11 +233,6 @@ struct RecordingsTab: View {
             }
             .buttonStyle(.plain)
             .contextMenu {
-                if library.settings.webhookURL != nil, r.downloaded, !r.audioRemoved {
-                    Button("Upload to server", systemImage: "arrow.up.circle") {
-                        library.uploads.retry(r.id)
-                    }
-                }
                 Button("Delete from this iPhone", systemImage: "trash", role: .destructive) {
                     selection = [r.id]
                     confirmDelete = true
@@ -487,7 +482,6 @@ struct RecordingRow: View {
     private var meta: some View {
         let marks = recording.downloaded ? library.marks(recording.id).count : 0
         let todos = library.notes.openTodos(recording.id).count
-        let showActionable = isActionableStatus || isActionableUpload
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 5) {
                 if recording.title?.isEmpty == false || library.notes.cachedSummary(recording.id) != nil {
@@ -513,14 +507,9 @@ struct RecordingRow: View {
             .font(.caption.monospacedDigit())
             .foregroundStyle(BeanTheme.inkTertiary)
 
-            if showActionable {
+            if isActionableStatus {
                 HStack(spacing: 6) {
-                    if isActionableStatus {
-                        StatusBadge(library: library, recording: recording, heart: heart)
-                    }
-                    if isActionableUpload {
-                        UploadBadge(uploads: library.uploads, id: recording.id)
-                    }
+                    StatusBadge(library: library, recording: recording, heart: heart)
                 }
             }
         }
@@ -530,13 +519,6 @@ struct RecordingRow: View {
         switch library.status(recording) {
         case .onRecorder, .transcribing, .waiting: return true
         case .transcribed, .summarized: return false
-        }
-    }
-
-    private var isActionableUpload: Bool {
-        switch library.uploads.status(for: recording.id) {
-        case .pending, .uploading, .failed: return true
-        case .uploaded, nil: return false
         }
     }
 }
@@ -622,27 +604,6 @@ struct StatusBadge: View {
             EmptyView()
         case .summarized:
             Chip(text: Text("Summarised"), icon: "sparkles", color: BeanTheme.inkSecondary)
-        }
-    }
-}
-
-struct UploadBadge: View {
-    let uploads: UploadService
-    let id: UInt32
-
-    var body: some View {
-        if let st = uploads.status(for: id) {
-            switch st {
-            case .pending:
-                Chip(text: Text("Queued upload"), icon: "arrow.up.circle", color: BeanTheme.teal)
-            case .uploading:
-                let pct = Int((uploads.progress[id] ?? 0) * 100)
-                Chip(text: Text("Uploading \(pct)%"), icon: "arrow.up.circle.fill", color: BeanTheme.teal)
-            case .uploaded:
-                Chip(text: Text("Uploaded"), icon: "checkmark.icloud.fill", color: BeanTheme.teal)
-            case .failed:
-                Chip(text: Text("Upload failed"), icon: "exclamationmark.icloud.fill", color: BeanTheme.ochre)
-            }
         }
     }
 }

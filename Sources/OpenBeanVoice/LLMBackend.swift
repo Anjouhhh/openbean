@@ -160,26 +160,12 @@ extension LLMService: LLMBackend {
     public var tokenEstimateSlack: Double { 1 }
 
     public func open(timeout: TimeInterval) -> any LLMChannel {
-        Channel(service: self, session: makeSession(timeout: timeout))
+        Channel()
     }
 
     struct Channel: LLMChannel {
-        let service: LLMService
-        let session: URLSession
-
         func complete(_ r: LLMRequest) async throws -> LLMReply {
-            // 本机服务（llama-server / vLLM / Ollama）关掉思考模式，免得思考把输出额度用光或拖到超时；云端不认识这个参数，不发
-            let extra: [String: Any] = service.isLocal
-                ? ["chat_template_kwargs": ["enable_thinking": false], "think": false]
-                : [:]
-            do {
-                return try await service.chatReply(system: r.system, user: r.user, maxTokens: r.maxTokens, temperature: r.temperature,
-                                                   extra: extra, session: session)
-            } catch let LLMService.Failure.http(code) where !extra.isEmpty && (code == 400 || code == 422) {
-                // 严格校验字段的本机服务可能拒收未知参数：去掉 extra 重试一次
-                return try await service.chatReply(system: r.system, user: r.user, maxTokens: r.maxTokens, temperature: r.temperature,
-                                                   extra: [:], session: session)
-            }
+            throw LLMBackendError.unavailable("offline")
         }
     }
 }

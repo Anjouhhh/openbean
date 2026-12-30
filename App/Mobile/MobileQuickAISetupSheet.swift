@@ -4,36 +4,21 @@ import OpenBeanVoice
 import SwiftUI
 import UIKit
 
-/// 零配置场景下的 iOS 就地 AI 连接引导：当用户点击「摘要 / AI 成稿 / 写日记」而尚未配置 AI 引擎时弹出，
-/// 配置完成后立刻继续刚才的动作，不打断心流。
+/// 就地端侧 AI 引导：当用户点击「摘要 / AI 成稿 / 写日记」而端侧模型未启用或不可用时弹出。
+/// 仅提供 Apple 端侧模型启用或状态提示，以及「复制转写文本」选项，不提供自动云端连接配置。
 struct MobileQuickAISetupSheet: View {
     @Bindable var settings: Settings
     let onConfigured: () -> Void
     var onCopyForAI: (() -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
-    @State private var selectedPresetID: String = CloudPreset.deepseek.id
-    @State private var apiKeyDraft = ""
-    @State private var modelDraft = CloudPreset.deepseek.models.first ?? ""
-    @State private var endpointDraft = ""
-    @State private var testing = false
-    @State private var errorMessage: String?
-
-    private var appleAvailable: Bool { OnDeviceLLM.availability.isAvailable }
-    private var selectedPreset: CloudPreset { CloudPreset.with(id: selectedPresetID) ?? .deepseek }
-
-    private var connectDisabled: Bool {
-        if testing { return true }
-        let trimmedEndpoint = endpointDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedKey = apiKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        if selectedPreset.isCustom { return trimmedEndpoint.isEmpty }
-        return trimmedKey.isEmpty
-    }
+    @State private var availability = OnDeviceLLM.availability
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         NavigationStack {
             Form {
-                if appleAvailable {
+                if availability.isAvailable {
                     Section {
                         Button {
                             settings.llmChoiceStored = LLMChoice.onDevice.rawValue
@@ -49,7 +34,7 @@ struct MobileQuickAISetupSheet: View {
                                     Text("Use Apple Intelligence (On-device)")
                                         .font(.callout.weight(.semibold))
                                         .foregroundStyle(BeanTheme.ink)
-                                    Text("Private, free, and instant. No API key needed.")
+                                    Text("Private, free, and instant. Works offline on this iPhone.")
                                         .font(.caption)
                                         .foregroundStyle(BeanTheme.inkSecondary)
                                 }
@@ -62,83 +47,21 @@ struct MobileQuickAISetupSheet: View {
                         }
                         .buttonStyle(.plain)
                     } footer: {
-                        Text("Choose how OpenBean summarizes and polishes transcripts. You can change this anytime in Settings.")
+                        Text("Summaries and polished drafts are generated on this iPhone. Nothing leaves this device automatically.")
                     }
-                }
-
-                Section {
-                    Picker("Provider", selection: $selectedPresetID) {
-                        ForEach(CloudPreset.all) { preset in
-                            Text(preset.isCustom ? String(localized: "Custom address") : preset.name).tag(preset.id)
-                        }
-                    }
-                    .onChange(of: selectedPresetID) { _, newID in
-                        errorMessage = nil
-                        if let p = CloudPreset.with(id: newID) {
-                            modelDraft = p.models.first ?? ""
-                            endpointDraft = p.isCustom ? "" : p.endpoint
-                        }
-                    }
-
-                    if selectedPreset.isCustom {
-                        TextField("https://… or http://192.168.…", text: $endpointDraft)
-                            .textContentType(.URL)
-                            .keyboardType(.URL)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                    }
-
-                    HStack {
-                        TextField("Model", text: $modelDraft)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                        if !selectedPreset.models.isEmpty {
-                            Menu {
-                                ForEach(selectedPreset.models, id: \.self) { m in
-                                    Button(m) { modelDraft = m }
-                                }
-                            } label: {
-                                Image(systemName: "chevron.up.chevron.down")
-                                    .foregroundStyle(BeanTheme.inkSecondary)
+                } else {
+                    Section {
+                        Label(OnDeviceText.unavailable(availability), systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.orange)
+                        if availability.userCanFix {
+                            Button("Open the Settings app") {
+                                if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
                             }
                         }
-                    }
-
-                    SecureField(
-                        selectedPreset.isCustom ? String(localized: "API key (if the server needs one)") : String(localized: "API key"),
-                        text: $apiKeyDraft
-                    )
-
-                    if let page = selectedPreset.keyPage, let u = URL(string: page) {
-                        Link(String(localized: "Get an API key from \(selectedPreset.name)"), destination: u)
-                    }
-
-                    if let errorMessage {
-                        Text(errorMessage)
-                            .font(.footnote)
-                            .foregroundStyle(BeanTheme.ochre)
-                    }
-
-                    Button {
-                        Task { await connectCloud() }
-                    } label: {
-                        HStack {
-                            Spacer()
-                            if testing {
-                                ProgressView()
-                            } else {
-                                Text("Connect & continue")
-                                    .fontWeight(.semibold)
-                            }
-                            Spacer()
-                        }
-                    }
-                    .disabled(connectDisabled)
-                } header: {
-                    Text("Or use a cloud or network service")
-                } footer: {
-                    if !appleAvailable {
-                        Text("Choose how OpenBean summarizes and polishes transcripts. You can change this anytime in Settings.")
+                    } header: {
+                        Text("On-device model unavailable")
+                    } footer: {
+                        Text("Recording, Bluetooth sync, and offline transcription work without Apple Intelligence. You can also open a transcribed recording and choose Organize with My AI to review and explicitly send text to your selected service.")
                     }
                 }
 
@@ -148,7 +71,7 @@ struct MobileQuickAISetupSheet: View {
                             dismiss()
                             onCopyForAI()
                         } label: {
-                            Label("Skip — copy for my AI", systemImage: "doc.on.doc")
+                            Label("Copy transcript for AI", systemImage: "doc.on.doc")
                         }
                     }
                 }
@@ -156,54 +79,18 @@ struct MobileQuickAISetupSheet: View {
             .scrollContentBackground(.hidden)
             .background(BeanTheme.canvas.ignoresSafeArea())
             .tint(BeanTheme.accent)
-            .navigationTitle("Connect an AI engine")
+            .navigationTitle("On-device AI")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }
             }
-            .onAppear {
-                endpointDraft = selectedPreset.isCustom ? "" : selectedPreset.endpoint
-            }
+            .onAppear { availability = OnDeviceLLM.availability }
+            .onChange(of: phase) { _, p in if p == .active { availability = OnDeviceLLM.availability } }
         }
-        .presentationDetents([.large])
+        .presentationDetents([.medium])
         .presentationDragIndicator(.visible)
-    }
-
-    private func connectCloud() async {
-        errorMessage = nil
-        let ep = (selectedPreset.isCustom ? endpointDraft : selectedPreset.endpoint)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let url = URL(string: ep), url.scheme != nil, url.host != nil else {
-            errorMessage = ConnectionText.text(.invalidAddress, model: modelDraft)
-            return
-        }
-        let chosenModel = modelDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? (selectedPreset.models.first ?? "")
-            : modelDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        let key = apiKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        var service = LLMService(endpoint: url, apiKey: key, model: chosenModel.isEmpty ? "local" : chosenModel)
-        if !selectedPreset.isCustom { service.dialect = selectedPreset.dialect }
-
-        if !Flavor.isDemo {
-            testing = true
-            let problem = await LLMConnectionTest.run(service, onPhone: true)
-            testing = false
-            if let problem {
-                errorMessage = ConnectionText.text(problem, model: chosenModel)
-                return
-            }
-        }
-
-        settings.llmChoiceStored = LLMChoice.service.rawValue
-        settings.cloudConfirmed = true
-        settings.selectProvider(selectedPreset.id)
-        if selectedPreset.isCustom { settings.polishEndpoint = ep }
-        settings.polishModel = chosenModel
-        settings.polishAPIKey = key
-        dismiss()
-        onConfigured()
     }
 }
 

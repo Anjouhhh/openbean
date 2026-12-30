@@ -89,8 +89,8 @@ struct HeartIntroSheet: View {
             VStack(alignment: .leading, spacing: 14) {
                 Label("Syncs over Bluetooth by itself when the Heart bean is back in its case.", systemImage: "arrow.triangle.2.circlepath")
                 Label("Transcribes on this iPhone and splits the day into conversations.", systemImage: "text.bubble")
-                Label("Writes today's diary and to-dos with your LLM service.", systemImage: "book.closed")
-                Label("Clears synced recordings off the Heart bean so it has room for tomorrow.", systemImage: "trash")
+                Label("Writes today's diary and to-dos with Apple Intelligence on this iPhone.", systemImage: "book.closed")
+                Label("Optionally clears synced recordings off the Heart bean once verified on this iPhone.", systemImage: "trash")
             }
             .labelStyle(IntroIconLabel())
         }
@@ -99,26 +99,20 @@ struct HeartIntroSheet: View {
     private var privacy: some View {
         VStack(alignment: .leading, spacing: 22) {
             header("lock.shield", "Where your words go",
-                   "Audio, transcripts and the diary are kept on this iPhone.")
+                   "Automatic sync, transcription, and on-device summaries stay on this iPhone.")
             VStack(alignment: .leading, spacing: 14) {
-                Label("Speech is transcribed on this iPhone, offline. The speech recognition model is downloaded once.", systemImage: "iphone")
-                Label("The diary and conversation summaries are written by the LLM service set in Settings.", systemImage: "sparkles")
+                Label("Speech is transcribed on this iPhone, offline, using bundled models.", systemImage: "iphone")
+                Label("The diary and conversation summaries run locally with Apple Intelligence when available.", systemImage: "sparkles")
                 serviceLine
-                Label("Recordings are still synced and transcribed without an LLM service; the diary is written once one is reachable.", systemImage: "clock.arrow.circlepath")
+                Label("Recordings are still synced over Bluetooth and transcribed offline even when Apple Intelligence is off.", systemImage: "clock.arrow.circlepath")
             }
             .labelStyle(IntroIconLabel())
         }
     }
 
-    /// 现在选的整理用模型：端侧、局域网还是云端；云端就说清楚转写文字会发给它（说法和设置页共用）
     @ViewBuilder private var serviceLine: some View {
-        let d = model.settings.llmDisclosure
-        if d.choice == .none {
-            Label("No model is chosen yet. If you choose a cloud service, transcript text is sent to it.", systemImage: "cloud")
-        } else {
-            Label { Text(d.sentence) }
-                icon: { Image(systemName: d.sendsTextOffDevice ? "cloud" : "lock.shield").foregroundStyle(d.sendsTextOffDevice ? .orange : .secondary) }
-        }
+        Label { Text(model.settings.llmDisclosure.sentence) }
+            icon: { Image(systemName: "lock.shield").foregroundStyle(.secondary) }
     }
 
     private var choices: some View {

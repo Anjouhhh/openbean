@@ -129,7 +129,7 @@ final class HeartBackgroundTests: XCTestCase {
     // MARK: 四步条
 
     func testMobileStepsFollowTheSharedRun() {
-        var r = SyncRun(ids: [1, 2], options: .init(), now: t0)
+        var r = SyncRun(ids: [1, 2], options: .init(deletesFromRecorder: true), now: t0)
         var rows = MobileSyncSteps.rows(r)
         XCTAssertEqual(rows.map(\.step), [.sync, .transcribe, .segment, .diary])
         XCTAssertEqual(MobileSyncSteps.current(r)?.step, .sync)
@@ -146,7 +146,7 @@ final class HeartBackgroundTests: XCTestCase {
     }
 
     func testSegmentSkippedWhenEveryTranscriptionFailed() {
-        var r = SyncRun(ids: [1], options: .init(), now: t0)
+        var r = SyncRun(ids: [1], options: .init(deletesFromRecorder: true), now: t0)
         r.recordDownloaded(1); r.downloadEnded()
         r.recordTranscribed(1, ok: false)
         XCTAssertEqual(MobileSyncSteps.rows(r)[2].progress.state, .skipped)

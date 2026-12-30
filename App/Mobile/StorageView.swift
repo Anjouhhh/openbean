@@ -20,7 +20,7 @@ struct StorageView: View {
                         .listRowInsets(EdgeInsets(top: 16, leading: 16, bottom: 12, trailing: 16))
                     row("Audio", detail: String(localized: "\(u.audioCount) recordings"), bytes: u.audio, color: .blue, icon: "waveform")
                     row("Transcripts and summaries", detail: nil, bytes: u.text, color: .green, icon: "doc.text")
-                    row("Speech models", detail: u.models == 0 ? String(localized: "Not downloaded") : nil,
+                    row("Speech models", detail: u.models > 0 ? String(localized: "Bundled") : String(localized: "Missing"),
                         bytes: u.models, color: .purple, icon: "cpu")
                     LabeledContent("Total") { Text(Self.size(u.total)).monospacedDigit() }.bold()
                 } else {
@@ -156,8 +156,8 @@ struct StorageUsage: Sendable {
             u.audioCount = withAudio.count
         }
         u.models = size(of: models)
-        // 演示数据不下载模型：按真模型的大小摆出来
-        if fakeModels, u.models == 0 { u.models = 240_193_589 }
+        // 演示数据没有模型文件时按内置模型（SenseVoice + VAD + CAM++）总大小摆出来
+        if fakeModels, u.models == 0 { u.models = 268_474_753 }
         return u
     }
 

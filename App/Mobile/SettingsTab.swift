@@ -4,8 +4,7 @@ import OpenBeanVoice
 import SwiftUI
 import UIKit
 
-/// 设置首页，分五组：整理用的模型 / 语音识别模型 / 自动摘要与日记 / 一天从几点开始 / 关于与日志。
-/// 别的页面（心力模式、录音库）要加入口时，加在标了「入口」的位置，各占一行
+/// 设置首页：本机离线识别模型 / 端侧整理模型 / 全天候记录与同步 / 转写与存储 / 一天从几点开始 / 硬件与诊断。
 struct MobileSettingsTab: View {
     let model: MobileModel
     var isPresentedAsSheet = false
@@ -18,28 +17,24 @@ struct MobileSettingsTab: View {
         @Bindable var settings = model.settings
         NavigationStack(path: $path) {
             Form {
-                // 1. 音频处理与自动上传（本机 SenseVoice / 云端转写 API / 自定义服务器上传）
+                // 1. 本机离线语音与声纹模型
                 Section {
-                    NavigationLink(value: SettingsRoute.upload) {
-                        LabeledContent("Processing & upload", value: processingSummary)
-                    }
                     NavigationLink(value: SettingsRoute.speech) {
                         LabeledContent("SenseVoice model", value: speechSummary)
                     }
                 } header: {
-                    Text("Audio processing & upload")
+                    Text("Speech recognition")
                 } footer: {
-                    Text(processingFooter)
+                    Text("Speech recognition and speaker identification run offline on this iPhone using bundled models. Audio is never uploaded.")
                 }
 
-                // 2. 整理用的模型（日记与摘要）
+                // 2. 整理用的模型（仅苹果端侧模型或关闭）
                 Section {
                     NavigationLink(value: SettingsRoute.model) {
                         LabeledContent("Model", value: modelSummary)
                     }
-                    if settings.llmChoice == .none {
-                        Label(availability.isAvailable ? String(localized: "Choose a model to turn on summaries.")
-                              : OnDeviceText.unavailable(availability), systemImage: "exclamationmark.triangle")
+                    if settings.llmChoice == .none, !availability.isAvailable {
+                        Label(OnDeviceText.unavailable(availability), systemImage: "exclamationmark.triangle")
                             .font(.footnote).foregroundStyle(.orange)
                     }
                 } header: {
@@ -72,7 +67,7 @@ struct MobileSettingsTab: View {
                     Text("All-day capture & sync")
                 } footer: {
                     if settings.llmBackend == nil {
-                        Text("Summaries and the diary need a model. Choose one under Model for summaries.")
+                        Text("Summaries and the diary use Apple Intelligence on this iPhone when available.")
                     } else {
                         Text("Tip: Assign “Toggle Bean Recording” to your iPhone Action Button or call it with Siri & Shortcuts.")
                     }
@@ -123,12 +118,11 @@ struct MobileSettingsTab: View {
                         ))
                         .tint(BeanTheme.accent)
                     }
-                    NavigationLink("Log", value: SettingsRoute.log)
                     LabeledContent("Version", value: "\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))")
                 } header: {
                     Text("Hardware & diagnostics")
                 } footer: {
-                    Text("OpenBean is open source. Audio stays on this iPhone unless you configure cloud transcription or server upload.")
+                    Text("OpenBean is open source. Automatic sync, transcription, and on-device summaries stay local; external AI only sends transcript text after you review and confirm in Organize with My AI.")
                 }
             }
             .scrollContentBackground(.hidden)
@@ -145,11 +139,9 @@ struct MobileSettingsTab: View {
             }
             .navigationDestination(for: SettingsRoute.self) { r in
                 switch r {
-                case .model: ModelChoiceView(model: model, confirmOnAppear: SettingsRoute.confirmProvider)
+                case .model: ModelChoiceView(model: model)
                 case .speech: SpeechModelView(model: model)
-                case .upload: UploadSettingsView(model: model)
                 case .binding: RecorderBindingView(model: model)
-                case .log: LogView()
                 }
             }
             .onAppear { availability = OnDeviceLLM.availability }
@@ -157,44 +149,19 @@ struct MobileSettingsTab: View {
         }
     }
 
-    private var processingSummary: String {
-        let s = model.settings
-        let engine = s.transcriptionEngine == .cloudAPI ? String(localized: "Cloud API") : String(localized: "On-device")
-        if s.webhookUploadEnabled, s.webhookURL != nil {
-            return engine + " + " + String(localized: "Upload")
-        }
-        return engine
-    }
-
-    private var processingFooter: String {
-        let s = model.settings
-        if s.transcriptionEngine == .cloudAPI {
-            return String(localized: "Synced audio is uploaded to your configured cloud transcription API.")
-        }
-        if s.webhookUploadEnabled, s.webhookURL != nil {
-            return String(localized: "Speech recognition runs on this iPhone, and synced audio is automatically uploaded to your server.")
-        }
-        return String(localized: "Speech recognition runs offline on this iPhone using SenseVoice.")
-    }
-
     private var modelSummary: String {
-        let s = model.settings
-        switch s.llmChoice {
+        switch model.settings.llmChoice {
         case .onDevice: return String(localized: "Apple on-device")
-        case .service:
-            if s.cloudProvider.isEmpty { return String(localized: "Service not chosen") }
-            return LLMChoiceRule.serviceName(provider: s.cloudProvider, endpoint: s.polishEndpoint) ?? String(localized: "Custom address")
-        case .none: return String(localized: "Not set up")
+        case .service, .none:
+            return availability.isAvailable ? String(localized: "Off") : OnDeviceText.short(availability)
         }
     }
 
     private var speechSummary: String {
         switch model.models.state {
         case .checking: return String(localized: "Checking…")
-        case .ready: return String(localized: "Ready")
-        case .missing: return String(localized: "Not downloaded")
-        case let .downloading(p): return String(localized: "Downloading… \(Int(p * 100))%")
-        case .failed: return String(localized: "Download failed")
+        case .ready: return String(localized: "Bundled")
+        case .missing, .downloading, .failed: return String(localized: "Missing")
         }
     }
 
@@ -205,76 +172,14 @@ struct MobileSettingsTab: View {
 
 /// 设置里的子页面
 enum SettingsRoute: Hashable {
-    case model, speech, upload, binding, log
+    case model, speech, binding
 
-    /// 截图用：启动参数 -settingsScreen model|speech|upload|binding|confirm（confirm：打开模型页并弹出外发确认，服务用 -confirmProvider，默认 DeepSeek）
     static var initial: [SettingsRoute] {
         switch UserDefaults.standard.string(forKey: "settingsScreen") {
-        case "model", "confirm": return [.model]
+        case "model": return [.model]
         case "speech": return [.speech]
-        case "upload": return [.upload]
         case "binding": return [.binding]
         default: return []
         }
-    }
-
-    static var confirmProvider: String? {
-        UserDefaults.standard.string(forKey: "settingsScreen") == "confirm"
-            ? (UserDefaults.standard.string(forKey: "confirmProvider") ?? CloudPreset.deepseek.id) : nil
-    }
-}
-
-/// App 内的日志（AppPaths.log 的最后一段）：连接、握手、同步、转写每一步都在这里。能复制全文
-struct LogView: View {
-    static let verboseKey = "bleVerbose"
-    @State private var text = ""
-    @State private var copied = false
-    @AppStorage(LogView.verboseKey, store: Flavor.defaults) private var verbose = false
-
-    var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                Text(text.isEmpty ? String(localized: "The log is empty.") : text)
-                    .font(.caption2.monospaced())
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(12)
-                Color.clear.frame(height: 1).id("end")
-            }
-            .onAppear { reload(); proxy.scrollTo("end") }
-            .refreshable { reload() }
-            .toolbar {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button(copied ? "Copied" : "Copy") {
-                        Log.flush()
-                        UIPasteboard.general.string = (try? String(contentsOf: AppPaths.log, encoding: .utf8)) ?? text
-                        copied = true
-                    }
-                    Menu {
-                        Toggle("Log every Bluetooth packet", isOn: $verbose)
-                            .tint(BeanTheme.accent)
-                        Button("Reload") { reload(); proxy.scrollTo("end") }
-                    } label: { Image(systemName: "ellipsis.circle") }
-                }
-            }
-        }
-        .navigationTitle("Log")
-        .navigationBarTitleDisplayMode(.inline)
-        .onChange(of: verbose) { _, v in
-            MobileModel.shared.device.link.verbose = v
-            Log.write("详细蓝牙日志：\(v ? "开" : "关")")
-        }
-    }
-
-    /// 只显示最后 200 KB（整个文件可能很大）；复制时复制全文
-    private func reload() {
-        Log.flush()
-        guard let h = try? FileHandle(forReadingFrom: AppPaths.log) else { text = ""; return }
-        defer { try? h.close() }
-        let size = (try? h.seekToEnd()) ?? 0
-        let keep: UInt64 = 200_000
-        try? h.seek(toOffset: size > keep ? size - keep : 0)
-        text = String(decoding: h.readDataToEndOfFile(), as: UTF8.self)
-        copied = false
     }
 }

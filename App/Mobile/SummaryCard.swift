@@ -85,7 +85,7 @@ struct SummaryCard: View {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Queued")
-                        Text("Starts after any summaries or diary updates ahead of it, once the LLM service answers.")
+                        Text("Starts after any summaries or diary updates ahead of it.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 } icon: {
@@ -116,7 +116,7 @@ struct SummaryCard: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(notes.backend == nil
                          ? String(localized: "Generate a summary, key points, and action items.")
-                         : String(localized: "No summary yet. Summaries use the LLM service set in Settings; the transcript is sent to it."))
+                         : String(localized: "No summary yet. Summaries are written on this iPhone using Apple Intelligence."))
                         .font(.callout).foregroundStyle(.secondary)
                     HStack(spacing: 12) {
                         Button("Generate summary", systemImage: "sparkles") {

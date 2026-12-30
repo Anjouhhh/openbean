@@ -12,3 +12,5 @@ __pycache__/
 App/build-ios/
 App/build-ios-device/
 site/.wrangler/
+App/Mobile/Info.plist
+App/LiveActivity/Info.plist

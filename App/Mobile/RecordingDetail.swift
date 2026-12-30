@@ -21,6 +21,9 @@ struct RecordingDetail: View {
     @State private var scrolledToHit = false
     @State private var showPolished = false
     @State private var showingAISetup = false
+    @State private var showingManualCloud = false
+    @State private var manualCloudSaved: ManualCloudSavedResult?
+    @State private var confirmDeleteManualCloud = false
     @State private var pendingAIAction: PendingAIAction?
     @State private var editingSpeaker: Int?
     @State private var speakerDraft = ""
@@ -52,6 +55,7 @@ struct RecordingDetail: View {
             List {
                 header(r)
                 SummaryCard(library: library, recording: r)
+                if let saved = manualCloudSaved { manualCloudSavedSection(r, saved: saved) }
                 if !fieldNotes.isEmpty { fieldNotesSection(r, notes: fieldNotes) }
                 if !marks.isEmpty { marksSection(r, marks: marks, segs: segs, shown: shown) }
                 transcriptSection(r, segs: segs, shown: shown, sections: sections, marks: marks, current: current)
@@ -66,6 +70,7 @@ struct RecordingDetail: View {
                 withAnimation(.easeInOut(duration: 0.35)) { proxy.scrollTo(ParagraphID(index: p), anchor: .center) }
             }
             .task(id: r.id) {
+                manualCloudSaved = ManualCloudResultStore.load(in: library.folder(r.id))
                 scrollToHit(segs: segs, sections: sections, proxy: proxy)
             }
             .safeAreaInset(edge: .bottom) {
@@ -124,6 +129,31 @@ struct RecordingDetail: View {
                 }
             )
         }
+        .sheet(isPresented: $showingManualCloud) {
+            ManualCloudView(
+                recordingFolder: library.folder(r.id),
+                initialTranscript: Self.manualCloudTranscript(segs: segs, shown: shown),
+                onSavedResultChanged: {
+                    manualCloudSaved = ManualCloudResultStore.load(in: library.folder(r.id))
+                }
+            )
+        }
+        .confirmationDialog(
+            ManualCloudCopy.pick("删除本地保存的 AI 整理结果？", "Delete saved AI result?"),
+            isPresented: $confirmDeleteManualCloud,
+            titleVisibility: .visible
+        ) {
+            Button(ManualCloudCopy.pick("删除", "Delete"), role: .destructive) {
+                try? ManualCloudResultStore.delete(in: library.folder(r.id))
+                manualCloudSaved = nil
+            }
+            Button(ManualCloudCopy.pick("取消", "Cancel"), role: .cancel) {}
+        } message: {
+            Text(ManualCloudCopy.pick(
+                "仅删除此录音文件夹中保存的 AI 整理结果，不影响原始转写和音频。",
+                "Removes only the saved AI result from this recording's folder. Your transcript and audio are unchanged."
+            ))
+        }
         .alert("Rename speaker", isPresented: Binding(
             get: { editingSpeaker != nil },
             set: { if !$0 { editingSpeaker = nil } }
@@ -154,18 +184,10 @@ struct RecordingDetail: View {
                 FlowLayout(spacing: 6) {
                     SourceBadge(source: r.recordingSource)
                     StatusBadge(library: library, recording: r, heart: heart)
-                    UploadBadge(uploads: library.uploads, id: r.id)
                     if r.audioRemoved { Chip(text: Text("Transcript only"), icon: "waveform.slash") }
                 }
             }
             .padding(.vertical, 4)
-            if case let .failed(err, _, _) = library.uploads.status(for: r.id) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Label("Upload failed: \(err)", systemImage: "exclamationmark.icloud.fill")
-                        .font(.callout).foregroundStyle(.orange)
-                    Button("Retry upload") { library.uploads.retry(r.id) }
-                }
-            }
             if r.audioRemoved, let at = r.audioDeletedAt {
                 Label {
                     Text("Audio removed on \(at.formatted(date: .abbreviated, time: .omitted)) under Heart mode's audio retention. The transcript and summary are kept.")
@@ -183,6 +205,54 @@ struct RecordingDetail: View {
                 Text("About \(SyncStatusText.minutes(library.downloadSeconds(r))) over Bluetooth.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+        }
+    }
+
+    // MARK: 我的 AI 整理（本机保存）
+
+    private func manualCloudSavedSection(_ r: Recording, saved: ManualCloudSavedResult) -> some View {
+        Section {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(verbatim: saved.text)
+                    .font(BeanTheme.editorialBody)
+                    .lineSpacing(6)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(verbatim: "\(saved.model) · \(saved.endpointHost) · \(saved.savedAt.formatted(date: .abbreviated, time: .shortened))")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                HStack(spacing: 12) {
+                    Button {
+                        UIPasteboard.general.string = saved.text
+                        copiedBanner = ManualCloudCopy.pick("已复制 AI 整理结果", "Copied AI result")
+                    } label: {
+                        Label(ManualCloudCopy.pick("复制", "Copy"), systemImage: "doc.on.doc")
+                            .font(.caption.weight(.medium))
+                    }
+                    .buttonStyle(.borderless)
+                    if r.transcribed, !library.transcript(r.id).isEmpty {
+                        Button {
+                            showingManualCloud = true
+                        } label: {
+                            Label(ManualCloudCopy.entryButtonTitle(), systemImage: "paperplane")
+                                .font(.caption.weight(.medium))
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                    Spacer()
+                    Button(role: .destructive) {
+                        confirmDeleteManualCloud = true
+                    } label: {
+                        Label(ManualCloudCopy.pick("删除", "Delete"), systemImage: "trash")
+                            .font(.caption.weight(.medium))
+                    }
+                    .buttonStyle(.borderless)
+                }
+            }
+            .padding(.vertical, 4)
+        } header: {
+            Text(ManualCloudCopy.savedSectionTitle())
         }
     }
 
@@ -287,6 +357,14 @@ struct RecordingDetail: View {
                                     triggerPolish(r)
                                 } label: {
                                     Label(polished == nil ? "Polish draft" : "Re-polish", systemImage: "sparkles")
+                                        .font(.caption.weight(.medium))
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                Button {
+                                    showingManualCloud = true
+                                } label: {
+                                    Label(ManualCloudCopy.entryButtonTitle(), systemImage: "paperplane")
                                         .font(.caption.weight(.medium))
                                 }
                                 .buttonStyle(.bordered)
@@ -408,6 +486,28 @@ struct RecordingDetail: View {
         Task { await library.transcribe(r.id) }
     }
 
+    /// 仅提取当前录音的转写正文（不含标题、时间戳、说话人、标记、词表、音频或其他录音）
+    private static func manualCloudTranscript(segs: [TranscriptSegment], shown: [String]) -> String {
+        func build(using lines: [String]) -> String {
+            var paragraphs: [String] = []
+            for range in TranscriptParagraphs.group(segs) {
+                var paragraph = ""
+                for index in range {
+                    let piece = index < lines.count ? lines[index] : segs[index].text
+                    guard !piece.isEmpty else { continue }
+                    if !paragraph.isEmpty {
+                        paragraph += TranscriptParagraphs.joiner(after: paragraph, before: piece)
+                    }
+                    paragraph += piece
+                }
+                if !paragraph.isEmpty { paragraphs.append(paragraph) }
+            }
+            return paragraphs.joined(separator: "\n\n")
+        }
+        let preferred = build(using: shown)
+        return preferred.isEmpty ? build(using: segs.map(\.text)) : preferred
+    }
+
     /// 点了转写里的链接：openbean-seek://<句子下标>，openbean-mark://<百分之一秒>
     private func handle(_ url: URL, segs: [TranscriptSegment]) -> OpenURLAction.Result {
         guard let r = recording, Playback.hasAudio(r) else { return .handled }
@@ -482,15 +582,14 @@ struct RecordingDetail: View {
                         .disabled(library.transcribing[r.id] != nil)
                 }
                 if r.transcribed {
+                    if !library.transcript(r.id).isEmpty {
+                        Button(ManualCloudCopy.entryButtonTitle(), systemImage: "paperplane") {
+                            showingManualCloud = true
+                        }
+                    }
                     Button("Copy for AI", systemImage: "doc.on.doc") {
                         UIPasteboard.general.string = library.markdown(r.id)
                         copiedBanner = String(localized: "Copied for AI")
-                    }
-                }
-                if r.downloaded, !r.audioRemoved, library.settings.webhookURL != nil {
-                    let uploaded = library.uploads.status(for: r.id)?.isDone == true
-                    Button(uploaded ? "Upload again" : "Upload to server", systemImage: "arrow.up.circle") {
-                        library.uploads.retry(r.id)
                     }
                 }
                 Section("Share") {

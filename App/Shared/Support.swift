@@ -7,16 +7,57 @@ import OpenBeanVoice
 import Security
 
 enum AppPaths {
+    #if os(iOS)
+    private static func applyProtection(to url: URL) {
+        var target = url
+        var rv = URLResourceValues()
+        rv.isExcludedFromBackup = true
+        try? target.setResourceValues(rv)
+        try? FileManager.default.setAttributes(
+            [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+            ofItemAtPath: target.path
+        )
+    }
+
+    private static func ensureProtectedDirectory(at url: URL) {
+        let fm = FileManager.default
+        if !fm.fileExists(atPath: url.path) {
+            try? fm.createDirectory(
+                at: url,
+                withIntermediateDirectories: true,
+                attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]
+            )
+            applyProtection(to: url)
+            return
+        }
+        let excluded = (try? url.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup) ?? false
+        if !excluded {
+            applyProtection(to: url)
+        }
+    }
+    #endif
+
     static var support: URL {
         let u = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent(Flavor.dataFolder)
+        #if os(iOS)
+        ensureProtectedDirectory(at: u)
+        #else
         try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
+        #endif
         return u
     }
-    static var models: URL { support.appendingPathComponent("models") }
+    static var models: URL {
+        (Bundle.main.resourceURL ?? Bundle.main.bundleURL)
+            .appendingPathComponent("Models", isDirectory: true)
+    }
     static var library: URL {
         let u = support.appendingPathComponent("Library")
+        #if os(iOS)
+        ensureProtectedDirectory(at: u)
+        #else
         try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
+        #endif
         return u
     }
     static var glossary: URL { support.appendingPathComponent("glossary.txt") }
@@ -33,6 +74,9 @@ enum AppPaths {
     static func ensureNoteTemplate() {
         guard !FileManager.default.fileExists(atPath: noteTemplate.path) else { return }
         try? (NoteTemplate.help + NoteTemplate.defaultTemplate).write(to: noteTemplate, atomically: true, encoding: .utf8)
+        #if os(iOS)
+        applyProtection(to: noteTemplate)
+        #endif
     }
 
     static func readGlossary() -> [String] {
@@ -44,6 +88,9 @@ enum AppPaths {
             # English aliases ignore case, spaces and hyphens and match whole words; Chinese ones must match exactly.
 
             """.write(to: glossary, atomically: true, encoding: .utf8)
+            #if os(iOS)
+            applyProtection(to: glossary)
+            #endif
         }
         return ((try? String(contentsOf: glossary, encoding: .utf8)) ?? "")
             .split(whereSeparator: \.isNewline)
@@ -52,28 +99,31 @@ enum AppPaths {
     }
 }
 
-/// 简单日志：~/Library/Application Support/openbean/openbean.log
+/// Persistent on-disk logging is disabled to avoid recording private activity metadata.
 enum Log {
-    private static let q = DispatchQueue(label: "openbean.log")
-    static func write(_ s: String) {
-        let line = "\(ISO8601DateFormatter().string(from: Date())) \(s)\n"
-        q.async {
-            if let h = try? FileHandle(forWritingTo: AppPaths.log) {
-                h.seekToEndOfFile(); h.write(Data(line.utf8)); try? h.close()
-            } else {
-                try? line.write(to: AppPaths.log, atomically: true, encoding: .utf8)
-            }
-        }
-    }
+    static func write(_ _: String) {}
 
-    /// 等排队的日志都写完（退出前用）
-    static func flush() { q.sync {} }
+    static func flush() {}
 }
 
-/// 钥匙串里的通用密码（服务名 OpenBean）
+/// 钥匙串里的通用密码（iOS 仅限本设备且不同步到 iCloud）
 enum Keychain {
     private static func query(_ account: String) -> [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "OpenBean", kSecAttrAccount as String: account]
+        #if os(iOS)
+        let service = Bundle.main.bundleIdentifier.flatMap { $0.isEmpty ? nil : $0 } ?? "OpenBean"
+        return [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecAttrSynchronizable as String: false,
+        ]
+        #else
+        return [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "OpenBean",
+            kSecAttrAccount as String: account,
+        ]
+        #endif
     }
 
     static func get(_ account: String) -> String? {
@@ -83,6 +133,7 @@ enum Keychain {
         #endif
         var q = query(account)
         q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
         var out: CFTypeRef?
         guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
         return String(data: d, encoding: .utf8)
@@ -92,9 +143,16 @@ enum Keychain {
         #if DEMO || DEBUG || os(iOS)
         if Flavor.isFake { return }
         #endif
-        SecItemDelete(query(account) as CFDictionary)
+        var deleteQuery = query(account)
+        #if os(iOS)
+        deleteQuery[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
+        #endif
+        SecItemDelete(deleteQuery as CFDictionary)
         guard !value.isEmpty else { return }
         var q = query(account)
+        #if os(iOS)
+        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        #endif
         q[kSecValueData as String] = Data(value.utf8)
         let st = SecItemAdd(q as CFDictionary, nil)
         if st != errSecSuccess { Log.write("钥匙串写入失败 \(account)：\(st)") }
@@ -123,28 +181,17 @@ final class Settings {
     var cloudConfirmed: Bool { didSet { d.set(cloudConfirmed, forKey: "cloudConfirmed") } }
     /// 语音识别模型只在 Wi‑Fi 下下载（iOS）
     var modelWifiOnly: Bool { didSet { d.set(modelWifiOnly, forKey: "modelWifiOnly") } }
-    /// 转写引擎：本机离线 SenseVoice 或 云端 OpenAI 兼容音频转写 API
-    var transcriptionEngine: TranscriptionEngine { didSet { d.set(transcriptionEngine.rawValue, forKey: "transcriptionEngine") } }
-    /// 云端音频转写预置服务（CloudASRPreset.id）
-    var cloudASRProvider: String { didSet { d.set(cloudASRProvider, forKey: "cloudASRProvider") } }
-    /// 云端音频转写接口地址（如 https://api.openai.com/v1/audio/transcriptions）
-    var cloudASREndpoint: String { didSet { d.set(cloudASREndpoint, forKey: "cloudASREndpoint") } }
-    /// 云端音频转写模型名（如 whisper-1）
-    var cloudASRModel: String { didSet { d.set(cloudASRModel, forKey: "cloudASRModel") } }
-    /// 云端音频转写 API Key（存钥匙串）
-    var cloudASRAPIKey: String { didSet { Keychain.set(cloudASRAPIKey, for: "cloudASRAPIKey") } }
-    /// 云端音频转写语言提示（空 = 自动识别，如 zh / en）
-    var cloudASRLanguage: String { didSet { d.set(cloudASRLanguage, forKey: "cloudASRLanguage") } }
-    /// 同步后自动上传原始音频 + 元数据到自定义服务器 / Webhook
-    var webhookUploadEnabled: Bool { didSet { d.set(webhookUploadEnabled, forKey: "webhookUploadEnabled") } }
-    /// 自定义上传 / Webhook 地址
-    var webhookEndpoint: String { didSet { d.set(webhookEndpoint, forKey: "webhookEndpoint") } }
-    /// 自定义上传 Bearer Token（存钥匙串）
-    var webhookToken: String { didSet { Keychain.set(webhookToken, for: "webhookToken") } }
-    /// 上传 Webhook 时等转写完成一起附上转写结果（关掉则下载完立刻上传音频）
-    var webhookIncludeTranscript: Bool { didSet { d.set(webhookIncludeTranscript, forKey: "webhookIncludeTranscript") } }
-    /// 音频上传仅在 Wi‑Fi 下进行
-    var uploadWifiOnly: Bool { didSet { d.set(uploadWifiOnly, forKey: "uploadWifiOnly") } }
+    var transcriptionEngine: TranscriptionEngine { get { .onDevice } set {} }
+    var cloudASRProvider: String { get { "" } set {} }
+    var cloudASREndpoint: String { get { "" } set {} }
+    var cloudASRModel: String { get { "" } set {} }
+    var cloudASRAPIKey: String { get { "" } set {} }
+    var cloudASRLanguage: String { get { "" } set {} }
+    var webhookUploadEnabled: Bool { get { false } set {} }
+    var webhookEndpoint: String { get { "" } set {} }
+    var webhookToken: String { get { "" } set {} }
+    var webhookIncludeTranscript: Bool { get { false } set {} }
+    var uploadWifiOnly: Bool { get { false } set {} }
     /// 按硬件按键开始/结束录音时发轻量状态通知（iOS）
     var notifyOnButtonRecord: Bool { didSet { d.set(notifyOnButtonRecord, forKey: "notifyOnButtonRecord") } }
     /// 佩戴外出时蓝牙意外断开超过 3 分钟提醒（防遗忘）
@@ -259,7 +306,7 @@ final class Settings {
     static let defaultEndpoint = ""
 
     /// 「语音输入后删设备文件」的默认值（只改这一处）
-    static let deleteDictationAudioDefault = true
+    static let deleteDictationAudioDefault = false
 
     init() {
         // 要在注册默认值之前：注册后就分不清 heartMode 是「没设置过」还是「设成了关」。
@@ -278,10 +325,7 @@ final class Settings {
                               "llmChunkBudget": 0,
                               "localASRModel": LocalASRModel.senseVoice.rawValue,
                               "llmBackend": "", "cloudProvider": "", "cloudConfirmed": false, "modelWifiOnly": true,
-                              "transcriptionEngine": TranscriptionEngine.onDevice.rawValue,
-                              "cloudASRProvider": "", "cloudASREndpoint": "", "cloudASRModel": "", "cloudASRLanguage": "",
-                              "webhookUploadEnabled": false, "webhookEndpoint": "", "webhookIncludeTranscript": true,
-                              "uploadWifiOnly": false, "notifyOnButtonRecord": true,
+                              "notifyOnButtonRecord": true,
                               "notifyOnLeftBehind": true, "notifyOnLowBattery": true,
                               "paragraphGap": 2.5, "sentencePause": 0.8,
                               "autoTranscribe": true, "cleanTranscripts": true,
@@ -295,7 +339,7 @@ final class Settings {
             "hotkey": Hotkey.Preset.optionSpace.rawValue,
             "alwaysShowInDock": false,
             "virtualMicAutoStart": true,
-            "virtualMicAutoDelete": true,
+            "virtualMicAutoDelete": false,
             "virtualMicGain": 2.0,
             "virtualMicShowHUD": false,
             "externalVoiceShortcut": ExternalVoiceShortcut.optionSpace.rawValue,
@@ -312,17 +356,6 @@ final class Settings {
         cloudProvider = d.string(forKey: "cloudProvider") ?? ""
         cloudConfirmed = d.bool(forKey: "cloudConfirmed")
         modelWifiOnly = d.bool(forKey: "modelWifiOnly")
-        transcriptionEngine = TranscriptionEngine(rawValue: d.string(forKey: "transcriptionEngine") ?? "") ?? .onDevice
-        cloudASRProvider = d.string(forKey: "cloudASRProvider") ?? ""
-        cloudASREndpoint = d.string(forKey: "cloudASREndpoint") ?? ""
-        cloudASRModel = d.string(forKey: "cloudASRModel") ?? ""
-        cloudASRAPIKey = Keychain.get("cloudASRAPIKey") ?? ""
-        cloudASRLanguage = d.string(forKey: "cloudASRLanguage") ?? ""
-        webhookUploadEnabled = d.bool(forKey: "webhookUploadEnabled")
-        webhookEndpoint = d.string(forKey: "webhookEndpoint") ?? ""
-        webhookToken = Keychain.get("webhookToken") ?? ""
-        webhookIncludeTranscript = d.bool(forKey: "webhookIncludeTranscript")
-        uploadWifiOnly = d.bool(forKey: "uploadWifiOnly")
         notifyOnButtonRecord = d.bool(forKey: "notifyOnButtonRecord")
         notifyOnLeftBehind = d.bool(forKey: "notifyOnLeftBehind")
         notifyOnLowBattery = d.bool(forKey: "notifyOnLowBattery")
@@ -369,34 +402,11 @@ final class Settings {
         deleteDictationAudio = d.bool(forKey: "deleteDictationAudio")
     }
 
-    /// Valid URL for cloud ASR transcription when `.cloudAPI` is active.
-    var cloudASRURL: URL? {
-        let t = cloudASREndpoint.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !t.isEmpty, let u = URL(string: t), u.scheme != nil, u.host != nil else { return nil }
-        return u
-    }
+    var cloudASRURL: URL? { nil }
 
-    /// Valid URL for custom audio webhook upload when enabled.
-    var webhookURL: URL? {
-        let t = webhookEndpoint.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !t.isEmpty, let u = URL(string: t), u.scheme != nil, u.host != nil else { return nil }
-        return u
-    }
+    var webhookURL: URL? { nil }
 
-    /// Switch cloud ASR preset while preserving previously entered key/model per preset.
-    func selectCloudASRProvider(_ id: String) {
-        guard let p = CloudASRPreset.with(id: id) else { return }
-        let old = cloudASRProvider
-        if !old.isEmpty {
-            Keychain.set(cloudASRAPIKey, for: "cloudASRKey." + old)
-            d.set(cloudASRModel, forKey: "cloudASRModel." + old)
-            if CloudASRPreset.with(id: old)?.isCustom == true { d.set(cloudASREndpoint, forKey: "cloudASREndpoint.custom") }
-        }
-        cloudASRProvider = id
-        cloudASREndpoint = p.isCustom ? (d.string(forKey: "cloudASREndpoint.custom") ?? "") : p.endpoint
-        cloudASRModel = d.string(forKey: "cloudASRModel." + id) ?? p.models.first ?? ""
-        cloudASRAPIKey = Keychain.get("cloudASRKey." + id) ?? ""
-    }
+    func selectCloudASRProvider(_ _: String) {}
 }
 
 /// 开发版（bin/build-app 编出来的「OpenBean Dev」）和正式版是两个 App：应用标识、数据目录、链接前缀都分开，
@@ -439,7 +449,11 @@ enum Flavor {
     /// 设置存在哪：预览和 Debug 版同一个应用标识（dev.openbean.app），不能写进正式版的设置
     #if os(iOS)
     /// iOS 版演示数据和正式数据在同一个 App 里：演示时设置写进单独的一份，不覆盖真实设置
-    static var defaults: UserDefaults { isFake ? UserDefaults(suiteName: "com.upthos.openbean.demo") ?? .standard : .standard }
+    static var defaults: UserDefaults {
+        guard isFake else { return .standard }
+        let bundleId = Bundle.main.bundleIdentifier.flatMap { $0.isEmpty ? nil : $0 } ?? "openbean"
+        return UserDefaults(suiteName: bundleId + ".demo") ?? .standard
+    }
     #else
     static let defaults: UserDefaults = isPreview ? UserDefaults(suiteName: "dev.openbean.preview") ?? .standard : .standard
     #endif

@@ -97,9 +97,9 @@ struct SearchTab: View {
                                count: library.recordings.filter { library.includes($0, status: .summarized) }.count) {
                         quickFilter = .summarized
                     }
-                    recallTile(icon: "arrow.up.circle", color: BeanTheme.teal, title: "Upload queue",
-                               count: library.recordings.filter { library.includes($0, status: .uploadPending) }.count) {
-                        quickFilter = .uploadPending
+                    recallTile(icon: "arrow.down.circle", color: BeanTheme.teal, title: StatusFilter.onRecorder.label(heart: heart),
+                               count: library.recordings.filter { library.includes($0, status: .onRecorder) }.count) {
+                        quickFilter = .onRecorder
                     }
                 }
             }

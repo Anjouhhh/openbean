@@ -214,7 +214,7 @@ final class LiveListenController {
                 Task { @MainActor in await builtTranscriber.finish() }
             }
             if case VoiceError.missingModel = error {
-                status = .unavailable(String(localized: "Download the on-device speech model in Settings → Intelligence to use live captions."))
+                status = .unavailable(String(localized: "Bundled speech model is missing from this build."))
             } else {
                 status = .unavailable(String(localized: "Couldn't start live stream: \(error.localizedDescription)"))
             }

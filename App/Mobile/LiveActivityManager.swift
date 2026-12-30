@@ -4,7 +4,7 @@ import ActivityKit
 import Foundation
 import Observation
 
-/// Manages the ActivityKit Live Activity / Dynamic Island for recording, syncing, and uploading.
+/// Manages the ActivityKit Live Activity / Dynamic Island for recording and syncing.
 @MainActor
 final class LiveActivityManager {
     static let shared = LiveActivityManager()
@@ -27,10 +27,7 @@ final class LiveActivityManager {
             _ = m.device.isRecording
             _ = m.device.recordingStartedAt
             _ = m.library.syncRunning
-            _ = m.library.wifiRunning
             _ = m.library.sync
-            _ = m.library.uploads.isRunning
-            _ = m.library.uploads.progress
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self else { return }
@@ -87,24 +84,6 @@ final class LiveActivityManager {
                 progress: fraction,
                 detail: String(format: "%d / %d · %.0f KB/s", done + 1, total, kbps),
                 pendingCount: max(0, total - done)
-            )
-        }
-        if m.library.wifiRunning {
-            return .init(
-                phase: .syncing,
-                startedAt: Date(),
-                progress: 0.4,
-                detail: String(localized: "Fast syncing over Wi‑Fi…")
-            )
-        }
-        if m.library.uploads.isRunning {
-            let prog = m.library.uploads.progress.values.first ?? 0
-            return .init(
-                phase: .uploading,
-                startedAt: Date(),
-                progress: prog,
-                detail: String(localized: "Uploading audio to your server…"),
-                pendingCount: m.library.uploads.pendingCount
             )
         }
         return nil

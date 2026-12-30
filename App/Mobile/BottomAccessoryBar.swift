@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Native iOS 27 `tabViewBottomAccessory` bar.
 /// Automatically adapts between `.expanded` (above tab bar) and `.inline` (nested inside minimized tab bar on scroll down).
-/// Priority: Live Recording → Active Sync / Upload → Background Audio Playback.
+/// Priority: Live Recording → Active Sync → Background Audio Playback.
 struct BottomAccessoryBar: View {
     let model: MobileModel
     @Environment(\.tabViewBottomAccessoryPlacement) private var placement
@@ -16,22 +16,21 @@ struct BottomAccessoryBar: View {
     private var isInline: Bool { placement == .inline }
 
     static func shouldShow(model: MobileModel) -> Bool {
-        // On Today tab, WearableStatusCard already displays live Recording / Syncing / Uploading status;
+        // On Today tab, WearableStatusCard already displays live Recording / Syncing status;
         // only surface the bottom accessory bar there for active audio playback (no duplicate status noise).
         if MobileRouter.shared.tab == .heart {
             return Playback.shared.id != nil
         }
         if model.device.isReady && model.device.isRecording { return true }
         if isSyncing(model.library) { return true }
-        if model.library.uploads.isRunning { return true }
         if Playback.shared.id != nil { return true }
         return false
     }
 
     private static func isSyncing(_ library: LibraryStore) -> Bool {
-        if library.syncRunning || library.wifiRunning { return true }
+        if library.syncRunning { return true }
         switch library.sync {
-        case .downloading, .wifi, .listing: return true
+        case .downloading, .listing: return true
         default: return false
         }
     }
@@ -44,8 +43,6 @@ struct BottomAccessoryBar: View {
                 recordingBar
             } else if Self.isSyncing(library) {
                 syncingBar
-            } else if library.uploads.isRunning {
-                uploadingBar
             } else if let id = playback.id {
                 playbackBar(id: id)
             }
@@ -115,17 +112,17 @@ struct BottomAccessoryBar: View {
             MobileRouter.shared.showBeanSheet = true
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: library.wifiRunning ? "wifi" : "arrow.triangle.2.circlepath")
+                Image(systemName: "arrow.triangle.2.circlepath")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(BeanTheme.slate)
-                    .symbolEffect(.rotate.byLayer, options: .repeating, isActive: !library.wifiRunning)
+                    .symbolEffect(.rotate.byLayer, options: .repeating, isActive: true)
                 if isInline {
                     Text(inlineSyncLabel)
                         .font(.subheadline.monospacedDigit().weight(.medium))
                         .lineLimit(1)
                 } else {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(library.wifiRunning ? "Fast syncing over Wi‑Fi" : "Syncing from case")
+                        Text("Syncing from case")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
                         Text(expandedSyncDetail)
@@ -159,34 +156,8 @@ struct BottomAccessoryBar: View {
             var s = String(localized: "Recording \(done + 1) of \(total)") + String(format: " · %.0f KB/s", kbps)
             if let left = library.syncSecondsLeft { s += " · ~\(DeviceTab.minutes(left))" }
             return s
-        case let .wifi(msg): return msg
         default: return String(localized: "Checking your recorder…")
         }
-    }
-
-    // MARK: - Uploading
-
-    private var uploadingBar: some View {
-        Button {
-            MobileRouter.shared.showSettingsSheet = true
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "arrow.up.circle.fill")
-                    .foregroundStyle(BeanTheme.teal)
-                if let p = library.uploads.progress.values.first {
-                    Text("Uploading audio · \(Int(p * 100))%")
-                        .font(.subheadline.monospacedDigit().weight(.medium))
-                        .lineLimit(1)
-                } else {
-                    Text("Uploading audio…")
-                        .font(.subheadline.weight(.medium))
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 0)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 
     // MARK: - Playback

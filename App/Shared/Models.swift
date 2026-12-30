@@ -3,124 +3,57 @@
 import Foundation
 import Observation
 import OpenBeanVoice
-#if os(macOS)
-import Speech
-#endif
 
-/// 语音模型：SenseVoice（每句定稿/文件转写）、Silero VAD（切句）、Apple 中文听写资源（灰字）
+/// 内置离线语音与声纹模型状态检查（`AppPaths.models` 指向随 App 打包的 Models/ 目录）：
+/// SenseVoice + Silero VAD + 3D-Speaker CAM++，完全离线，不联网下载，不触发系统语言资源安装。
 @MainActor @Observable
-final class ModelStore: NSObject, URLSessionDownloadDelegate {
+final class ModelStore: NSObject {
     enum State: Equatable {
         case checking, missing, downloading(Double), ready
         case failed(String)
     }
 
     private(set) var state: State = .checking
-    private(set) var appleReady = false
-    /// 其他可选本机 ASR 模型（FireRedASR2-CTC / Whisper Large-v3-Turbo）的下载状态
-    private(set) var extraModels: [LocalASRModel: State] = [:]
-    private var fetchingExtraModel: LocalASRModel?
-    private var extraDoneBytes: Int64 = 0
-    private var extraTotalBytes: Int64 = 0
+    private(set) var appleReady = true
+    private(set) var speaker: State = .checking
 
-    func state(for model: LocalASRModel) -> State {
-        if model == .senseVoice { return state }
-        return extraModels[model] ?? (model.isInstalled(in: AppPaths.models) ? .ready : .missing)
-    }
+    struct Item { let path: String; let bytes: Int64 }
 
-    func isReady(_ model: LocalASRModel) -> Bool {
-        state(for: model) == .ready
-    }
-
-    func download(_ model: LocalASRModel, wifiOnly: Bool = false) async {
-        if model == .senseVoice {
-            await download(wifiOnly: wifiOnly)
-            return
-        }
-        guard state(for: model) != .ready, fetchingExtraModel == nil else { return }
-        while isDownloading || fetchingSpeaker { try? await Task.sleep(nanoseconds: 500_000_000) }
-        fetchingExtraModel = model
-        defer { fetchingExtraModel = nil }
-
-        let vadItem = items.last!
-        var needed = model.files.map { Item(url: $0.url, path: $0.path, bytes: $0.bytes) }
-        if !FileManager.default.fileExists(atPath: AppPaths.models.appendingPathComponent(vadItem.path).path) {
-            needed.append(vadItem)
-        }
-        extraTotalBytes = max(1, needed.reduce(0) { $0 + $1.bytes })
-        extraDoneBytes = 0
-        extraModels[model] = .downloading(0)
-
-        let cfg = URLSessionConfiguration.default
-        if wifiOnly {
-            cfg.allowsCellularAccess = false
-            cfg.allowsExpensiveNetworkAccess = false
-        }
-        let session = URLSession(configuration: cfg, delegate: self, delegateQueue: nil)
-        defer { session.finishTasksAndInvalidate() }
-        do {
-            for item in needed {
-                if FileManager.default.fileExists(atPath: AppPaths.models.appendingPathComponent(item.path).path) {
-                    extraDoneBytes += item.bytes
-                    continue
-                }
-                try await fetch(item, session: session)
-                extraDoneBytes += item.bytes
-            }
-            extraModels[model] = .ready
-            Log.write("已下载本机识别模型：\(model.displayName)")
-            onReady()
-        } catch {
-            if wifiOnly, let u = error as? URLError, u.networkUnavailableReason == .cellular || u.networkUnavailableReason == .expensive {
-                extraModels[model] = .failed(String(localized: "Connect to Wi‑Fi to download the speech model, or turn off Wi‑Fi only."))
-            } else {
-                extraModels[model] = .failed(error.localizedDescription)
-            }
-        }
-    }
-
-    func remove(_ model: LocalASRModel) {
-        guard model != .senseVoice, fetchingExtraModel != model else { return }
-        let dir = AppPaths.models.appendingPathComponent(model.folderName)
-        try? FileManager.default.removeItem(at: dir)
-        extraModels[model] = .missing
-        Log.write("已移除本机识别模型：\(model.displayName)")
-    }
-
-    struct Item { let url: String; let path: String; let bytes: Int64 }
     private let items = [
-        Item(url: "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main/model.int8.onnx",
-             path: "sensevoice/model.int8.onnx", bytes: 239_233_841),
-        Item(url: "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main/tokens.txt",
-             path: "sensevoice/tokens.txt", bytes: 315_894),
-        Item(url: "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx",
-             path: "vad/silero_vad.onnx", bytes: 643_854),
+        Item(path: "sensevoice/model.int8.onnx", bytes: 239_233_841),
+        Item(path: "sensevoice/tokens.txt", bytes: 315_894),
+        Item(path: "vad/silero_vad.onnx", bytes: 643_854),
     ]
-    /// 一个文件依次尝试的下载地址：原地址，然后是镜像（只有 HuggingFace 的文件有镜像）
-    nonisolated static func sources(for url: String) -> [String] {
-        let hf = "https://huggingface.co/"
-        return url.hasPrefix(hf) ? [url, "https://hf-mirror.com/" + url.dropFirst(hf.count)] : [url]
-    }
 
-    /// 全部模型文件的大小（下载量）
-    var totalBytes: Int64 { items.reduce(0) { $0 + $1.bytes } }
-    /// 已经在磁盘上的大小
+    static let speakerItem = Item(path: SpeakerEmbedder.modelPath, bytes: 28_281_164)
+
+    var totalBytes: Int64 { items.reduce(0) { $0 + $1.bytes } + Self.speakerItem.bytes }
+
     var installedBytes: Int64 {
-        items.reduce(0) { sum, item in
+        let allItems = items + [Self.speakerItem]
+        return allItems.reduce(0) { sum, item in
             let size = (try? FileManager.default.attributesOfItem(atPath: AppPaths.models.appendingPathComponent(item.path).path)[.size]
                         as? NSNumber)?.int64Value ?? 0
             return sum + size
         }
     }
-    private var doneBytes: Int64 = 0
-    private var current: CheckedContinuation<URL, Error>?
-    /// 下载完成后通知（重新加载识别器）
+
+    var speakerReady: Bool { speaker == .ready }
+    var isDownloading: Bool { false }
     var onReady: () -> Void = {}
 
+    func state(for model: LocalASRModel) -> State {
+        model == .senseVoice ? state : .missing
+    }
+
+    func isReady(_ model: LocalASRModel) -> Bool {
+        model == .senseVoice && state == .ready
+    }
+
     #if DEMO || DEBUG || os(iOS)
-    /// 演示版、预览：不看磁盘，直接摆出模型状态
     func demoSet(_ s: State) {
         state = s
+        speaker = s
         appleReady = true
     }
     #endif
@@ -129,188 +62,41 @@ final class ModelStore: NSObject, URLSessionDownloadDelegate {
         let fm = FileManager.default
         let ok = items.allSatisfy { fm.fileExists(atPath: AppPaths.models.appendingPathComponent($0.path).path) }
         state = ok ? .ready : .missing
-        for model in LocalASRModel.allCases where model != .senseVoice {
-            extraModels[model] = model.isInstalled(in: AppPaths.models) ? .ready : .missing
-        }
         checkSpeaker()
-        Task { await checkApple() }
+        appleReady = true
     }
-
-    func checkApple() async {
-        #if os(macOS)
-        let zh = Locale(identifier: "zh_CN")
-        let installed = await DictationTranscriber.installedLocales.contains { $0.identifier.hasPrefix("zh") }
-        let supported = await DictationTranscriber.supportedLocale(equivalentTo: zh) != nil
-        appleReady = installed || !supported
-        #else
-        appleReady = true  // iOS 版没有语音输入，不用灰字资源
-        #endif
-    }
-
-    /// - wifiOnly：不用蜂窝网络（iOS 设置里「仅 Wi‑Fi 下载」）；Mac 不传
-    func download(wifiOnly: Bool = false) async {
-        guard state != .ready else { return }
-        // 两个下载共用一个会话代理：声纹模型正在下就等它
-        while fetchingSpeaker || fetchingExtraModel != nil { try? await Task.sleep(nanoseconds: 500_000_000) }
-        doneBytes = 0
-        state = .downloading(0)
-        let cfg = URLSessionConfiguration.default
-        if wifiOnly {
-            cfg.allowsCellularAccess = false
-            cfg.allowsExpensiveNetworkAccess = false
-        }
-        let session = URLSession(configuration: cfg, delegate: self, delegateQueue: nil)
-        defer { session.finishTasksAndInvalidate() }
-        do {
-            for item in items {
-                if FileManager.default.fileExists(atPath: AppPaths.models.appendingPathComponent(item.path).path) { doneBytes += item.bytes; continue }
-                try await fetch(item, session: session)
-                doneBytes += item.bytes
-            }
-            await installApple()
-            state = .ready
-            onReady()
-        } catch {
-            if wifiOnly, let u = error as? URLError, u.networkUnavailableReason == .cellular || u.networkUnavailableReason == .expensive {
-                state = .failed(String(localized: "Connect to Wi‑Fi to download the speech model, or turn off Wi‑Fi only."))
-            } else {
-                state = .failed(error.localizedDescription)
-            }
-        }
-    }
-
-    /// 下载一个文件放到模型文件夹。HuggingFace 在有些网络下连不上或一直没有数据：主地址失败（含 60 秒没有数据超时）后换镜像再试
-    private func fetch(_ item: Item, session: URLSession) async throws {
-        let dest = AppPaths.models.appendingPathComponent(item.path)
-        var tmp: URL?
-        var lastError: Error = URLError(.cannotConnectToHost)
-        for address in Self.sources(for: item.url) {
-            do {
-                tmp = try await withCheckedThrowingContinuation { c in
-                    current = c
-                    session.downloadTask(with: URL(string: address)!).resume()
-                }
-                break
-            } catch {
-                lastError = error
-                Log.write("语音模型下载失败（\(URL(string: address)?.host ?? "")）：\(error.localizedDescription)")
-            }
-        }
-        guard let tmp else { throw lastError }
-        try FileManager.default.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? FileManager.default.removeItem(at: dest)
-        try FileManager.default.moveItem(at: tmp, to: dest)
-        #if os(iOS)
-        // 模型能重新下载：不进 iCloud 备份
-        var rv = URLResourceValues()
-        rv.isExcludedFromBackup = true
-        var d = dest
-        try? d.setResourceValues(rv)
-        #endif
-    }
-
-    // MARK: 声纹模型（「认出我的声音」才要，单独下载，不算进上面的语音模型）
-
-    /// 3D-Speaker CAM++ zh_en advanced（Apache-2.0）：sherpa-onnx 作者在 HuggingFace 上的副本，连不上换镜像
-    static let speakerItem = Item(
-        url: "https://huggingface.co/csukuangfj/speaker-embedding-models/resolve/main/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx",
-        path: SpeakerEmbedder.modelPath, bytes: 28_281_164)
-    private(set) var speaker: State = .checking
-    /// 正在下的是声纹模型（进度回调按这个分给 speaker 还是 state）
-    private var fetchingSpeaker = false
-
-    var speakerReady: Bool { speaker == .ready }
 
     func checkSpeaker() {
         speaker = FileManager.default.fileExists(atPath: AppPaths.models.appendingPathComponent(Self.speakerItem.path).path) ? .ready : .missing
     }
 
-    /// 下载声纹模型（打开「认出我的声音」时）。语音模型正在下就等它下完
-    func downloadSpeaker(wifiOnly: Bool = false) async {
-        checkSpeaker()
-        guard speaker != .ready, !fetchingSpeaker else { return }
-        while isDownloading || fetchingExtraModel != nil { try? await Task.sleep(nanoseconds: 1_000_000_000) }
-        fetchingSpeaker = true
-        defer { fetchingSpeaker = false }
-        speaker = .downloading(0)
-        let cfg = URLSessionConfiguration.default
-        if wifiOnly {
-            cfg.allowsCellularAccess = false
-            cfg.allowsExpensiveNetworkAccess = false
-        }
-        let session = URLSession(configuration: cfg, delegate: self, delegateQueue: nil)
-        defer { session.finishTasksAndInvalidate() }
-        do {
-            try await fetch(Self.speakerItem, session: session)
-            speaker = .ready
-            Log.write("声纹模型已下载")
-        } catch {
-            if wifiOnly, let u = error as? URLError, u.networkUnavailableReason == .cellular || u.networkUnavailableReason == .expensive {
-                speaker = .failed(String(localized: "Connect to Wi‑Fi to download the voice model, or turn off Wi‑Fi only."))
-            } else {
-                speaker = .failed(error.localizedDescription)
-            }
-        }
+    func checkApple() async {
+        appleReady = true
     }
 
-    /// 删掉模型文件重新下载（文件坏了、识别出错时用）
-    func redownload(wifiOnly: Bool = false) async {
-        guard !isDownloading else { return }
-        for item in items { try? FileManager.default.removeItem(at: AppPaths.models.appendingPathComponent(item.path)) }
-        state = .missing
+    /// 离线内置版不联网下载；仅复核内置模型文件是否就绪
+    func download(wifiOnly: Bool = false) async {
+        check()
+        if state == .ready { onReady() }
+    }
+
+    func download(_ model: LocalASRModel, wifiOnly: Bool = false) async {
+        guard model == .senseVoice else { return }
         await download(wifiOnly: wifiOnly)
     }
 
-    var isDownloading: Bool {
-        if case .downloading = state { return true }
-        return false
+    func downloadSpeaker(wifiOnly: Bool = false) async {
+        checkSpeaker()
     }
 
-    /// Apple 设备端中文听写资源（灰字用）
+    func redownload(wifiOnly: Bool = false) async {
+        check()
+        if state == .ready { onReady() }
+    }
+
+    func remove(_ model: LocalASRModel) {}
+
     func installApple() async {
-        #if os(macOS)
-        guard let loc = await DictationTranscriber.supportedLocale(equivalentTo: Locale(identifier: "zh_CN")) else { return }
-        let t = DictationTranscriber(locale: loc, preset: .progressiveShortDictation)
-        if let req = try? await AssetInventory.assetInstallationRequest(supporting: [t]) {
-            try? await req.downloadAndInstall()
-        }
-        #endif
-        await checkApple()
-    }
-
-    // MARK: URLSessionDownloadDelegate
-
-    nonisolated func urlSession(_ s: URLSession, downloadTask: URLSessionDownloadTask, didWriteData _: Int64,
-                                totalBytesWritten: Int64, totalBytesExpectedToWrite _: Int64) {
-        Task { @MainActor in
-            if fetchingSpeaker {
-                speaker = .downloading(Double(totalBytesWritten) / Double(Self.speakerItem.bytes))
-            } else if let m = fetchingExtraModel {
-                extraModels[m] = .downloading(min(1.0, Double(extraDoneBytes + totalBytesWritten) / Double(extraTotalBytes)))
-            } else {
-                state = .downloading(Double(doneBytes + totalBytesWritten) / Double(totalBytes))
-            }
-        }
-    }
-
-    nonisolated func urlSession(_ s: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
-        // 临时文件在回调返回后会被删除，先挪走
-        let keep = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        let moved = (try? FileManager.default.moveItem(at: location, to: keep)) != nil
-        let status = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 0
-        Task { @MainActor in
-            if moved, status == 200 { current?.resume(returning: keep) } else {
-                current?.resume(throwing: URLError(.badServerResponse))
-            }
-            current = nil
-        }
-    }
-
-    nonisolated func urlSession(_ s: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        guard let error else { return }
-        Task { @MainActor in
-            current?.resume(throwing: error)
-            current = nil
-        }
+        appleReady = true
     }
 }

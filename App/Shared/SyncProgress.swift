@@ -93,7 +93,7 @@ enum SyncRunText {
             switch p.note {
             case .pausedForVoiceTyping: return String(localized: "Paused for voice typing")
             case .deviceBusy: return String(localized: "Waiting until the Heart bean is free")
-            case .llmUnreachable: return String(localized: "LLM service not reachable")
+            case .llmUnreachable: return String(localized: "On-device model unavailable")
             default:
                 if let t = p.total, t > 0 { return String(localized: "\(p.done) of \(t)") }
                 return String(localized: "Working…")
@@ -114,7 +114,7 @@ enum SyncRunText {
         case .skipped:
             switch p.note {
             case .settingOff: return String(localized: "Off in settings")
-            case .llmUnreachable: return String(localized: "Skipped: LLM service not reachable")
+            case .llmUnreachable: return String(localized: "Skipped: on-device model unavailable")
             default: return String(localized: "Nothing new")
             }
         case .failed:
@@ -190,7 +190,7 @@ enum SyncRunText {
         let diary = r.progress(.diary)
         switch (diary.state, diary.note) {
         case (.done, _): parts.append(String(localized: "Today's diary is updated."))
-        case (.skipped, .llmUnreachable?): parts.append(String(localized: "The LLM service isn't reachable; the diary is written once it's back."))
+        case (.skipped, .llmUnreachable?): parts.append(String(localized: "Apple Intelligence is unavailable; the diary is written once it's ready."))
         case (.failed, _): parts.append(String(localized: "The diary couldn't be written; OpenBean tries again later."))
         default: break
         }

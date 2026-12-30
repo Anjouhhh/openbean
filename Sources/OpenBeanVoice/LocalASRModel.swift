@@ -2,8 +2,8 @@
 
 import Foundation
 
-/// 可切换的本机离线语音识别模型（均基于 sherpa-onnx，默认 SenseVoice）。
-/// 实时字幕仍固定使用轻量的 SenseVoice；此处选择的模型用于录音文件的离线转写。
+/// 本机离线语音识别模型：打包内置 SenseVoice + Silero VAD，不联网下载。
+/// 其余枚举项仅保留以兼容已存设置与外部调用方类型。
 public enum LocalASRModel: String, CaseIterable, Codable, Identifiable, Sendable {
     case senseVoice = "sensevoice"
     case fireRedASR2 = "firered-asr2"
@@ -27,47 +27,19 @@ public enum LocalASRModel: String, CaseIterable, Codable, Identifiable, Sendable
         switch self {
         case .senseVoice:
             return [
-                FileSpec(
-                    url: "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main/model.int8.onnx",
-                    path: "sensevoice/model.int8.onnx",
-                    bytes: 239_233_841
-                ),
-                FileSpec(
-                    url: "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main/tokens.txt",
-                    path: "sensevoice/tokens.txt",
-                    bytes: 315_894
-                ),
+                FileSpec(url: "", path: "sensevoice/model.int8.onnx", bytes: 239_233_841),
+                FileSpec(url: "", path: "sensevoice/tokens.txt", bytes: 315_894),
             ]
         case .fireRedASR2:
             return [
-                FileSpec(
-                    url: "https://huggingface.co/csukuangfj2/sherpa-onnx-fire-red-asr2-ctc-zh_en-int8-2026-02-25/resolve/main/model.int8.onnx",
-                    path: "firered-asr2/model.int8.onnx",
-                    bytes: 775_861_420
-                ),
-                FileSpec(
-                    url: "https://huggingface.co/csukuangfj2/sherpa-onnx-fire-red-asr2-ctc-zh_en-int8-2026-02-25/resolve/main/tokens.txt",
-                    path: "firered-asr2/tokens.txt",
-                    bytes: 79_172
-                ),
+                FileSpec(url: "", path: "firered-asr2/model.int8.onnx", bytes: 775_861_420),
+                FileSpec(url: "", path: "firered-asr2/tokens.txt", bytes: 79_172),
             ]
         case .whisperTurbo:
             return [
-                FileSpec(
-                    url: "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-turbo/resolve/main/turbo-encoder.int8.onnx",
-                    path: "whisper-turbo/turbo-encoder.int8.onnx",
-                    bytes: 674_716_297
-                ),
-                FileSpec(
-                    url: "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-turbo/resolve/main/turbo-decoder.int8.onnx",
-                    path: "whisper-turbo/turbo-decoder.int8.onnx",
-                    bytes: 361_080_764
-                ),
-                FileSpec(
-                    url: "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-turbo/resolve/main/turbo-tokens.txt",
-                    path: "whisper-turbo/turbo-tokens.txt",
-                    bytes: 816_730
-                ),
+                FileSpec(url: "", path: "whisper-turbo/turbo-encoder.int8.onnx", bytes: 674_716_297),
+                FileSpec(url: "", path: "whisper-turbo/turbo-decoder.int8.onnx", bytes: 361_080_764),
+                FileSpec(url: "", path: "whisper-turbo/turbo-tokens.txt", bytes: 816_730),
             ]
         }
     }
@@ -86,9 +58,9 @@ public enum LocalASRModel: String, CaseIterable, Codable, Identifiable, Sendable
 
     public var subtitle: String {
         switch self {
-        case .senseVoice: return String(localized: "Fast & compact (~240 MB) · Great for Mandarin, English, Cantonese, Japanese & Korean")
-        case .fireRedASR2: return String(localized: "Higher Chinese accuracy (~776 MB) · Stronger on accents & noisy meetings")
-        case .whisperTurbo: return String(localized: "Multilingual powerhouse (~1.04 GB) · Best for mixed accents & 99 languages")
+        case .senseVoice: return String(localized: "Bundled offline model (~240 MB) · Mandarin, English, Cantonese, Japanese & Korean")
+        case .fireRedASR2: return String(localized: "Not bundled in this offline build")
+        case .whisperTurbo: return String(localized: "Not bundled in this offline build")
         }
     }
 
@@ -97,13 +69,13 @@ public enum LocalASRModel: String, CaseIterable, Codable, Identifiable, Sendable
     }
 
     public func isInstalled(in modelsDir: URL) -> Bool {
+        guard self == .senseVoice else { return false }
         let fm = FileManager.default
         let vadPath = modelsDir.appendingPathComponent("vad/silero_vad.onnx").path
         guard fm.fileExists(atPath: vadPath) else { return false }
         return files.allSatisfy { fm.fileExists(atPath: modelsDir.appendingPathComponent($0.path).path) }
     }
 
-    /// 供界面展示的模型文件大小（十进制 MB/GB，与系统访达一致）。
     public func formattedSize() -> String {
         let mb = Double(totalBytes) / 1_000_000.0
         if mb >= 1000 {

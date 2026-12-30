@@ -9,7 +9,7 @@ import SwiftUI
 /// 1) Calm promise with sculpted Bean & Case illustration
 /// 2) Interactive 3-gesture physical walkthrough (Take out & wear → Press once to record → Drop in case)
 /// 3) Direct Bluetooth pairing (with zero-friction skip)
-/// 4) Plain-language privacy & processing choice (On-device vs Cloud / Personal server)
+/// 4) Local-first processing status & Apple on-device summary choice
 struct OnboardingView: View {
     let model: MobileModel
     @Environment(\.dismiss) private var dismiss
@@ -17,9 +17,8 @@ struct OnboardingView: View {
     @State private var activeGesture = 0
     @State private var deleteFromRecorder: Bool
     @State private var retention: AudioRetention
-    @State private var engine: TranscriptionEngine
-    @State private var enableWebhook: Bool
-    @State private var webhookEndpoint: String
+    @State private var useAppleOnDevice: Bool
+    @State private var availability = OnDeviceLLM.availability
     @State private var hapticStep = 0
 
     private static let totalSteps = 4
@@ -29,9 +28,9 @@ struct OnboardingView: View {
         _step = State(initialValue: min(max(initialStep, 0), Self.totalSteps - 1))
         _deleteFromRecorder = State(initialValue: model.settings.heartDeleteFromRecorder)
         _retention = State(initialValue: model.settings.heartAudioRetention)
-        _engine = State(initialValue: model.settings.transcriptionEngine)
-        _enableWebhook = State(initialValue: model.settings.webhookUploadEnabled)
-        _webhookEndpoint = State(initialValue: model.settings.webhookEndpoint)
+        let avail = OnDeviceLLM.availability
+        _availability = State(initialValue: avail)
+        _useAppleOnDevice = State(initialValue: avail.isAvailable && model.settings.llmChoice != .none)
     }
 
     private var stageForCurrentStep: BeanPhysicalStage.Stage {
@@ -242,7 +241,7 @@ struct OnboardingView: View {
                     index: 2,
                     kicker: "STEP 3",
                     title: "Drop it back in the case",
-                    detail: "As soon as it rests in the case, recordings sync to iPhone, upload or transcribe, and turn into today's diary.",
+                    detail: "As soon as it rests in the case, recordings sync over Bluetooth, transcribe offline on iPhone, and turn into today's diary.",
                     tint: BeanTheme.slate
                 )
             }
@@ -373,77 +372,107 @@ struct OnboardingView: View {
         }
     }
 
-    // MARK: - Step 3: Processing & Upload (Plain Language)
+    // MARK: - Step 3: Local Processing & Apple Intelligence
 
     private var processingPage: some View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Where should your audio go?")
+                Text("Local by default")
                     .font(.system(.title, weight: .bold))
                     .foregroundStyle(BeanTheme.ink)
-                Text("Once your bean syncs in its case, OpenBean turns voice into readable notes and a daily diary. You can change this anytime.")
+                Text("Automatic sync, offline transcription, and on-device summaries stay on this iPhone. Nothing is sent anywhere unless you explicitly choose to send a transcript.")
                     .font(.subheadline)
                     .foregroundStyle(BeanTheme.inkSecondary)
                     .lineSpacing(3)
             }
             .padding(.top, 12)
 
-            VStack(spacing: 12) {
-                choiceCard(
-                    selected: engine == .onDevice,
-                    icon: "iphone",
-                    badge: String(localized: "Recommended"),
-                    title: "Keep everything on this iPhone",
-                    detail: "Transcribes privately offline with SenseVoice. Audio never leaves your phone."
-                ) {
-                    hapticStep += 1
-                    engine = .onDevice
+            EditorialCard(padding: 16) {
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: "waveform.and.mic")
+                        .font(.title3)
+                        .foregroundStyle(BeanTheme.sage)
+                        .frame(width: 28)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Offline speech recognition ready")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(BeanTheme.ink)
+                        Text("Bundled SenseVoice and speaker models run completely offline on this iPhone.")
+                            .font(.caption)
+                            .foregroundStyle(BeanTheme.inkSecondary)
+                    }
                 }
+            }
 
-                choiceCard(
-                    selected: engine == .cloudAPI,
-                    icon: "cloud",
-                    badge: nil,
-                    title: "Transcribe via Cloud API",
-                    detail: "Automatically uploads audio to OpenAI Whisper, Groq, SiliconFlow, or your own endpoint."
-                ) {
-                    hapticStep += 1
-                    engine = .cloudAPI
+            VStack(spacing: 12) {
+                if availability.isAvailable {
+                    choiceCard(
+                        selected: useAppleOnDevice,
+                        icon: "apple.intelligence",
+                        badge: String(localized: "Recommended"),
+                        title: "Apple on-device summaries",
+                        detail: "Writes summaries, conversation titles, and today's diary privately on this iPhone."
+                    ) {
+                        hapticStep += 1
+                        useAppleOnDevice = true
+                    }
+
+                    choiceCard(
+                        selected: !useAppleOnDevice,
+                        icon: "doc.text",
+                        badge: nil,
+                        title: "Transcripts only",
+                        detail: "Sync and transcribe locally without automatic summaries or daily diary."
+                    ) {
+                        hapticStep += 1
+                        useAppleOnDevice = false
+                    }
+                } else {
+                    EditorialCard(tint: BeanTheme.ochre, padding: 16) {
+                        HStack(alignment: .top, spacing: 12) {
+                            Image(systemName: "apple.intelligence")
+                                .font(.title3)
+                                .foregroundStyle(BeanTheme.ochre)
+                                .frame(width: 28)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("On-device summaries unavailable")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(BeanTheme.ink)
+                                Text(OnDeviceText.unavailable(availability))
+                                    .font(.caption)
+                                    .foregroundStyle(BeanTheme.inkSecondary)
+                            }
+                        }
+                    }
                 }
             }
 
             EditorialCard(padding: 16) {
-                VStack(alignment: .leading, spacing: 12) {
-                    Toggle(isOn: $enableWebhook) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Also upload audio to my server").font(.subheadline.weight(.semibold)).foregroundStyle(BeanTheme.ink)
-                            Text("Automatically send each synced recording + metadata to your own webhook.")
-                                .font(.caption).foregroundStyle(BeanTheme.inkSecondary)
-                        }
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: "paperplane")
+                        .font(.title3)
+                        .foregroundStyle(BeanTheme.accent)
+                        .frame(width: 28)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Optional manual AI")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(BeanTheme.ink)
+                        Text("Automatic tasks stay local. To use your own HTTPS AI service, open a transcribed recording, choose Organize with My AI, review the text, and explicitly confirm sending. Audio is never sent.")
+                            .font(.caption)
+                            .foregroundStyle(BeanTheme.inkSecondary)
                     }
-                    .tint(BeanTheme.accent)
-
-                    if enableWebhook {
-                        TextField("https://my-server.example.com/openbean/upload", text: $webhookEndpoint)
-                            .textContentType(.URL)
-                            .keyboardType(.URL)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .padding(11)
-                            .background(BeanTheme.well, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    }
-
-                    Divider()
-
-                    Toggle(isOn: $deleteFromRecorder) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Auto-clear bean after sync").font(.subheadline.weight(.semibold)).foregroundStyle(BeanTheme.ink)
-                            Text("Frees storage on the recorder once safely synced and processed.")
-                                .font(.caption).foregroundStyle(BeanTheme.inkSecondary)
-                        }
-                    }
-                    .tint(BeanTheme.accent)
                 }
+            }
+
+            EditorialCard(padding: 16) {
+                Toggle(isOn: $deleteFromRecorder) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Auto-clear bean after sync").font(.subheadline.weight(.semibold)).foregroundStyle(BeanTheme.ink)
+                        Text("Frees storage on the recorder once safely synced and processed.")
+                            .font(.caption).foregroundStyle(BeanTheme.inkSecondary)
+                    }
+                }
+                .tint(BeanTheme.accent)
             }
 
             Label("Keep Bluetooth on and leave OpenBean open in the app switcher so iOS can wake it whenever the bean returns to its case.",
@@ -452,6 +481,7 @@ struct OnboardingView: View {
                 .foregroundStyle(BeanTheme.inkSecondary)
                 .padding(.horizontal, 4)
         }
+        .onAppear { availability = OnDeviceLLM.availability }
     }
 
     private func choiceCard(selected: Bool, icon: String, badge: String?, title: LocalizedStringKey,
@@ -507,19 +537,14 @@ struct OnboardingView: View {
         s.autoTranscribe = true
         s.heartDeleteFromRecorder = deleteFromRecorder
         s.heartAudioRetention = retention
-        s.transcriptionEngine = engine
-        s.webhookUploadEnabled = enableWebhook && !webhookEndpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        if enableWebhook {
-            s.webhookEndpoint = webhookEndpoint.trimmingCharacters(in: .whitespacesAndNewlines)
-        }
+        s.localASRModel = .senseVoice
+        s.llmChoiceStored = (availability.isAvailable && useAppleOnDevice) ? LLMChoice.onDevice.rawValue : LLMChoice.none.rawValue
         s.onboardingDone = true
         Flavor.defaults.set(true, forKey: MobileModel.firstSyncAskedKey)
-        Log.write("24/7 引导完成（转写=\(engine.rawValue)，自定义上传=\(s.webhookUploadEnabled)，删设备=\(deleteFromRecorder)，保留=\(retention.rawValue)）")
+        Log.write("24/7 引导完成（本机转写，端侧AI=\(s.llmChoiceStored)，删设备=\(deleteFromRecorder)，保留=\(retention.rawValue)）")
         Notifier.requestPermission()
         if connectNow {
             model.connect()
-        } else if engine == .onDevice {
-            model.downloadSpeechModelIfNeeded()
         }
         dismiss()
     }

@@ -138,7 +138,7 @@ struct HeartDayView: View {
                     WearableStatusCard(model: model)
                 }
 
-                if isToday, library.progress.run != nil || library.uploads.hasPendingOrRetryable {
+                if isToday, library.progress.run != nil {
                     HeartSyncSection(model: model, onDevice: onDevice.count)
                 }
 

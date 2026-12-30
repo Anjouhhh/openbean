@@ -52,7 +52,6 @@ final class LibraryStore {
         case idle
         case listing
         case downloading(id: UInt32, done: Int, total: Int, fraction: Double, kbps: Double)
-        case wifi(String)
         case paused
         case failed(String)
     }
@@ -143,8 +142,6 @@ final class LibraryStore {
     let progress = SyncProgress()
     /// 「认出我的声音」：每句是不是佩戴者说的
     let speakers = SpeakerIdentity()
-    /// 自动上传队列（同步后将音频 + 元数据上传到自定义服务器 / Webhook）
-    let uploads: UploadService
     /// 这次同步按开始时的设置算：转写、写日记、从设备删除、本机音频保留
     private var runOptions: SyncRun.Options {
         let m = settings.mode
@@ -227,13 +224,10 @@ final class LibraryStore {
         self.device = device
         self.settings = settings
         notes = NoteService(settings: settings)
-        uploads = UploadService(settings: settings)
         load()
         notes.library = self
         conversations.library = self
         speakers.library = self
-        uploads.library = self
-        uploads.device = device
         notes.onDiaryResult = { [weak self] id, r in self?.progress.diary(id, r) }
         #if os(iOS)
         loadSynced()
@@ -472,7 +466,6 @@ final class LibraryStore {
         fieldNoteCache[id] = nil
         conversations.forget(id)
         notes.forget(id)
-        uploads.forget(id)
         if let i = recordings.firstIndex(where: { $0.id == id }) {
             if recordings[i].onDevice {
                 recordings[i].downloaded = false
@@ -556,7 +549,7 @@ final class LibraryStore {
     /// 每一条边收边写进 `<id>/download.part`，收完校验（文件头 id、连续、结束包、片数）再原子换成 audio.ogg；
     /// 没下完的临时文件留着，下次接着用（收过的不再写）。下载期间不让 Mac 空闲睡眠。
     func syncAll(ids: [UInt32]? = nil) async {
-        guard case .idle = device.activity, !syncRunning, !wifiRunning else { return }
+        guard case .idle = device.activity, !syncRunning else { return }
         syncRunning = true
         lastFailure = nil
         defer {
@@ -569,10 +562,10 @@ final class LibraryStore {
         guard !pending.isEmpty else { sync = .idle; return }
         guard device.beginSync(), let s = device.session else { return }
         defer { device.endSync() }
-        // 心力模式：四步条从这里开始（让给语音输入后接着下时并进同一次）；改用 Wi‑Fi 时由 Wi‑Fi 那边接着报
+        // 心力模式：四步条从这里开始（让给语音输入后接着下时并进同一次）
         let tracked = settings.mode.heartMode
         if tracked { progress.begin(pending.map(\.id), options: runOptions) }
-        defer { if tracked && sync != .paused && !wifiSwitchRequested { progress.downloadEnded() } }
+        defer { if tracked && sync != .paused { progress.downloadEnded() } }
         // 接电源时下载期间不睡；合盖、用电池时系统照样会睡，醒来后这次下载按「Mac 睡眠」中断，重连后再试
         let activity = ProcessInfo.processInfo.beginActivity(options: [.idleSystemSleepDisabled, .userInitiated],
                                                              reason: "Downloading recordings from the recorder")
@@ -585,7 +578,6 @@ final class LibraryStore {
         #endif
         for (n, r) in pending.enumerated() {
             if device.syncShouldYield { pauseForDictation(); return }
-            if wifiSwitchRequested { sync = .idle; return }
             sync = .downloading(id: r.id, done: n, total: pending.count, fraction: 0, kbps: 0)
             // 排在后面的录音要多久；加上这一条没下完的部分就是剩余时间
             let known = bluetoothRate
@@ -614,7 +606,7 @@ final class LibraryStore {
                 // 有从第 0 片起连续的前缀就带 offset 续传（线上字节 = 片数 × 166）；续传首片不对时自动退回从头
                 // download 在后台执行器上回调，这里切回主线程再碰界面状态
                 result = try await s.download(file, spool: spool, behavior: behavior, log: { Log.write($0) }, shouldCancel: { [weak self] in
-                    await MainActor.run { self.map { $0.device.syncShouldYield || $0.systemSleeping || $0.wifiSwitchRequested } ?? true }
+                    await MainActor.run { self.map { $0.device.syncShouldYield || $0.systemSleeping } ?? true }
                 }) { [weak self] p in
                     await MainActor.run {
                         guard let self else { return }
@@ -637,7 +629,6 @@ final class LibraryStore {
                     bluetoothRate = SyncEstimate.blend(old: bluetoothRate, measured: Double(result.bytesThisAttempt) / result.seconds)
                 }
                 if device.syncShouldYield { pauseForDictation(); return }
-                if wifiSwitchRequested { sync = .idle; return }
                 if !saved {
                     #if os(iOS)
                     // 录音豆还在忙（设备报错、片号对不上、头是别的文件）：已收的留着，等一会儿再来，后面的这次也先不下
@@ -765,10 +756,6 @@ final class LibraryStore {
             }
             Log.write("已下载 \(id)（\(result.receivedBytes / 1024) KB，\(Int(result.seconds)) 秒，\(via)）"
                       + (written.filled > 0 ? "，缺 \(written.filled) 片已补静音" : ""))
-            // 若开启了自定义上传且无需等待转写，下完立刻入队上传
-            if settings.webhookUploadEnabled, (!settings.webhookIncludeTranscript || !settings.autoTranscribe) {
-                uploads.enqueueIfEnabled(id)
-            }
             if settings.autoTranscribe {
                 // iOS 在后台下载时先不转写（蓝牙回调里不做重活），交给后台处理任务（BackgroundSync）；Mac 上这个一直是 false
                 if deferTranscription() { Log.write("\(id) 先不转写：App 在后台，交给后台处理任务") }
@@ -834,50 +821,6 @@ final class LibraryStore {
         return String(localized: "Syncing a long recording, about \(SyncStatus.phrase(left)) left. Voice typing is available when it finishes.")
     }
     #endif
-
-    // MARK: 改用 Wi‑Fi
-
-    private var wifiSwitchRequested = false
-
-    /// 蓝牙预计要很久时可以改用 Wi‑Fi：正在下的停下（收过的留在临时文件里），剩下的经 Wi‑Fi 下
-    func switchToWifi() async {
-        let ids = pendingDownloads().map(\.id)
-        guard !ids.isEmpty else { return }
-        let wasSyncing = syncRunning
-        if syncRunning {
-            wifiSwitchRequested = true
-            Log.write("改用 Wi‑Fi：先停蓝牙同步")
-            for _ in 0..<100 where syncRunning { try? await Task.sleep(nanoseconds: 100_000_000) }
-            wifiSwitchRequested = false
-            guard !syncRunning else { Log.write("蓝牙同步 10 秒内没停下，不改用 Wi‑Fi"); return }
-        }
-        // 我们停下不收以后，录音豆还会把那个文件接着发完。它正在发蓝牙数据时让它开热点（1A/05），
-        // 往往只回不带地址的确认、热点起不来，之后蓝牙也会被残留分片卡住（Issue #1）。先断开重连一次让它停下
-        let stray = device.link.straySliceAge(now: Date())
-        if wasSyncing || (stray.age ?? .infinity) < StreamQuiet.quietWindow {
-            Log.write("改用 Wi‑Fi：断开重连一次，让录音豆停止发蓝牙数据")
-            #if os(iOS)
-            lastStreamRelink = Date()
-            #endif
-            wifiRunning = true   // 重连后的自动同步先别抢
-            device.link.disconnect()
-            for _ in 0..<40 where device.isReady { try? await Task.sleep(nanoseconds: 250_000_000) }
-            let t0 = Date()
-            for _ in 0..<120 where !device.isReady { try? await Task.sleep(nanoseconds: 250_000_000) }
-            wifiRunning = false
-            guard device.isReady else { Log.write("改用 Wi‑Fi：30 秒内蓝牙没连回来，这次不用 Wi‑Fi"); return }
-            Log.write(String(format: "改用 Wi‑Fi：蓝牙连回来了（%.1f 秒）", Date().timeIntervalSince(t0)))
-            // 等读设备列表这类连上后的例行请求走完
-            try? await Task.sleep(nanoseconds: 2_000_000_000)
-        }
-        await syncViaWifi(ids: ids)
-    }
-
-    /// 经 Wi‑Fi 下完还没下载的录音大约要多久（秒）；没有要下的返回 nil
-    var pendingWifiSeconds: Double? {
-        let p = pendingDownloads()
-        return p.isEmpty ? nil : WifiAdvice.estimate(durationsMs: p.map { Double($0.durationMs) }, bluetoothBytesPerSecond: bluetoothRate).wifi
-    }
 
     /// 录音豆上还没下载的录音（短的先下）
     func pendingDownloads(ids: [UInt32]? = nil) -> [Recording] {
@@ -1052,13 +995,12 @@ final class LibraryStore {
         for r in recordings where r.downloaded && !r.isDictation && r.recordingSource == .heart && !r.audioRemoved {
             let audio = audioURL(r.id)
             let lines: Int? = r.transcribed && fm.fileExists(atPath: transcriptURL(r.id).path) ? transcript(r.id).count : nil
-            // 设备上还有、又会自动删：先等设备端删完（要用本机音频核对）；还在上传队列里也必须保留音频
+            // 设备上还有、又会自动删：先等设备端删完（要用本机音频核对）
             let awaiting = mode.deletesFromRecorderAfterSync && r.onDevice && syncedThisRun[r.id] != nil
-            let awaitingUpload = uploads.protectsAudio(r.id)
             if let keep = AudioRetentionPolicy.check(source: r.recordingSource, retention: mode.audioRetention,
                                                      audioExists: fm.fileExists(atPath: audio.path), transcriptLines: lines,
                                                      syncedAt: r.syncedAt ?? r.start, now: now,
-                                                     awaitingRecorderDelete: awaiting, awaitingUpload: awaitingUpload) {
+                                                     awaitingRecorderDelete: awaiting) {
                 if case .noAudio = keep { continue }
                 if case .tooRecent = keep { continue }
                 if case .keepForever = keep { continue }
@@ -1148,126 +1090,6 @@ final class LibraryStore {
         return (ok, failed)
     }
 
-    // MARK: Wi‑Fi 快速同步
-
-    /// 正在经 Wi‑Fi 同步（加入热点到离开热点）：自动同步、手动蓝牙同步都不插进来
-    private(set) var wifiRunning = false
-    /// App 要停（iOS 切到后台、锁屏）：停在当前文件，已收的留着
-    @ObservationIgnored private var wifiCancel = false
-
-    /// 经录音豆的 Wi‑Fi 热点下载（流程两端共用：OpenBeanKit 的 WifiSyncFlow；加入 / 离开热点按平台：WifiPlatform）。
-    /// Mac 会暂时断网约一分钟；iPhone 的 Wi‑Fi 暂时连到录音豆。和蓝牙一样边收边落盘、按同样的规则校验完整性，
-    /// 每个文件下完马上保存；被打断时已收的片留在临时文件里，之后蓝牙或 Wi‑Fi 都从那里接着下
-    func syncViaWifi(ids: [UInt32]) async {
-        guard !wifiRunning, !syncRunning else { return }
-        let targets = recordings.filter { ids.contains($0.id) && $0.onDevice && !$0.downloaded }
-        guard !targets.isEmpty, device.beginSync(), let s = device.session else { return }
-        // Mac 在这里查 Wi‑Fi 接口名（和拆分前一样，在请求开热点之前）
-        let joiner = WifiPlatform.makeJoiner()
-        wifiRunning = true
-        wifiCancel = false
-        device.pauseReconnect()
-        defer {
-            wifiRunning = false
-            device.endSync()
-            device.resumeReconnect()
-        }
-        let tracked = settings.mode.heartMode
-        if tracked { progress.begin(targets.map(\.id), options: runOptions) }
-        defer { if tracked { progress.downloadEnded() } }
-        let release = WifiPlatform.hold { [weak self] in self?.wifiCancel = true }
-        defer { release() }
-        Log.write("Wi‑Fi 同步 \(targets.count) 条")
-        let heart = settings.mode.callsDeviceHeartBean
-        let link = device.link
-        // 每次用新的网络名和密码（WiFi-<毫秒时间戳> / <毫秒时间戳>），避免系统缓存旧热点配置导致二次加入失败（Issue #1）
-        let stamp = String(Int(Date().timeIntervalSince1970 * 1000))
-        let hotspotSSID = "WiFi-" + stamp, hotspotPassword = stamp
-        var flow = WifiSyncFlow(openHotspot: {
-            let open = Cmd.openSoftAP(ssid: hotspotSSID, password: hotspotPassword)
-            let hex = { (b: [UInt8]) in b.map { String(format: "%02X", $0) }.joined(separator: " ") }
-            // 录音豆有时先回一个不带地址的确认（09 FF 00 00 01 1A 05 0A 00 32），地址在后面的 1A/05 里，
-            // 有时（热点已经开着）只回确认。所以只认带地址的那一包；等不到就按热点已经开着、用实测的固定地址去连
-            do {
-                let ack = try await link.request(open, timeout: 20, label: "Wi‑Fi") {
-                    guard $0.type == 0x1A, $0.id == 0x05 else { return false }
-                    if SoftAPEndpoint(frame: $0.raw) != nil { return true }
-                    Log.write("Wi‑Fi 同步：1A/05 回包不带地址：\(hex($0.raw))，接着等带地址的")
-                    return false
-                }
-                if let ep = SoftAPEndpoint(frame: ack.raw) { return ep }
-            } catch {
-                Log.write("Wi‑Fi 同步：20 秒没等到带地址的回包（\(error)）")
-            }
-            let fallback = SoftAPEndpoint(ip: "192.168.43.1", port: 443)
-            Log.write("Wi‑Fi 同步：按热点已经开着处理，用固定地址 \(fallback) 去连")
-            return fallback
-        }, joiner: joiner, makeTransport: { ep in
-            let w = WifiExport(endpoint: ep, crypto: s.crypto)
-            w.connectAttempts = WifiPlatform.connectAttempts
-            w.log = { Log.write("Wi‑Fi: \($0)") }
-            return w
-        }, ssid: hotspotSSID, password: hotspotPassword)
-        flow.log = { Log.write("Wi‑Fi 同步：\($0)") }
-        let report = await flow.run(files: targets.map { RecordingFile(id: $0.id, endTime: nil, durationMs: $0.durationMs) },
-                                    spool: { [weak self] id in
-            try await MainActor.run { () throws -> FrameSpool in
-                guard let self else { throw CancellationError() }
-                return try FrameSpool(url: self.partialURL(id), keepExisting: true)
-            }
-        }, shouldCancel: { [weak self] in
-            await MainActor.run { self?.wifiCancel ?? true }
-        }, step: { [weak self] st in
-            await MainActor.run { self?.sync = .wifi(WifiPlatform.text(st, heart: heart)) }
-        }, fileDone: { [weak self] id, result, spool in
-            _ = await self?.finishDownload(result, spool: spool, id: id, via: "Wi‑Fi")
-        })
-        wifiRunning = false
-        device.resumeReconnect()
-        let leftAt = Date()
-        if let failure = report.failure {
-            Log.write("Wi‑Fi 同步没走完（停在 \(report.stage)）：\(failure)")
-            sync = .failed(WifiPlatform.failureText(failure, heart: heart))
-        } else {
-            sync = .idle
-            Task { await self.afterSyncHousekeeping() }
-        }
-        // 录音豆关了热点以后蓝牙会自己连回来（之后没下完的由自动同步经蓝牙续传）；记下用了多久
-        if report.endpoint != nil {
-            if WifiPlatform.waitsForBluetooth {
-                let shown = sync
-                if !syncRunning, report.failure == nil { sync = .wifi(WifiPlatform.text(.waitingForBluetooth, heart: heart)) }
-                await logBluetoothReturn(since: leftAt)
-                if case .wifi = sync, !syncRunning { sync = shown }
-                // 蓝牙可能在 Wi‑Fi 还没收完尾时就连回来了（那时自动同步看到「正在同步」没跑）：剩下的现在交给它
-                let left = pendingDownloads(ids: targets.map(\.id))
-                if !left.isEmpty, device.isReady {
-                    Log.write("Wi‑Fi 同步：还有 \(left.count) 条没下完，交给蓝牙自动同步（从临时文件接着下）")
-                    onListRefreshed()
-                }
-            } else {
-                Task { await self.logBluetoothReturn(since: leftAt) }
-            }
-        }
-    }
-
-    /// 等蓝牙连回来（最多 60 秒）并写日志
-    private func logBluetoothReturn(since t0: Date) async {
-        Log.write("Wi‑Fi 同步：等蓝牙重连")
-        // 刚离开热点时蓝牙多半还没断开（DeviceController 还没发现），先等它断开过
-        var sawDrop = !device.isReady
-        while Date().timeIntervalSince(t0) < 60 {
-            if !device.isReady { sawDrop = true }
-            if sawDrop, device.isReady {
-                Log.write(String(format: "Wi‑Fi 同步：蓝牙重连用了 %.1f 秒（从离开热点算）", Date().timeIntervalSince(t0)))
-                return
-            }
-            try? await Task.sleep(nanoseconds: 500_000_000)
-        }
-        Log.write(sawDrop ? "Wi‑Fi 同步：离开热点 60 秒蓝牙还没连回来（连接循环会接着重连）"
-                          : "Wi‑Fi 同步：离开热点 60 秒蓝牙一直显示已连接（没看到断开）")
-    }
-
     // MARK: 转写
 
     @ObservationIgnored private var backlogRunning = false
@@ -1295,38 +1117,8 @@ final class LibraryStore {
         let url = audioURL(id)
         let glossary = GlossaryCorrector(terms: AppPaths.readGlossary())
 
-        if settings.transcriptionEngine == .cloudAPI, let endpoint = settings.cloudASRURL {
-            let model = settings.cloudASRModel.trimmingCharacters(in: .whitespacesAndNewlines)
-            let lang = settings.cloudASRLanguage.trimmingCharacters(in: .whitespacesAndNewlines)
-            let promptTerms = AppPaths.readGlossary().prefix(40).joined(separator: ", ")
-            let target = AudioUploadClient.Target.openAITranscription(
-                endpoint: endpoint,
-                apiKey: settings.cloudASRAPIKey,
-                model: model.isEmpty ? "whisper-1" : model,
-                language: lang.isEmpty ? nil : lang,
-                prompt: promptTerms.isEmpty ? nil : promptTerms
-            )
-            do {
-                let resp = try await AudioUploadClient.upload(audioURL: url, target: target, wifiOnly: settings.uploadWifiOnly) { [weak self] p in
-                    Task { @MainActor [weak self] in self?.transcribing[id] = max(0.05, p * 0.9) }
-                }
-                transcribing[id] = nil
-                let rawSegs = resp.segments ?? []
-                let segs = rawSegs.map { seg -> TranscriptSegment in
-                    let fixed = TranscriptCorrection.apply(glossary, text: seg.text, raw: seg.raw)
-                    return TranscriptSegment(start: seg.start, end: seg.end, text: fixed.text, raw: fixed.raw)
-                }
-                finishTranscriptionSuccess(id, segments: segs, scan: nil, via: "云端转写")
-            } catch {
-                transcribing[id] = nil
-                Log.write("云端转写失败 \(id)：\(error)")
-                progress.transcribed(id, ok: false)
-            }
-            return
-        }
-
         let models = AppPaths.models
-        let chosenModel = settings.localASRModel.isInstalled(in: models) ? settings.localASRModel : .senseVoice
+        let chosenModel: LocalASRModel = .senseVoice
         // 「认出我的声音」或「多说话人分离」开着：转写时顺手算每句的声纹窗口（用转写已经解码好的采样）
         let speaker = recordings.first(where: { $0.id == id }).map(speakers.wantsWindows) ?? false
         let result: Result<FileTranscriber.Output, Error> = await withCheckedContinuation { c in
@@ -1355,18 +1147,8 @@ final class LibraryStore {
         }
     }
 
-    /// 外部上传服务器回传了转写结果时直接写入本机录音库
-    func applyExternalTranscript(_ id: UInt32, segments: [TranscriptSegment]) {
-        let glossary = GlossaryCorrector(terms: AppPaths.readGlossary())
-        let segs = segments.map { seg -> TranscriptSegment in
-            let fixed = TranscriptCorrection.apply(glossary, text: seg.text, raw: seg.raw)
-            return TranscriptSegment(start: seg.start, end: seg.end, text: fixed.text, raw: fixed.raw)
-        }
-        finishTranscriptionSuccess(id, segments: segs, scan: nil, via: "服务器回传", enqueueWebhook: false)
-    }
-
     private func finishTranscriptionSuccess(_ id: UInt32, segments segs: [TranscriptSegment], scan: SpeakerScan?,
-                                            via: String, enqueueWebhook: Bool = true) {
+                                            via: String) {
         transcripts[id] = segs
         if let d = try? JSONEncoder().encode(segs) { try? d.write(to: transcriptURL(id), options: .atomic) }
         update(id) {
@@ -1379,9 +1161,6 @@ final class LibraryStore {
         // 先切段再写笔记：笔记按段分节
         conversations.refresh(id)
         notes.afterTranscription(id)
-        if enqueueWebhook, settings.webhookUploadEnabled, settings.webhookIncludeTranscript {
-            uploads.enqueueIfEnabled(id)
-        }
         Task { await afterSyncHousekeeping() }
     }
 

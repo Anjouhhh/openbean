@@ -2,11 +2,10 @@
 
 import OpenBeanKit
 import SwiftUI
-import UIKit
 
 /// Firmware 03.5x / 03.6x binding-key management on iOS:
 /// - Bind an unbound recorder directly from iPhone (0B/87 → press case button → 0B/88)
-/// - Import/export JSON credentials to share the same key between Mac and iPhone
+/// - Import JSON credentials into this iPhone's device-only Keychain (no clipboard export)
 struct RecorderBindingView: View {
     let model: MobileModel
     @State private var hasKey = BindingCredentials.exists()
@@ -17,7 +16,6 @@ struct RecorderBindingView: View {
     @State private var importText = ""
     @State private var confirmOverwrite = false
     @State private var confirmRemove = false
-    @State private var copied = false
 
     private var device: DeviceController { model.device }
 
@@ -81,21 +79,15 @@ struct RecorderBindingView: View {
                 } label: {
                     Label("Import key JSON", systemImage: "square.and.arrow.down")
                 }
-                if hasKey, let creds = BindingCredentials.load(), let json = try? String(data: creds.encodedJSON(pretty: true), encoding: .utf8) {
-                    Button {
-                        UIPasteboard.general.string = json
-                        copied = true
-                    } label: {
-                        Label(copied ? "Copied key JSON" : "Copy key JSON (for Mac)", systemImage: copied ? "checkmark" : "doc.on.doc")
-                    }
+                if hasKey {
                     Button("Remove saved key", systemImage: "trash", role: .destructive) {
                         confirmRemove = true
                     }
                 }
             } header: {
-                Text("Share key with Mac")
+                Text("Import or remove key")
             } footer: {
-                Text("One recorder has one binding key. Copy or paste the contents of d3200-auth.json to use the same recorder on both Mac and iPhone.")
+                Text("Paste the contents of d3200-auth.json to import an existing binding key onto this iPhone. Keys stay in this iPhone's Keychain and cannot be exported.")
             }
         }
         .scrollContentBackground(.hidden)
@@ -121,7 +113,12 @@ struct RecorderBindingView: View {
                 .navigationTitle("Import binding key")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { showImport = false } }
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") {
+                            importText = ""
+                            showImport = false
+                        }
+                    }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Save") { importKey() }
                             .disabled(importText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -168,7 +165,8 @@ struct RecorderBindingView: View {
         }
         do {
             try creds.save(overwrite: true)
-            hasKey = true
+            importText = ""
+            hasKey = BindingCredentials.exists()
             showImport = false
             Task {
                 if device.isReady {
@@ -190,10 +188,16 @@ struct RecorderBindingView: View {
     }
 
     private func removeKey() {
-        try? BindingCredentials.remove()
-        hasKey = false
-        statusOK = true
-        statusMessage = String(localized: "Saved binding key removed.")
+        do {
+            try BindingCredentials.remove()
+            hasKey = BindingCredentials.exists()
+            statusOK = true
+            statusMessage = String(localized: "Saved binding key removed.")
+        } catch {
+            hasKey = BindingCredentials.exists()
+            statusOK = false
+            statusMessage = "\(error)"
+        }
     }
 
     private func authLabel(_ r: RecorderBinding.AuthResult) -> String {

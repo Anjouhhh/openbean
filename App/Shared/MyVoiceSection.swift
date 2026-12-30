@@ -53,17 +53,9 @@ struct MyVoiceSection: View {
             switch speakers.status {
             case .off:
                 EmptyView()
-            case .needsModel:
-                HStack {
-                    Text("Needs the voice model (28 MB).")
-                    Spacer()
-                    Button("Download") { Task { await speakers.models?.downloadSpeaker(wifiOnly: wifiOnly); speakers.start() } }
-                }
-            case let .downloadingModel(p):
-                ProgressView(value: p) { Text("Downloading the voice model…") }
-            case let .modelFailed(e):
-                Text("Couldn't download the voice model: \(e)").foregroundStyle(.orange)
-                Button("Try again") { Task { await speakers.models?.downloadSpeaker(wifiOnly: wifiOnly); speakers.start() } }
+            case .needsModel, .downloadingModel, .modelFailed:
+                Text("Bundled voice model is missing from this build.")
+                    .font(.caption).foregroundStyle(.orange)
             case let .learning(candidates, days):
                 Text("Learning your voice")
                 Text("It needs long Heart mode recordings from two different days, with the Heart bean clipped on.")

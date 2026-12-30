@@ -77,17 +77,81 @@ public struct BindingCredentials: Equatable, Sendable {
         return try JSONSerialization.data(withJSONObject: obj, options: opts)
     }
 
+    #if os(iOS)
+    private static var keychainService: String {
+        if let bundleId = Bundle.main.bundleIdentifier, !bundleId.isEmpty {
+            return "\(bundleId).recorder-binding"
+        }
+        return "openbean.recorder-binding"
+    }
+
+    private static let keychainAccount = "d3200-auth"
+
+    private static func keychainBaseQuery() -> [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: keychainService,
+            kSecAttrAccount as String: keychainAccount,
+            kSecAttrSynchronizable as String: false,
+        ]
+    }
+    #endif
+
     public static func load(from url: URL = defaultURL) -> BindingCredentials? {
+        #if os(iOS)
+        _ = url
+        var q = keychainBaseQuery()
+        q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var out: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess,
+              let d = out as? Data else { return nil }
+        return parseJSON(d)
+        #else
         guard let d = try? Data(contentsOf: url) else { return nil }
         return parseJSON(d)
+        #endif
     }
 
     public static func exists(at url: URL = defaultURL) -> Bool {
+        #if os(iOS)
+        _ = url
+        return load() != nil
+        #else
         FileManager.default.fileExists(atPath: url.path)
+        #endif
     }
 
-    /// Writes owner-only (`0o600`) JSON credentials. Refuses to overwrite an existing file unless `overwrite: true`.
+    /// Writes binding credentials. On iOS, stores only in the non-synchronizable device-only Keychain
+    /// (accessible after first unlock for background BLE) with no disk fallback.
+    /// On other platforms, writes owner-only (`0o600`) JSON credentials.
+    /// Refuses to overwrite existing credentials unless `overwrite: true`.
     public func save(to url: URL = defaultURL, overwrite: Bool = false) throws {
+        #if os(iOS)
+        _ = url
+        let json = try encodedJSON()
+        var addQuery = Self.keychainBaseQuery()
+        addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        addQuery[kSecValueData as String] = json
+        let status = SecItemAdd(addQuery as CFDictionary, nil)
+        if status == errSecDuplicateItem {
+            guard overwrite else {
+                throw RecorderBindingError.alreadyExists("Keychain")
+            }
+            let updateAttrs: [String: Any] = [
+                kSecValueData as String: json,
+                kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+            ]
+            let updateStatus = SecItemUpdate(Self.keychainBaseQuery() as CFDictionary, updateAttrs as CFDictionary)
+            guard updateStatus == errSecSuccess else {
+                throw LinkError.missing("could not update binding credentials in Keychain (\(updateStatus))")
+            }
+            return
+        }
+        guard status == errSecSuccess else {
+            throw LinkError.missing("could not save binding credentials in Keychain (\(status))")
+        }
+        #else
         if !overwrite, FileManager.default.fileExists(atPath: url.path) {
             throw RecorderBindingError.alreadyExists(url.path)
         }
@@ -99,11 +163,22 @@ public struct BindingCredentials: Equatable, Sendable {
         guard FileManager.default.createFile(atPath: url.path, contents: json, attributes: [.posixPermissions: 0o600]) else {
             throw LinkError.missing("could not write \(url.path)")
         }
+        #endif
     }
 
     public static func remove(at url: URL = defaultURL) throws {
+        #if os(iOS)
+        _ = url
+        var q = keychainBaseQuery()
+        q[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
+        let status = SecItemDelete(q as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw LinkError.missing("could not remove binding credentials from Keychain (\(status))")
+        }
+        #else
         guard FileManager.default.fileExists(atPath: url.path) else { return }
         try FileManager.default.removeItem(at: url)
+        #endif
     }
 }
 

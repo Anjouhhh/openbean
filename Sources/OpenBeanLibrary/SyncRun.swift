@@ -69,7 +69,8 @@ public struct SyncRun: Equatable, Sendable {
         public var deletesFromRecorder: Bool
         public var audioRetention: AudioRetention
 
-        public init(autoTranscribe: Bool = true, writesDiary: Bool = true, deletesFromRecorder: Bool = true,
+        public init(autoTranscribe: Bool = true, writesDiary: Bool = true,
+                    deletesFromRecorder: Bool = ModeDefaults.heartDeleteFromRecorderDefault,
                     audioRetention: AudioRetention = .default) {
             self.autoTranscribe = autoTranscribe
             self.writesDiary = writesDiary

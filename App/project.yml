@@ -1,9 +1,9 @@
-# Xcode 工程由 XcodeGen 生成：cd App && xcodegen generate
+# Independent iPhone-only XcodeGen spec for OpenBean Private.
+# Replaces upstream App/project.yml on a pinned temporary checkout.
 name: OpenBean
 options:
-  bundleIdPrefix: dev.openbean
+  bundleIdPrefix: dev.openbean.privacy
   deploymentTarget:
-    macOS: "26.0"
     iOS: "26.0"
   createIntermediateGroups: true
   developmentLanguage: en
@@ -11,138 +11,40 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.7.4"
-    # 构建号：Sparkle 按它比新旧。每次发布加 1（0.2.0 是 1），只增不减；bin/release 会拦下 appcast 里已有的构建号
-    CURRENT_PROJECT_VERSION: "12"
+    CURRENT_PROJECT_VERSION: "9"
     SWIFT_EMIT_LOC_STRINGS: true
     LOCALIZATION_PREFERS_STRING_CATALOGS: true
-    # 本机自签名证书（Scripts/make-signing-cert.sh）：重新编译后系统权限不会失效
-    CODE_SIGN_STYLE: Manual
-    CODE_SIGN_IDENTITY: "openbean local signing"
-    DEVELOPMENT_TEAM: ""
-    ENABLE_HARDENED_RUNTIME: NO
-    ARCHS: arm64
 packages:
   openbean:
     path: ..
-  # 自动更新（Sparkle 2）。generate_keys / sign_update 在编译后的 SourcePackages/artifacts/sparkle/Sparkle/bin/
-  Sparkle:
-    url: https://github.com/sparkle-project/Sparkle
-    from: 2.10.1
 targets:
-  OpenBean:
-    type: application
-    platform: macOS
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.openbean.app
-        PRODUCT_NAME: OpenBean
-        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks"
-        LIBRARY_SEARCH_PATHS: "$(inherited) $(SRCROOT)/../Vendor/sherpa-onnx/lib"
-    sources:
-      - path: OpenBean
-      # 和 iOS 版共用的 App 逻辑（录音库、同步、转写、摘要、日记、设备连接、设置）
-      - path: Shared
-    dependencies:
-      - package: openbean
-        product: OpenBeanKit
-      - package: openbean
-        product: OpenBeanVoice
-      # 「今天」的分天函数（DayBoundary），和以后的日记共用
-      - package: openbean
-        product: OpenBeanLibrary
-      # 二进制 xcframework，Xcode 自动拷进 Frameworks 并签名（写 embed: true 反而找不到 Sparkle-product）
-      - package: Sparkle
-      - target: OpenBeanMicDriver
-        embed: false
-        link: false
-      - framework: ../Vendor/sherpa-onnx/lib/libsherpa-onnx-c-api.dylib
-        embed: true
-        codeSign: true
-      - framework: ../Vendor/sherpa-onnx/lib/libonnxruntime.dylib
-        embed: true
-        codeSign: true
-    postBuildScripts:
-      - name: Embed OpenBeanMic.driver
-        script: |
-          DEST="${TARGET_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/Library/Audio"
-          mkdir -p "$DEST"
-          rm -rf "$DEST/OpenBeanMic.driver"
-          ditto "${BUILT_PRODUCTS_DIR}/OpenBeanMic.driver" "$DEST/OpenBeanMic.driver"
-        basedOnDependencyAnalysis: false
-    info:
-      path: OpenBean/Info.plist
-      properties:
-        CFBundleDisplayName: OpenBean
-        CFBundleShortVersionString: $(MARKETING_VERSION)
-        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        CFBundleDevelopmentRegion: en
-        CFBundleLocalizations: [en, zh-Hans]
-        LSMinimumSystemVersion: "26.0"
-        LSUIElement: true
-        LSApplicationCategoryType: public.app-category.productivity
-        NSBluetoothAlwaysUsageDescription: OpenBean connects to your wearable recorder over Bluetooth to use it as a microphone and sync recordings.
-        NSSpeechRecognitionUsageDescription: OpenBean transcribes your speech on this Mac, offline.
-        # openbean://dictate/toggle|start|stop、openbean://sync、openbean://open（快捷指令、Raycast 可用）
-        CFBundleURLTypes:
-          - CFBundleURLName: dev.openbean.app
-            CFBundleURLSchemes: [openbean]
-        # 自动更新（Sparkle）：订阅源是仓库 master 上的 appcast.xml，由 bin/release 写入
-        SUFeedURL: https://raw.githubusercontent.com/imraywang/openbean/master/appcast.xml
-        # EdDSA 公钥；私钥在发布者登录钥匙串里（generate_keys 生成），见 bin/release 开头
-        SUPublicEDKey: BjLS2mK2S8UTBjerLJvUbUGQdToKi3/ffYsX/LQp0Kc=
-        # 默认就在后台每天检查一次，不再弹「要不要自动检查」的询问
-        SUEnableAutomaticChecks: true
-        SUScheduledCheckInterval: 86400
-
-  # 原生虚拟麦克风驱动（CoreAudio AudioServerPlugIn）：纯 C 编出 OpenBeanMic.driver，
-  # 放进 OpenBean.app/Contents/Library/Audio/，用户按需一键安装到 /Library/Audio/Plug-Ins/HAL/。
-  OpenBeanMicDriver:
-    type: bundle
-    platform: macOS
-    settings:
-      base:
-        PRODUCT_NAME: OpenBeanMicDriver
-        WRAPPER_NAME: OpenBeanMic.driver
-        WRAPPER_EXTENSION: driver
-        PRODUCT_BUNDLE_IDENTIFIER: dev.openbean.mic.driver
-        INFOPLIST_FILE: OpenBeanMicDriver/Info.plist
-        GENERATE_INFOPLIST_FILE: NO
-        SKIP_INSTALL: YES
-        CLANG_ENABLE_MODULES: NO
-        GCC_C_LANGUAGE_STANDARD: c11
-        GCC_WARN_ABOUT_RETURN_TYPE: YES
-        ARCHS: arm64
-        ENABLE_HARDENED_RUNTIME: NO
-    sources:
-      - path: OpenBeanMicDriver/OpenBeanMicDriver.c
-    dependencies:
-      - sdk: CoreFoundation.framework
-
-  # iOS 版（OpenBean for iPhone）：录音库、心力模式、录音豆连接和同步、摘要。没有语音输入、MCP、自动更新、菜单栏。
-  # 编译：bin/build-ios（模拟器）、bin/build-ios device（真机）
   OpenBeanMobile:
     type: application
     platform: iOS
     deploymentTarget: "26.0"
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.upthos.openbean
+        PRODUCT_BUNDLE_IDENTIFIER: dev.openbean.privacy.ios
         PRODUCT_NAME: OpenBean
-        # iOS 版自己的构建号（版本号沿用上面的 MARKETING_VERSION）
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) OPENBEAN_BLE_ONLY"
         CURRENT_PROJECT_VERSION: "9"
         TARGETED_DEVICE_FAMILY: "1"
-        # 真机用 UPTHOS LLC 的自动签名；模拟器不签名也能装
-        CODE_SIGN_STYLE: Automatic
-        CODE_SIGN_IDENTITY: "Apple Development"
-        DEVELOPMENT_TEAM: ZHPS34Z8M9
-        PROVISIONING_PROFILE_SPECIFIER: "$(OPENBEAN_IOS_APP_PROFILE)"
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGN_IDENTITY: ""
+        DEVELOPMENT_TEAM: ""
         ARCHS: "$(ARCHS_STANDARD)"
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     sources:
       - path: Mobile
+        excludes:
+          - OpenBeanMobile.entitlements
       - path: Shared
+      - path: Models
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: openbean
         product: OpenBeanKit
@@ -152,22 +54,14 @@ targets:
         product: OpenBeanLibrary
       - target: OpenBeanLiveActivity
         embed: true
-      # sherpa-onnx 和 onnxruntime 的 iOS 静态 xcframework（Scripts/fetch-deps.sh --ios），静态链接进 App，不用嵌入
       - framework: ../Vendor/sherpa-onnx-ios/sherpa-onnx.xcframework
         embed: false
       - framework: ../Vendor/sherpa-onnx-ios/onnxruntime.xcframework
         embed: false
-    # Wi‑Fi 同步：加入录音豆自己的热点（NEHotspotConfiguration），读当前 Wi‑Fi 名写日志（NEHotspotNetwork.fetchCurrent）。
-    # 自动签名（-allowProvisioningUpdates）会在 App ID 上打开这两项能力。见 App/Mobile/WifiHotspot.swift
-    entitlements:
-      path: Mobile/OpenBeanMobile.entitlements
-      properties:
-        com.apple.developer.networking.HotspotConfiguration: true
-        com.apple.developer.networking.wifi-info: true
     info:
       path: Mobile/Info.plist
       properties:
-        CFBundleDisplayName: OpenBean
+        CFBundleDisplayName: OpenBean Private
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: en
@@ -176,18 +70,12 @@ targets:
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIApplicationSupportsIndirectInputEvents: true
-        NSBluetoothAlwaysUsageDescription: OpenBean connects to your wearable recorder over Bluetooth to sync recordings to this iPhone, including in the background when placed back in its case.
-        NSSpeechRecognitionUsageDescription: OpenBean uses Speech Recognition only when you open Live Captions to preview your active recording in real time.
+        NSBluetoothAlwaysUsageDescription: OpenBean Private connects to your wearable recorder over Bluetooth to sync recordings to this iPhone, including in the background when placed back in its case.
+        NSSpeechRecognitionUsageDescription: OpenBean Private uses Speech Recognition only when you open Live Captions to preview your active recording in real time.
         NSSupportsLiveActivities: true
-        # 后台：蓝牙连接常驻（放回盒子时在后台同步）；下完以后的转写、切段、写日记放进后台处理任务。见 App/Mobile/BackgroundSync.swift
-        # audio：录音详情页的播放在锁屏、切到别的 App 时接着放（App/Mobile/Playback.swift）
         UIBackgroundModes: [bluetooth-central, audio, processing]
-        BGTaskSchedulerPermittedIdentifiers: [com.upthos.openbean.process]
+        BGTaskSchedulerPermittedIdentifiers: [dev.openbean.privacy.ios.process]
         ITSAppUsesNonExemptEncryption: false
-        # 大模型服务可以是局域网里的 http 地址（如另一台电脑上的本机模型）
-        NSAppTransportSecurity:
-          NSAllowsLocalNetworking: true
-        NSLocalNetworkUsageDescription: OpenBean connects to your recorder over its own Wi‑Fi to sync recordings faster, and to the LLM service you set in Settings when it runs on your local network.
 
   OpenBeanLiveActivity:
     type: app-extension
@@ -195,14 +83,15 @@ targets:
     deploymentTarget: "26.0"
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.upthos.openbean.live-activity
+        PRODUCT_BUNDLE_IDENTIFIER: dev.openbean.privacy.ios.live-activity
         PRODUCT_NAME: OpenBeanLiveActivity
         CURRENT_PROJECT_VERSION: "9"
         TARGETED_DEVICE_FAMILY: "1"
-        CODE_SIGN_STYLE: Automatic
-        CODE_SIGN_IDENTITY: "Apple Development"
-        DEVELOPMENT_TEAM: ZHPS34Z8M9
-        PROVISIONING_PROFILE_SPECIFIER: "$(OPENBEAN_IOS_EXT_PROFILE)"
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGN_IDENTITY: ""
+        DEVELOPMENT_TEAM: ""
         ARCHS: "$(ARCHS_STANDARD)"
         SKIP_INSTALL: YES
     sources:
@@ -214,8 +103,15 @@ targets:
     info:
       path: LiveActivity/Info.plist
       properties:
-        CFBundleDisplayName: OpenBean Live Activity
+        CFBundleDisplayName: OpenBean Private Live Activity
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+schemes:
+  OpenBeanMobile:
+    build:
+      targets:
+        OpenBeanMobile: all
+    run:
+      config: Release

@@ -39,9 +39,9 @@ struct HeartSettingsView: View {
                     serviceRow
                     Button("Change in Settings") { MobileRouter.shared.showSettingsSheet = true }
                 } header: {
-                    Text("LLM service")
+                    Text("On-device AI")
                 } footer: {
-                    Text("Recordings are still synced and transcribed without it; the diary and conversation summaries are written once it's reachable.")
+                    Text("Recordings are still synced over Bluetooth and transcribed offline without it; the diary and conversation summaries run when Apple Intelligence is enabled.")
                 }
 
                 Section {
@@ -88,7 +88,7 @@ struct HeartSettingsView: View {
                     Text("Transcripts, summaries and the diary are kept. Applies to recordings synced in Heart mode.")
                 }
 
-                MyVoiceSection(speakers: model.library.speakers, wifiOnly: settings.modelWifiOnly)
+                MyVoiceSection(speakers: model.library.speakers)
 
                 Section {
                     notificationRow
@@ -105,7 +105,7 @@ struct HeartSettingsView: View {
         .tint(BeanTheme.accent)
         .navigationTitle("Heart mode")
         .sheet(isPresented: $showIntro) { HeartIntroSheet(model: model, step: 0) }
-        .task(id: settings.polishEndpoint) { await check() }
+        .task(id: settings.llmChoiceStored) { await check() }
         .task(id: phase) { await readNotifications() }
     }
 
@@ -119,14 +119,13 @@ struct HeartSettingsView: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             if checking {
                 ProgressView().controlSize(.small)
-                Text("Checking the LLM service…").foregroundStyle(.secondary)
+                Text("Checking Apple Intelligence…").foregroundStyle(.secondary)
             } else if let status {
                 Circle().fill(status == .ok ? Color.green : .orange).frame(width: 8, height: 8)
                 VStack(alignment: .leading, spacing: 2) {
                     switch status {
-                    case .ok: Text("LLM service connected")
-                    case .unauthorized: Text("The LLM service rejected the API key")
-                    case .unreachable: Text("The LLM service is not reachable")
+                    case .ok: Text("Apple on-device model ready")
+                    case .unauthorized, .unreachable: Text("Apple Intelligence unavailable")
                     }
                     Text(model.settings.llmDisclosure.sentence).font(.caption).foregroundStyle(.secondary)
                 }

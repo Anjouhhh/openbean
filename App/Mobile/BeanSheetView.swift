@@ -7,17 +7,15 @@ import UIKit
 
 /// Sculpted Hardware & Sync Sheet:
 /// Presents the physical Bean & Charging Case with live state, remote Record/Stop,
-/// battery gauges, storage meter, BLE/Wi-Fi fast sync, and 03.6x binding key access.
+/// battery gauges, storage meter, Bluetooth sync, and 03.6x binding key access.
 struct BeanSheetView: View {
     let model: MobileModel
     var isPresentedAsSheet = true
     @Environment(\.dismiss) private var dismiss
     @State private var confirmForget = false
-    @State private var confirmWifi: Bool?
     @State private var showBinding = false
     @State private var showFindBean = false
     @State private var hapticCount = 0
-    @Bindable private var router = MobileRouter.shared
 
     private var device: DeviceController { model.device }
     private var library: LibraryStore { model.library }
@@ -33,9 +31,9 @@ struct BeanSheetView: View {
     }
 
     private var isActivelySyncing: Bool {
-        if library.syncRunning || library.wifiRunning { return true }
+        if library.syncRunning { return true }
         switch library.sync {
-        case .downloading, .wifi, .listing: return true
+        case .downloading, .listing: return true
         default: return false
         }
     }
@@ -77,26 +75,8 @@ struct BeanSheetView: View {
                 FindBeanView(model: model)
                     .presentationDragIndicator(.visible)
             }
-            .onAppear {
-                if router.promptWifiSync {
-                    router.promptWifiSync = false
-                    confirmWifi = false
-                }
-            }
             .refreshable { await device.refreshInfo() }
             .sensoryFeedback(.impact(weight: .medium), trigger: hapticCount)
-            .alert("Sync over Wi‑Fi?", isPresented: Binding(get: { confirmWifi != nil }, set: { if !$0 { confirmWifi = nil } }),
-                   presenting: confirmWifi) { switching in
-                Button(switching ? "Switch to Wi‑Fi" : "Sync over Wi‑Fi") {
-                    Task {
-                        if switching { await library.switchToWifi() }
-                        else { await library.syncViaWifi(ids: pending.map(\.id)) }
-                    }
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: { _ in
-                Text(DeviceTab.wifiExplanation(seconds: library.pendingWifiSeconds ?? SyncPolicy.wifiOverhead, heart: heart))
-            }
             .confirmationDialog(DeviceWord.pick(heart, "Forget this Heart bean?", "Forget this recorder?"), isPresented: $confirmForget) {
                 Button("Forget", role: .destructive) { device.forget() }
             } message: {
@@ -216,7 +196,7 @@ struct BeanSheetView: View {
             return device.state == .connecting ? String(localized: "Connecting…") : String(localized: "Looking for your bean…")
         }
         if device.isRecording { return String(localized: "Recording now") }
-        if isActivelySyncing { return library.wifiRunning ? String(localized: "Fast syncing over Wi‑Fi") : String(localized: "Syncing from case") }
+        if isActivelySyncing { return String(localized: "Syncing from case") }
         if device.isInCase == true { return String(localized: "Resting in charging case") }
         return String(localized: "On you · Ready to capture")
     }
@@ -334,10 +314,6 @@ struct BeanSheetView: View {
                         Text("Firmware \(info.firmware)")
                         Text("·")
                         Text("Case \(info.caseFirmware)")
-                        if !info.wifiFirmware.isEmpty {
-                            Text("·")
-                            Text("Wi‑Fi \(info.wifiFirmware)")
-                        }
                     }
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(BeanTheme.inkTertiary)
@@ -478,51 +454,27 @@ struct BeanSheetView: View {
                                     .font(.caption.monospacedDigit()).foregroundStyle(BeanTheme.inkSecondary)
                             }
                             ProgressView(value: f).tint(BeanTheme.slate)
-                            if let wifi = library.pendingWifiSeconds,
-                               WifiAdvice.suggest(bluetoothSeconds: library.syncSecondsLeft, wifiSeconds: wifi) {
-                                Button { confirmWifi = true } label: {
-                                    Label("Switch to Wi‑Fi (~\(DeviceTab.minutes(wifi)))", systemImage: "wifi")
-                                        .font(.caption.weight(.semibold))
-                                }
-                                .buttonStyle(.glass)
-                                .controlSize(.small)
-                            }
                         }
-                    } else if case let .wifi(msg) = library.sync {
-                        Label(msg, systemImage: "wifi").font(.subheadline)
                     } else if case let .failed(why) = library.sync {
                         Label(why, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(BeanTheme.signal)
                     }
 
-                    HStack(spacing: 10) {
-                        Button {
-                            Task { await library.syncAll() }
-                        } label: {
-                            Label("Bluetooth", systemImage: "arrow.triangle.2.circlepath")
-                                .font(.subheadline.weight(.medium))
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.glass)
-                        .disabled(!device.isReady || isActivelySyncing || pending.isEmpty)
-
-                        Button {
-                            confirmWifi = false
-                        } label: {
-                            Label("Fast Wi‑Fi", systemImage: "wifi")
-                                .font(.subheadline.weight(.medium))
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.glass)
-                        .disabled(!device.isReady || isActivelySyncing || pending.isEmpty)
+                    Button {
+                        Task { await library.syncAll() }
+                    } label: {
+                        Label("Sync over Bluetooth", systemImage: "arrow.triangle.2.circlepath")
+                            .font(.subheadline.weight(.medium))
+                            .frame(maxWidth: .infinity)
                     }
+                    .buttonStyle(.glass)
+                    .disabled(!device.isReady || isActivelySyncing || pending.isEmpty)
 
                     if let bt = library.pendingSyncSeconds, !pending.isEmpty {
-                        let wifiText = library.pendingWifiSeconds.map { String(localized: " · ~\(DeviceTab.minutes($0)) over Wi‑Fi") } ?? ""
-                        Text("Estimated ~\(DeviceTab.minutes(bt)) over Bluetooth\(wifiText).")
+                        Text("Estimated ~\(DeviceTab.minutes(bt)) over Bluetooth.")
                             .font(.caption)
                             .foregroundStyle(BeanTheme.inkSecondary)
                     } else {
-                        Text("Sync starts automatically whenever you place the bean back in its charging case.")
+                        Text("Sync starts automatically over Bluetooth whenever you place the bean back in its charging case.")
                             .font(.caption)
                             .foregroundStyle(BeanTheme.inkSecondary)
                     }
@@ -603,20 +555,6 @@ struct BeanSheetView: View {
                         .padding(.horizontal, 16)
                         .padding(.vertical, 14)
                         .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-
-                    Divider().padding(.leading, 48)
-
-                    NavigationLink { LogView() } label: {
-                        HStack {
-                            Label("Connection log", systemImage: "doc.text.magnifyingglass")
-                                .foregroundStyle(BeanTheme.ink)
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(BeanTheme.inkTertiary)
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 14)
                     }
                     .buttonStyle(.plain)
 

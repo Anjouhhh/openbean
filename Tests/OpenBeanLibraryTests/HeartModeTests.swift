@@ -8,7 +8,7 @@ final class HeartModeTests: XCTestCase {
 
     func testFreshInstallSeesIntroAfterOnboardingWithDefaults() {
         XCTAssertEqual(HeartIntro.decide(storedHeartMode: nil, introSeen: false, onboardingDone: false, legacyDailyDiary: false),
-                       .show(.afterOnboarding, HeartIntro.Prefill(deleteFromRecorder: true, audioRetention: .sevenDays, hadDailyDiary: false)))
+                       .show(.afterOnboarding, HeartIntro.Prefill(deleteFromRecorder: false, audioRetention: .forever, hadDailyDiary: false)))
     }
 
     func testExistingUserSeesIntroAtLaunch() {
@@ -18,7 +18,7 @@ final class HeartModeTests: XCTestCase {
 
     func testDiaryUserSeesIntroPrefilledButNothingTurnsOn() throws {
         XCTAssertEqual(HeartIntro.decide(storedHeartMode: nil, introSeen: false, onboardingDone: true, legacyDailyDiary: true),
-                       .show(.atLaunch, HeartIntro.Prefill(deleteFromRecorder: true, audioRetention: .sevenDays, hadDailyDiary: true)))
+                       .show(.atLaunch, HeartIntro.Prefill(deleteFromRecorder: false, audioRetention: .forever, hadDailyDiary: true)))
         let name = "openbean-test-\(UUID().uuidString)"
         let d = try XCTUnwrap(UserDefaults(suiteName: name))
         defer { d.removePersistentDomain(forName: name) }
@@ -61,10 +61,10 @@ final class HeartModeTests: XCTestCase {
         defer { d.removePersistentDomain(forName: name) }
         let m = ModeDefaults(defaults: d)
         XCTAssertEqual(m, ModeDefaults(heartMode: false))
-        XCTAssertTrue(m.heartDeleteFromRecorder)
+        XCTAssertFalse(m.heartDeleteFromRecorder)
         XCTAssertFalse(m.heartRecordingNotes)
         XCTAssertFalse(m.heartAgentTranscripts)
-        XCTAssertEqual(m.heartAudioRetention, .sevenDays)
+        XCTAssertEqual(m.heartAudioRetention, .forever)
     }
 
     // MARK: 随模式变的取值
@@ -90,8 +90,8 @@ final class HeartModeTests: XCTestCase {
         XCTAssertTrue(m.writesDiary)
         XCTAssertFalse(m.writesRecordingNotes, "心力模式默认只写日记，普通模式的笔记开关不算")
         XCTAssertEqual(m.sourceForSync, .heart)
-        XCTAssertTrue(m.deletesFromRecorderAfterSync)
-        XCTAssertEqual(m.audioRetention, .sevenDays)
+        XCTAssertFalse(m.deletesFromRecorderAfterSync, "Deleting from the recorder is opt-in")
+        XCTAssertEqual(m.audioRetention, .forever, "Local audio is kept unless the user picks a limit")
         XCTAssertTrue(m.callsDeviceHeartBean)
     }
 
@@ -166,7 +166,7 @@ final class HeartModeTests: XCTestCase {
 
     // MARK: 同步后自动从设备删除（前置条件）
 
-    private func cleanup(mode: ModeDefaults = ModeDefaults(heartMode: true), source: RecordingSource = .heart,
+    private func cleanup(mode: ModeDefaults = ModeDefaults(heartMode: true, heartDeleteFromRecorder: true), source: RecordingSource = .heart,
                          thisSync: Bool = true, complete: Bool = true, transcript: Bool = true) -> RecorderCleanupPolicy.Refusal? {
         RecorderCleanupPolicy.check(mode: mode, source: source, downloadedThisSync: thisSync,
                                     downloadComplete: complete, transcriptExists: transcript)
@@ -177,6 +177,7 @@ final class HeartModeTests: XCTestCase {
     }
 
     func testCleanupRefusals() {
+        XCTAssertEqual(cleanup(mode: ModeDefaults(heartMode: true)), .settingOff, "Off by default")
         XCTAssertEqual(cleanup(mode: ModeDefaults(heartMode: false)), .settingOff)
         XCTAssertEqual(cleanup(mode: ModeDefaults(heartMode: true, heartDeleteFromRecorder: false)), .settingOff)
         XCTAssertEqual(cleanup(source: .normal), .notHeartSource)

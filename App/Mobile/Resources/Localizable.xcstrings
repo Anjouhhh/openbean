@@ -722,6 +722,26 @@
         }
       }
     },
+    "Apple Intelligence is not available on this Mac.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台 Mac 上无法使用 Apple Intelligence。"
+          }
+        }
+      }
+    },
+    "Apple Intelligence is not available on this iPhone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台 iPhone 上无法使用 Apple Intelligence。"
+          }
+        }
+      }
+    },
     "Apple Intelligence is off": {
       "localizations": {
         "zh-Hans": {
@@ -738,6 +758,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Apple 智能的模型还在准备中。请让 iPhone 连着 Wi‑Fi 并充电，稍后再试。"
+          }
+        }
+      }
+    },
+    "Apple Intelligence is unavailable on this iPhone. Automatic tasks stay local; to use an external service, open a transcribed recording, choose Organize with My AI, review the text, and explicitly confirm sending.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台 iPhone 暂不可用 Apple Intelligence。自动任务均留在本地；如需使用外部服务，可打开已转写录音，点「用我的 AI 整理」，核对文本并明确确认后再发送。"
+          }
+        }
+      }
+    },
+    "Apple Intelligence is unavailable; the diary is written once it's ready.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence 暂不可用，就绪后再补写日记。"
+          }
+        }
+      }
+    },
+    "Apple Intelligence isn't available right now, so the diary was skipped.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence 当前不可用，这次跳过了日记。"
+          }
+        }
+      }
+    },
+    "Apple Intelligence unavailable": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence 不可用"
           }
         }
       }
@@ -762,12 +822,42 @@
         }
       }
     },
+    "Apple on-device model ready": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple 端侧模型已就绪"
+          }
+        }
+      }
+    },
+    "Apple on-device summaries": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple 端侧摘要"
+          }
+        }
+      }
+    },
     "Apple's on-device model needs iOS 26 or later.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "苹果端侧模型需要 iOS 26 或更高版本。"
+          }
+        }
+      }
+    },
+    "As soon as it rests in the case, recordings sync over Bluetooth, transcribe offline on iPhone, and turn into today's diary.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "放回充电盒后，录音会自动经蓝牙同步、在 iPhone 上离线转写，并整理成今天的日记。"
           }
         }
       }
@@ -962,6 +1052,66 @@
         }
       }
     },
+    "Automatic on-device summaries are turned off and nothing is sent automatically. To use an external service, open a transcribed recording, choose Organize with My AI, review the text, and explicitly confirm sending.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端侧自动摘要已关闭，不会自动向外发送内容。如需使用外部服务，可打开已转写录音，点「用我的 AI 整理」，核对文本并明确确认后再发送。"
+          }
+        }
+      }
+    },
+    "Automatic summaries and the diary stay on this iPhone using Apple's on-device model. To use an external service, open a transcribed recording, choose Organize with My AI, review the text, and explicitly confirm sending.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动摘要和日记使用 Apple 端侧模型留在这台 iPhone 本地。如需使用外部服务，可打开已转写录音，点「用我的 AI 整理」，核对文本并明确确认后再发送。"
+          }
+        }
+      }
+    },
+    "Automatic summaries are written by Apple Intelligence on this Mac. Nothing is sent automatically.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动摘要由这台 Mac 上的 Apple Intelligence 生成，不会自动向外发送内容。"
+          }
+        }
+      }
+    },
+    "Automatic sync, offline transcription, and on-device summaries stay on this iPhone. Nothing is sent anywhere unless you explicitly choose to send a transcript.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动同步、离线转写与端侧摘要都会留在这台 iPhone 本地。除非你主动确认发送转写文本，否则不会向任何外部发送数据。"
+          }
+        }
+      }
+    },
+    "Automatic sync, transcription, and on-device summaries stay on this iPhone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动同步、离线转写与端侧摘要都会留在这台 iPhone 本地。"
+          }
+        }
+      }
+    },
+    "Automatic tasks stay local. To use your own HTTPS AI service, open a transcribed recording, choose Organize with My AI, review the text, and explicitly confirm sending. Audio is never sent.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有自动任务均留在本地。如需使用自选的 HTTPS AI 服务，可打开已转写录音，点「用我的 AI 整理」，核对文本并明确确认后再发送；音频不会被发送。"
+          }
+        }
+      }
+    },
     "Automatically send each synced recording + metadata to your own webhook.": {
       "localizations": {
         "zh-Hans": {
@@ -1122,6 +1272,56 @@
         }
       }
     },
+    "Bundled": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已内置"
+          }
+        }
+      }
+    },
+    "Bundled SenseVoice and speaker models run completely offline on this iPhone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内置的 SenseVoice 与声纹模型完全在这台 iPhone 上离线运行。"
+          }
+        }
+      }
+    },
+    "Bundled offline model (~240 MB) · Mandarin, English, Cantonese, Japanese & Korean": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内置离线模型（约 240 MB）· 支持普通话、英语、粤语、日语和韩语"
+          }
+        }
+      }
+    },
+    "Bundled speech model is missing from this build.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此安装包缺少内置语音识别模型。"
+          }
+        }
+      }
+    },
+    "Bundled voice model is missing from this build.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此安装包缺少内置声纹模型。"
+          }
+        }
+      }
+    },
     "Can't find this server. Check the address.": {
       "localizations": {
         "zh-Hans": {
@@ -1258,6 +1458,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "就在附近，请看看衣领、口袋或手边桌面。"
+          }
+        }
+      }
+    },
+    "Checking Apple Intelligence…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在检查 Apple Intelligence…"
           }
         }
       }
@@ -1768,6 +1978,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "复制成稿"
+          }
+        }
+      }
+    },
+    "Copy transcript for AI": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制转写给 AI"
           }
         }
       }
@@ -2408,6 +2628,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "预计蓝牙约 %@%@。"
+          }
+        }
+      }
+    },
+    "Estimated ~%@ over Bluetooth.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "经蓝牙预计约 %@。"
           }
         }
       }
@@ -3472,6 +3702,16 @@
         }
       }
     },
+    "Local by default": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认全部本地处理"
+          }
+        }
+      }
+    },
     "Log": {
       "localizations": {
         "zh-Hans": {
@@ -3608,6 +3848,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "常被听成"
+          }
+        }
+      }
+    },
+    "Missing": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "缺失"
           }
         }
       }
@@ -3822,6 +4072,16 @@
         }
       }
     },
+    "No summary yet. Summaries are written on this iPhone using Apple Intelligence.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有摘要。摘要会在这台 iPhone 上通过 Apple Intelligence 本地生成。"
+          }
+        }
+      }
+    },
     "No summary yet. Summaries use the LLM service set in Settings; the transcript is sent to it.": {
       "localizations": {
         "zh-Hans": {
@@ -3878,6 +4138,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "普通"
+          }
+        }
+      }
+    },
+    "Not bundled in this offline build": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此离线版本未内置该模型"
           }
         }
       }
@@ -4112,6 +4382,16 @@
         }
       }
     },
+    "Offline speech recognition ready": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "离线语音识别已就绪"
+          }
+        }
+      }
+    },
     "On": {
       "localizations": {
         "zh-Hans": {
@@ -4182,12 +4462,62 @@
         }
       }
     },
+    "On-device AI": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端侧 AI"
+          }
+        }
+      }
+    },
+    "On-device model error: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端侧模型出错：%@"
+          }
+        }
+      }
+    },
     "On-device model unavailable": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "端侧模型不可用"
+          }
+        }
+      }
+    },
+    "On-device summaries are unavailable or turned off. Check Settings → Model for summaries.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端侧摘要不可用或已关闭，请在「设置 → 整理用的模型」中查看。"
+          }
+        }
+      }
+    },
+    "On-device summaries unavailable": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端侧摘要不可用"
+          }
+        }
+      }
+    },
+    "On-device transcription · %lld%%": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本机转写 · %lld%%"
           }
         }
       }
@@ -4292,6 +4622,16 @@
         }
       }
     },
+    "OpenBean is open source. Automatic sync, transcription, and on-device summaries stay local; external AI only sends transcript text after you review and confirm in Organize with My AI.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenBean 是开源软件。自动同步、离线转写和端侧摘要均留在本地；外部 AI 仅在你通过「用我的 AI 整理」核对并明确确认后才发送转写文本。"
+          }
+        }
+      }
+    },
     "OpenBean is recording. Double-tap the bean to drop a mark, or press the button again to stop.": {
       "localizations": {
         "zh-Hans": {
@@ -4362,6 +4702,16 @@
         }
       }
     },
+    "OpenBean still syncs over Bluetooth and transcribes offline with bundled models. To use an external service, open a transcribed recording, choose Organize with My AI, review the text, and explicitly confirm sending.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenBean 仍会经蓝牙同步并使用内置模型离线转写。如需使用外部服务，可打开已转写录音，点「用我的 AI 整理」，核对文本并明确确认后再发送。"
+          }
+        }
+      }
+    },
     "OpenBean won't be able to sync a 03.5x / 03.6x recorder until you import or bind a key again.": {
       "localizations": {
         "zh-Hans": {
@@ -4372,12 +4722,32 @@
         }
       }
     },
+    "Optional manual AI": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可选手动 AI 整理"
+          }
+        }
+      }
+    },
     "Optional. Whenever a transcript has one of these, it becomes the term. Chinese must match exactly; English ignores case, spaces and hyphens.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "可选。转写里出现这些写法时，都改成上面的词条。中文要一字不差；英文不分大小写，空格和连字符可有可无。"
+          }
+        }
+      }
+    },
+    "Optionally clears synced recordings off the Heart bean once verified on this iPhone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 iPhone 校验完整后，可按需自动清理心力豆上已同步的录音。"
           }
         }
       }
@@ -4728,6 +5098,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "私密、免费、开箱即用，无需 API Key。"
+          }
+        }
+      }
+    },
+    "Private, free, and instant. Works offline on this iPhone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "私密、免费、即开即用，完全在这台 iPhone 上离线运行。"
           }
         }
       }
@@ -5092,6 +5472,16 @@
         }
       }
     },
+    "Recording, Bluetooth sync, and offline transcription work without Apple Intelligence. You can also open a transcribed recording and choose Organize with My AI to review and explicitly send text to your selected service.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "即使没有 Apple Intelligence，录音、蓝牙同步与离线转写也能正常使用。你也可以打开已转写录音，点「用我的 AI 整理」，核对文本并明确确认后发送到自选服务。"
+          }
+        }
+      }
+    },
     "Recordings": {
       "localizations": {
         "zh-Hans": {
@@ -5118,6 +5508,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "没有它也照样同步和转写；连得上以后再写日记和段摘要。"
+          }
+        }
+      }
+    },
+    "Recordings are still synced over Bluetooth and transcribed offline even when Apple Intelligence is off.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "即使关闭 Apple Intelligence，录音仍会经蓝牙同步并在本机离线转写。"
+          }
+        }
+      }
+    },
+    "Recordings are still synced over Bluetooth and transcribed offline without it; the diary and conversation summaries run when Apple Intelligence is enabled.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有它也能照常经蓝牙同步和离线转写；开启 Apple Intelligence 后自动整理对话摘要和日记。"
           }
         }
       }
@@ -5492,6 +5902,16 @@
         }
       }
     },
+    "SenseVoice + VAD": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SenseVoice + VAD"
+          }
+        }
+      }
+    },
     "SenseVoice model": {
       "localizations": {
         "zh-Hans": {
@@ -5682,6 +6102,16 @@
         }
       }
     },
+    "Skipped: on-device model unavailable": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跳过：端侧模型不可用"
+          }
+        }
+      }
+    },
     "So far: %lld recordings from %lld days.": {
       "localizations": {
         "zh-Hans": {
@@ -5702,12 +6132,32 @@
         }
       }
     },
+    "Speaker model (CAM++)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "声纹模型（CAM++）"
+          }
+        }
+      }
+    },
     "Speakers": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "说话人"
+          }
+        }
+      }
+    },
+    "Speech is transcribed on this iPhone, offline, using bundled models.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "语音在这台 iPhone 上使用内置模型离线转写。"
           }
         }
       }
@@ -5748,6 +6198,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "语音识别始终在这台 iPhone 上离线运行，支持中文、英文、日文、韩文和粤语。音频不会离开手机。"
+          }
+        }
+      }
+    },
+    "Speech recognition and speaker identification run offline on this iPhone using bundled models. Audio is never uploaded.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "语音识别与说话人识别均在这台 iPhone 上使用内置模型离线运行，音频不会被上传。"
+          }
+        }
+      }
+    },
+    "Speech recognition and speaker identification run offline on this iPhone using bundled models. Nothing is downloaded and audio is never uploaded.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "语音识别与说话人识别均使用内置模型离线运行，无需联网下载，音频不会被上传。"
           }
         }
       }
@@ -5862,6 +6332,16 @@
         }
       }
     },
+    "Starts after any summaries or diary updates ahead of it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "排在前面的摘要或日记完成后就开始。"
+          }
+        }
+      }
+    },
     "Starts recording if idle, or stops and saves if currently recording.": {
       "localizations": {
         "zh-Hans": {
@@ -5962,12 +6442,32 @@
         }
       }
     },
+    "Summaries and polished drafts are generated on this iPhone. Nothing leaves this device automatically.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "摘要和成稿在这台 iPhone 上本地生成，不会自动发送到任何外部服务。"
+          }
+        }
+      }
+    },
     "Summaries and the diary need a model. Choose one under Model for summaries.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "摘要和日记需要一个模型，请在「整理用的模型」里选择。"
+          }
+        }
+      }
+    },
+    "Summaries and the diary use Apple Intelligence on this iPhone when available.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可用时，摘要和日记会在这台 iPhone 上通过 Apple Intelligence 本地生成。"
           }
         }
       }
@@ -6082,6 +6582,26 @@
         }
       }
     },
+    "Sync and transcribe locally without automatic summaries or daily diary.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅在本地蓝牙同步和离线转写，不自动生成摘要或每日日记。"
+          }
+        }
+      }
+    },
+    "Sync and transcribe locally without automatic summaries or diary.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅在本地同步和转写，不自动生成摘要或日记。"
+          }
+        }
+      }
+    },
     "Sync automatically": {
       "localizations": {
         "zh-Hans": {
@@ -6138,6 +6658,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "用 Wi‑Fi 同步？"
+          }
+        }
+      }
+    },
+    "Sync starts automatically over Bluetooth whenever you place the bean back in its charging case.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将录音豆放回充电盒时会自动经蓝牙开始同步。"
           }
         }
       }
@@ -6582,6 +7112,16 @@
         }
       }
     },
+    "The bundled speech recognition model is missing from this build.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此安装包缺少内置语音识别模型。"
+          }
+        }
+      }
+    },
     "The connection dropped": {
       "localizations": {
         "zh-Hans": {
@@ -6622,6 +7162,16 @@
         }
       }
     },
+    "The diary and conversation summaries run locally with Apple Intelligence when available.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可用时，日记和对话摘要会在这台 iPhone 上通过 Apple Intelligence 本地生成。"
+          }
+        }
+      }
+    },
     "The diary couldn't be written; OpenBean tries again later.": {
       "localizations": {
         "zh-Hans": {
@@ -6648,6 +7198,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "日记没写成：%@。%@ 之后会自动再试。"
+          }
+        }
+      }
+    },
+    "The diary wasn't written: Apple Intelligence isn't available on this iPhone right now.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日记没写成：这台 iPhone 当前无法使用 Apple Intelligence。"
           }
         }
       }
@@ -6688,6 +7248,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "日志是空的。"
+          }
+        }
+      }
+    },
+    "The model's reply could not be used. Try again later.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型的回复无法使用，请稍后再试。"
           }
         }
       }
@@ -6888,6 +7458,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "该固件需要先配置绑定密钥才能同步录音。"
+          }
+        }
+      }
+    },
+    "This iPhone can't use Apple Intelligence, or Apple Intelligence isn't offered in your region. Recording and offline transcription still work.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台 iPhone 无法使用 Apple Intelligence，或所在地区尚未提供。录音与离线转写仍可正常使用。"
           }
         }
       }
@@ -7358,6 +7938,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "转写文字会发送给 %@ 来写摘要，音频不会离开手机。"
+          }
+        }
+      }
+    },
+    "Transcripts only": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅转写"
           }
         }
       }
@@ -7928,6 +8518,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "写这天的日记"
+          }
+        }
+      }
+    },
+    "Writes summaries, conversation titles, and today's diary privately on this iPhone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在这台 iPhone 上私密生成摘要、对话标题与今日日记。"
+          }
+        }
+      }
+    },
+    "Writes today's diary and to-dos with Apple Intelligence on this iPhone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在这台 iPhone 上通过 Apple Intelligence 写好今天的日记和待办。"
           }
         }
       }

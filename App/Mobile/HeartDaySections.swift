@@ -5,7 +5,7 @@ import OpenBeanLibrary
 import SwiftUI
 import UIKit
 
-// MARK: - Editorial Pipeline Banner (Sync → Transcribe → Segment → Diary → Upload)
+// MARK: - Editorial Pipeline Banner (Sync → Transcribe → Segment → Diary)
 
 struct HeartSyncSection: View {
     let model: MobileModel
@@ -15,7 +15,6 @@ struct HeartSyncSection: View {
     private var library: LibraryStore { model.library }
 
     var body: some View {
-        let uploads = library.uploads
         if let run = progress.run, !progress.dismissed {
             EditorialCard(padding: 16) {
                 VStack(alignment: .leading, spacing: 12) {
@@ -32,65 +31,14 @@ struct HeartSyncSection: View {
                             ForEach(MobileSyncSteps.rows(run), id: \.step) { row in
                                 StepRow(row: row, detail: detail(row, run))
                             }
-                            if uploads.isConfigured || uploads.hasPendingOrRetryable {
-                                uploadStatusRow
-                            }
                             if run.progress(.diary).note == .llmUnreachable {
-                                Label("The LLM service isn't reachable, so the diary was skipped. It's written once the service is back.",
+                                Label("Apple Intelligence isn't available right now, so the diary was skipped.",
                                       systemImage: "exclamationmark.triangle")
                                     .font(.caption)
                                     .foregroundStyle(BeanTheme.ochre)
                             }
                         }
                     }
-                }
-            }
-        } else if uploads.hasPendingOrRetryable {
-            EditorialCard(padding: 16) {
-                uploadStatusRow
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var uploadStatusRow: some View {
-        let uploads = library.uploads
-        HStack(alignment: .top, spacing: 12) {
-            Group {
-                if uploads.isRunning {
-                    ProgressView().controlSize(.small)
-                } else if uploads.failedCount > 0 {
-                    Image(systemName: "exclamationmark.circle.fill").foregroundStyle(BeanTheme.ochre)
-                } else if uploads.pendingCount > 0 {
-                    Image(systemName: "arrow.up.circle").foregroundStyle(BeanTheme.teal)
-                } else {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(BeanTheme.sage)
-                }
-            }
-            .frame(width: 22, height: 22)
-
-            VStack(alignment: .leading, spacing: 3) {
-                HStack {
-                    Text("Upload to server").font(.subheadline.weight(.medium)).foregroundStyle(BeanTheme.ink)
-                    Spacer()
-                    if let p = uploads.progress.values.first {
-                        Text("\(Int(p * 100))%").font(.caption.monospacedDigit()).foregroundStyle(BeanTheme.inkSecondary)
-                    } else if uploads.failedCount > 0 {
-                        Text("\(uploads.failedCount) failed").font(.caption).foregroundStyle(BeanTheme.ochre)
-                    } else if uploads.pendingCount > 0 {
-                        Text("\(uploads.pendingCount) queued").font(.caption).foregroundStyle(BeanTheme.inkSecondary)
-                    } else {
-                        Text("Up to date").font(.caption).foregroundStyle(BeanTheme.inkSecondary)
-                    }
-                }
-                if let block = uploads.networkBlockReason, uploads.pendingCount > 0 {
-                    Text(block == .offline ? "Waiting for internet connection." : "Waiting for Wi‑Fi.")
-                        .font(.caption2).foregroundStyle(BeanTheme.inkSecondary)
-                }
-                if uploads.failedCount > 0 {
-                    Button("Retry failed uploads") { uploads.retryAllFailed() }
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(BeanTheme.accent)
                 }
             }
         }
@@ -131,7 +79,6 @@ struct HeartSyncSection: View {
                 if let left = library.syncSecondsLeft { s += " · " + String(localized: "about \(DeviceTab.minutes(left)) left") }
                 return s
             }
-            if case let .wifi(msg) = library.sync { return msg }
             if run.progress(.cleanUp).note == .deviceBusy { return SyncRunText.status(run.progress(.cleanUp)) }
             return SyncRunText.cleanUpSummary(run)
         case .transcribe:
@@ -390,7 +337,7 @@ struct DiarySections: View {
             : String(localized: "the model's reply couldn't be used")
         switch p.kind {
         case .unreachable:
-            return String(localized: "The diary wasn't written: the model service couldn't be reached. It will be tried again after the next sync.")
+            return String(localized: "The diary wasn't written: Apple Intelligence isn't available on this iPhone right now.")
         case let .retrying(at):
             return String(localized: "The diary wasn't written: \(why). Trying again automatically after \(at.formatted(date: .omitted, time: .shortened)).")
         case .gaveUp:
