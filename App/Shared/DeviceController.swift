@@ -36,11 +36,15 @@ final class DeviceController {
     private(set) var authResult: RecorderBinding.AuthResult?
     /// 设备拒绝了文件列表（0xFF / 0xFE）：需要绑定或导入密钥
     var bindingRequired = false
-    /// Display name shown in the UI — hides vendor advertising names so the device is always presented calmly as "Bean" / "录音豆".
+    /// Display name shown in the UI — hides vendor advertising names so the device is presented calmly as "Recorder" on iOS ("Bean" on macOS) / "录音豆".
     static func cleanDisplayName(_ advertised: String?) -> String {
         let trimmed = advertised?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if trimmed.isEmpty || trimmed.lowercased().contains("soundcore") {
+            #if os(iOS)
+            return String(localized: "Recorder")
+            #else
             return String(localized: "Bean")
+            #endif
         }
         return trimmed
     }

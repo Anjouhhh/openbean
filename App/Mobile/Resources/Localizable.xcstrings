@@ -7387,13 +7387,13 @@
         }
       }
     },
-    "Assign “Toggle Bean Recording” to your iPhone Action Button or call it with Siri & Shortcuts.": {
+    "Assign “Toggle Recording” to your iPhone Action Button or call it with Siri & Shortcuts.": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "可以把「开始或停止录音」设到 iPhone 操作按钮上，或用 Siri 和快捷指令调用。"
+            "value": "可以把「切换录音」设到 iPhone 操作按钮上，或用 Siri 和快捷指令调用。"
           }
         }
       }

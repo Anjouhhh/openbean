@@ -17,7 +17,7 @@ struct AboutView: View {
             VStack(alignment: .leading, spacing: 26) {
                 versionGroup
                 BeanSettingsGroup(title: "Shortcuts") {
-                    Text("Assign “Toggle Bean Recording” to your iPhone Action Button or call it with Siri & Shortcuts.")
+                    Text("Assign “Toggle Recording” to your iPhone Action Button or call it with Siri & Shortcuts.")
                         .font(BeanTheme.body)
                         .foregroundStyle(BeanTheme.ink)
                         .frame(maxWidth: .infinity, alignment: .leading)
