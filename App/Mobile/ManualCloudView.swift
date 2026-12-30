@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import SwiftUI
-import UIKit
 
 /// Optional, single-recording manual cloud AI sheet: choose the service, edit the instructions and the text,
 /// confirm, send once. Never sends automatically, never retries, and never logs secrets or transcript text.
@@ -20,6 +19,7 @@ struct ManualCloudView: View {
     @State private var draft: ManualCloudDraft
     @State private var path: [Route] = []
     @State private var pendingSnapshot: ManualCloudRequestSnapshot?
+    @State private var initialDemoConfirmSnapshot: ManualCloudRequestSnapshot?
     @State private var inFlightTask: Task<Void, Never>?
     @State private var inFlightRequestID: UUID?
     @State private var inFlightHost: String?
@@ -36,7 +36,13 @@ struct ManualCloudView: View {
     init(initialTranscript: String, onResult: @escaping (ManualCloudSavedResult) -> Void) {
         self.initialTranscript = initialTranscript
         self.onResult = onResult
-        _draft = State(initialValue: Self.loadDraft(transcript: initialTranscript))
+        let initialDraft = Self.loadDraft(transcript: initialTranscript)
+        _draft = State(initialValue: initialDraft)
+        let demoConfirmSnapshot: ManualCloudRequestSnapshot? =
+            (Flavor.isFake && MyAIDemo.state == .confirm)
+            ? (try? initialDraft.buildSnapshot())
+            : nil
+        _initialDemoConfirmSnapshot = State(initialValue: demoConfirmSnapshot)
     }
 
     private static func loadDraft(transcript: String) -> ManualCloudDraft {
@@ -51,6 +57,35 @@ struct ManualCloudView: View {
     }
 
     var body: some View {
+        ZStack {
+            if let demoSnapshot = initialDemoConfirmSnapshot, Flavor.isFake {
+                ManualCloudConfirmSheet(
+                    snapshot: demoSnapshot,
+                    onCancel: {
+                        guard initialDemoConfirmSnapshot?.id == demoSnapshot.id else { return }
+                        initialDemoConfirmSnapshot = nil
+                    },
+                    onConfirmSend: {
+                        // A second tap while leaving the initial demo confirmation must not send again.
+                        guard Flavor.isFake,
+                              initialDemoConfirmSnapshot?.id == demoSnapshot.id else { return }
+                        initialDemoConfirmSnapshot = nil
+                        sendDemoConfirmed(demoSnapshot)
+                    }
+                )
+            } else {
+                composeView
+            }
+        }
+        // On the outer container, not on a child branch or inner page: leaving the initial demo
+        // confirmation or opening the service page must not count as closing the sheet.
+        .onDisappear {
+            cancelInFlight(showStatus: false)
+        }
+        .task { await showDemoState() }
+    }
+
+    private var composeView: some View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -89,21 +124,6 @@ struct ManualCloudView: View {
             }
             .navigationDestination(for: Route.self) { _ in AIServiceView() }
         }
-        .background {
-            if MyAIDemo.state == .confirm && !demoApplied {
-                DemoConfirmPresenter {
-                    guard !demoApplied else { return }
-                    demoApplied = true
-                    prepareConfirmation()
-                }
-                .frame(width: 0, height: 0)
-                .accessibilityHidden(true)
-            }
-        }
-        // On the stack, not on the page inside it: opening the service page must not count as closing.
-        .onDisappear {
-            cancelInFlight(showStatus: false)
-        }
         .onChange(of: path) { _, p in
             if p.isEmpty { reloadService() }
         }
@@ -119,7 +139,6 @@ struct ManualCloudView: View {
                 }
             )
         }
-        .task { await showDemoState() }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
     }
@@ -341,6 +360,15 @@ struct ManualCloudView: View {
         }
     }
 
+    /// Initial `-aiDemo confirm` confirmation: demo-only, single-shot local sample, never touches network or Keychain.
+    private func sendDemoConfirmed(_ snapshot: ManualCloudRequestSnapshot) {
+        guard Flavor.isFake else { return }
+        cancelInFlight(showStatus: false)
+        errorMessage = nil
+        statusBanner = nil
+        sendSample(snapshot)
+    }
+
     /// Sample data: nothing is stored and nothing is sent; a fixed reply arrives after a moment.
     private func sendSample(_ snapshot: ManualCloudRequestSnapshot) {
         let requestID = snapshot.id
@@ -396,58 +424,6 @@ struct ManualCloudView: View {
             errorMessage = ManualCloudCopy.errorMessage(.httpError(statusCode: 401), language: language)
         default:
             break
-        }
-    }
-}
-
-/// One-shot `viewDidAppear` hook used only by `-aiDemo confirm` so the real confirmation
-/// sheet is presented once after the enclosing compose sheet finishes appearing.
-private struct DemoConfirmPresenter: UIViewControllerRepresentable {
-    let onAppearOnce: () -> Void
-
-    func makeUIViewController(context: Context) -> Controller {
-        Controller(onAppearOnce: onAppearOnce)
-    }
-
-    func updateUIViewController(_ uiViewController: Controller, context: Context) {
-        uiViewController.onAppearOnce = onAppearOnce
-    }
-
-    final class Controller: UIViewController {
-        var onAppearOnce: () -> Void
-        private var didSchedule = false
-
-        init(onAppearOnce: @escaping () -> Void) {
-            self.onAppearOnce = onAppearOnce
-            super.init(nibName: nil, bundle: nil)
-        }
-
-        @available(*, unavailable)
-        required init?(coder: NSCoder) { fatalError() }
-
-        override func viewDidLoad() {
-            super.viewDidLoad()
-            view.isHidden = true
-            view.isUserInteractionEnabled = false
-            view.backgroundColor = .clear
-        }
-
-        override func viewDidAppear(_ animated: Bool) {
-            super.viewDidAppear(animated)
-            guard !didSchedule else { return }
-            didSchedule = true
-
-            let schedule = { [weak self] in
-                Task { @MainActor [weak self] in
-                    guard let self, self.viewIfLoaded?.window != nil, !self.isBeingDismissed else { return }
-                    self.onAppearOnce()
-                }
-            }
-            if let coordinator = transitionCoordinator,
-               coordinator.animate(alongsideTransition: nil, completion: { _ in schedule() }) {
-                return
-            }
-            schedule()
         }
     }
 }
