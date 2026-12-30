@@ -6,7 +6,7 @@
 
 ## English
 
-OpenBean Private is an independent, local-first iPhone build of [imraywang/openbean](https://github.com/imraywang/openbean). The build applies the patches in `patches/` and `Privacy/` onto a temporary checkout of upstream commit `e75ec6ad892033388384e199fefda9be662174bf`, replaces `App/project.yml` with `Privacy/project.yml`, bundles verified offline speech models inside `Models/`, and produces an unsigned `OpenBean-Private.ipa`.
+OpenBean Private is an independent, local-first iPhone fork of [imraywang/openbean](https://github.com/imraywang/openbean) (started from upstream commit `e75ec6ad892033388384e199fefda9be662174bf`). The privacy changes live directly in `App/`, `Sources/`, and `Tests/`, with `App/project.yml` as the single iPhone-only XcodeGen spec. The build fetches and verifies pinned offline speech models into `App/Models/` and produces an unsigned `OpenBean-Private.ipa`.
 
 ### What changes from upstream
 
@@ -17,6 +17,17 @@ OpenBean Private is an independent, local-first iPhone build of [imraywang/openb
 - Removes Cloud ASR, webhooks, background uploads, and runtime model downloads. The only network code left in the app is the manual text request described below.
 - Keeps recordings by default. Upstream's Heart mode deletes synced files from the recorder and removes local audio after 7 days; here both are opt-in.
 - Stores the recorder binding key in this iPhone's Keychain instead of a JSON file, and turns off the on-disk activity log.
+
+### Repository layout
+
+- `App/`, `Sources/`, `Tests/` — OpenBean Private source code and `App/project.yml` (the iPhone-only XcodeGen spec).
+- `Privacy/pins.env` — pinned versions, URLs, and SHA-256 checksums for XcodeGen, `sherpa-onnx`, ONNX Runtime, and bundled offline models (plus `UPSTREAM_COMMIT` as a record of the starting upstream version).
+- `Privacy/fetch-deps.sh` — downloads (or restores from `--cache-dir`) and SHA-256-verifies XcodeGen, static xcframeworks under `Vendor/`, and offline models under `App/Models/`.
+- `Privacy/generate-project.sh` — verifies `App/Mobile/Resources/InfoPlist.xcstrings`, runs XcodeGen in `App/`, and asserts the generated `Info.plist` files and `project.pbxproj`.
+- `Privacy/run-unit-tests.sh` & `Privacy/UnitTestPackage.swift` — runs `OpenBeanKit` and `OpenBeanLibrary` unit tests without needing the macOS `sherpa-onnx` library.
+- `Privacy/CloudTests.swift` — standalone tests for `App/Mobile/ManualCloud.swift`.
+- `Privacy/verify-ipa.sh` — inspects the built `OpenBean-Private.ipa` (executables, plists, localizations, unsigned/no-Wi-Fi checks, and bundled model SHA-256s).
+- `Privacy/ui-shots.sh` — captures simulator UI screenshots across screen sizes, appearances, languages, and Dynamic Type using demo data.
 
 ### Local-first processing and optional manual HTTPS AI
 
@@ -31,28 +42,24 @@ This workflow works in a private repository or a public fork without secrets, Ap
 
 1. Fork this repository on GitHub and keep `privacy-ios` as the default branch. GitHub only shows **Run workflow** for workflows on the default branch.
 2. Open the **Actions** tab, enable workflows if GitHub asks, and select **Build OpenBean Private for iPhone**.
-3. Select **Run workflow** to trigger a `workflow_dispatch` build on `macos-26`.
-4. Download the `OpenBean-Private` artifact (`OpenBean-Private.ipa`).
+3. Select **Run workflow** to trigger a `workflow_dispatch` build on `macos-26` (inputs: `ipa` defaults to `true`, `screens` defaults to `false` for simulator UI screenshots).
+4. Download the `OpenBean-Private` artifact (`OpenBean-Private.ipa`), and `OpenBean-Private-UI-Shots` if `screens` was enabled.
 5. Sign and install `OpenBean-Private.ipa` on your iPhone with your own signing tool, such as Xcode, AltStore, SideStore, or Sideloadly.
 
-The workflow checks out pinned upstream `imraywang/openbean`, applies `patches/guard-ios27-fm-classify.patch` and `Privacy/{app,storage,cloud,tests}.patch`, runs `Privacy/CloudTests.swift` and upstream's OpenBeanKit and OpenBeanLibrary tests, verifies SHA-256 checksums for XcodeGen, `sherpa-onnx`, ONNX Runtime, and every model file before use, builds the unsigned IPA, and verifies the built IPA with `Privacy/verify-ipa.sh`.
+The workflow builds directly from this repository: it always runs `Privacy/CloudTests.swift` and the `OpenBeanKit` and `OpenBeanLibrary` unit tests, caches pinned downloads keyed on `Privacy/pins.env` while re-verifying SHA-256 checksums for XcodeGen, `sherpa-onnx`, ONNX Runtime, and every model file on every run, generates and checks the Xcode project with `Privacy/generate-project.sh`, builds and verifies the unsigned IPA with `Privacy/verify-ipa.sh` (when `ipa` is true), and optionally builds for the iOS Simulator and captures screenshots with `Privacy/ui-shots.sh` (when `screens` is true).
 
 ### Build locally on macOS
 
-Requirements include macOS 26 with Xcode 26, `git`, `curl`, `unzip`, and `python3`. Run these commands from the root of this repository.
+Requirements include macOS 26 with Xcode 26, `curl`, `unzip`, and `python3`. Run these commands from the root of this repository.
 
 ```bash
-git clone https://github.com/imraywang/openbean.git /tmp/openbean-upstream
-git -C /tmp/openbean-upstream checkout e75ec6ad892033388384e199fefda9be662174bf
+swiftc App/Mobile/ManualCloud.swift Privacy/CloudTests.swift -o /tmp/cloud-tests && /tmp/cloud-tests
+bash Privacy/run-unit-tests.sh
 
-bash Privacy/prepare-project.sh --upstream /tmp/openbean-upstream
-swiftc /tmp/openbean-upstream/App/Mobile/ManualCloud.swift Privacy/CloudTests.swift -o /tmp/cloud-tests && /tmp/cloud-tests
-bash Privacy/run-unit-tests.sh /tmp/openbean-upstream /tmp/openbean-unit-tests
+bash Privacy/fetch-deps.sh --xcodegen-dir /tmp/xcodegen
+bash Privacy/generate-project.sh /tmp/xcodegen/xcodegen/bin/xcodegen
 
-bash Privacy/fetch-deps.sh --root /tmp/openbean-upstream --xcodegen-dir /tmp/xcodegen
-bash Privacy/prepare-project.sh --upstream /tmp/openbean-upstream --xcodegen /tmp/xcodegen/xcodegen/bin/xcodegen --generate-only
-
-xcodebuild -project /tmp/openbean-upstream/App/OpenBean.xcodeproj -scheme OpenBeanMobile \
+xcodebuild -project App/OpenBean.xcodeproj -scheme OpenBeanMobile \
 	-configuration Release -destination 'generic/platform=iOS' \
 	-derivedDataPath /tmp/openbean-build \
 	CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
@@ -61,6 +68,18 @@ mkdir -p /tmp/openbean-pkg/Payload
 ditto /tmp/openbean-build/Build/Products/Release-iphoneos/OpenBean.app /tmp/openbean-pkg/Payload/OpenBean.app
 (cd /tmp/openbean-pkg && zip -qry "$OLDPWD/OpenBean-Private.ipa" Payload)
 bash Privacy/verify-ipa.sh OpenBean-Private.ipa
+```
+
+To build for the iOS Simulator and capture demo UI screenshots:
+
+```bash
+xcodebuild -project App/OpenBean.xcodeproj -scheme OpenBeanMobile \
+	-configuration Release -destination 'generic/platform=iOS Simulator' \
+	-derivedDataPath /tmp/openbean-sim-build \
+	ARCHS="$(uname -m)" CODE_SIGN_STYLE=Manual CODE_SIGNING_ALLOWED=YES \
+	CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM="" build
+
+bash Privacy/ui-shots.sh /tmp/openbean-sim-build/Build/Products/Release-iphonesimulator/OpenBean.app /tmp/openbean-shots
 ```
 
 ### Backups and API key caveats
@@ -91,7 +110,7 @@ bash Privacy/verify-ipa.sh OpenBean-Private.ipa
 
 ## 中文说明
 
-OpenBean Private 是基于开源项目 [imraywang/openbean](https://github.com/imraywang/openbean) 构建的独立隐私 iPhone 版本。构建流程在锁定版本的上游临时副本（提交 `e75ec6ad892033388384e199fefda9be662174bf`）上应用 `patches/` 与 `Privacy/` 中的补丁，使用 `Privacy/project.yml` 替换 `App/project.yml`，将经校验的离线语音模型只读打包到 `Models/` 目录，并输出未签名的 `OpenBean-Private.ipa`。
+OpenBean Private 是基于开源项目 [imraywang/openbean](https://github.com/imraywang/openbean)（起始自上游提交 `e75ec6ad892033388384e199fefda9be662174bf`）构建的独立本地优先 iPhone 分支。隐私改动直接维护在本仓库的 `App/`、`Sources/` 和 `Tests/` 中，仅使用 `App/project.yml` 作为 iPhone 专用 XcodeGen 配置；构建时将经校验的离线语音模型只读打包到 `App/Models/` 目录，并输出未签名的 `OpenBean-Private.ipa`。
 
 ### 相对上游的主要改动
 
@@ -102,6 +121,17 @@ OpenBean Private 是基于开源项目 [imraywang/openbean](https://github.com/i
 - 移除云端 ASR、Webhook、后台上传以及运行时下载模型。应用里仅剩的联网代码就是下文的手动文本请求。
 - 默认保留录音。上游的心力模式会在同步后删除录音豆上的文件，并在 7 天后删除手机音频；本版本两项都需要你主动开启。
 - 录音豆绑定密钥改存本机钥匙串，不再写入 JSON 文件；同时停用磁盘上的活动日志。
+
+### 目录结构
+
+- `App/`、`Sources/`、`Tests/`：OpenBean Private 源码与 iPhone 专用 `App/project.yml`。
+- `Privacy/pins.env`：XcodeGen、`sherpa-onnx`、ONNX Runtime 和离线模型的锁定版本、下载地址与 SHA-256 摘要（`UPSTREAM_COMMIT` 仅作起始上游版本记录）。
+- `Privacy/fetch-deps.sh`：下载（或从 `--cache-dir` 恢复）并校验 XcodeGen、`Vendor/` 下的静态 xcframework 以及 `App/Models/` 下的离线模型。
+- `Privacy/generate-project.sh`：校验 `App/Mobile/Resources/InfoPlist.xcstrings`，在 `App/` 中运行 XcodeGen，并检查生成的 `Info.plist` 和 `project.pbxproj`。
+- `Privacy/run-unit-tests.sh` 与 `Privacy/UnitTestPackage.swift`：在不依赖 macOS 版 `sherpa-onnx` 的情况下运行 `OpenBeanKit` 与 `OpenBeanLibrary` 单元测试。
+- `Privacy/CloudTests.swift`：`App/Mobile/ManualCloud.swift` 的独立测试。
+- `Privacy/verify-ipa.sh`：校验生成的 `OpenBean-Private.ipa`（可执行文件、plist、本地化、未签名与无 Wi-Fi 权限检查以及内置模型 SHA-256）。
+- `Privacy/ui-shots.sh`：使用演示数据在 iOS 模拟器上批量截取多尺寸、浅深色、中英文和无障碍大字号界面截图。
 
 ### 本地优先与可选手动 HTTPS 大模型
 
@@ -116,28 +146,24 @@ OpenBean Private 是基于开源项目 [imraywang/openbean](https://github.com/i
 
 1. Fork 本仓库，并保持 `privacy-ios` 为默认分支。GitHub 只为默认分支上的工作流显示 **Run workflow**。
 2. 进入仓库的 **Actions** 页面，如有提示请先启用工作流，再选择 **Build OpenBean Private for iPhone**。
-3. 点击 **Run workflow** 手动触发 `macos-26` 构建。
-4. 构建完成后下载产物 `OpenBean-Private`（内含 `OpenBean-Private.ipa`）。
+3. 点击 **Run workflow** 手动触发 `macos-26` 构建（参数：`ipa` 默认为 `true`，`screens` 默认为 `false`，开启后会截取模拟器界面图）。
+4. 构建完成后下载产物 `OpenBean-Private`（内含 `OpenBean-Private.ipa`）；如开启了 `screens`，同时下载 `OpenBean-Private-UI-Shots`。
 5. 使用你自己的签名工具（如 Xcode、AltStore、SideStore 或 Sideloadly）签名并安装到 iPhone。
 
-工作流会自动检出锁定提交的 `imraywang/openbean`，依次应用 `patches/guard-ios27-fm-classify.patch` 与 `Privacy/{app,storage,cloud,tests}.patch`，运行 `Privacy/CloudTests.swift` 以及上游的 OpenBeanKit、OpenBeanLibrary 测试，校验 XcodeGen、`sherpa-onnx`、ONNX Runtime 和所有内置模型的 SHA-256，编译未签名 IPA，最后运行 `Privacy/verify-ipa.sh` 校验成品。
+工作流直接从本仓库源码构建：始终运行 `Privacy/CloudTests.swift` 及 `OpenBeanKit`、`OpenBeanLibrary` 单元测试；按 `Privacy/pins.env` 哈希缓存依赖下载，但在每次恢复后仍会重新校验 XcodeGen、`sherpa-onnx`、ONNX Runtime 和所有内置模型的 SHA-256；通过 `Privacy/generate-project.sh` 生成并检查 Xcode 工程；开启 `ipa` 时编译未签名 IPA 并由 `Privacy/verify-ipa.sh` 校验成品；开启 `screens` 时编译模拟器包并运行 `Privacy/ui-shots.sh` 截屏。
 
 ### 在本地 macOS 构建
 
-需要 macOS 26、Xcode 26、`git`、`curl`、`unzip` 和 `python3`。在本仓库根目录执行以下命令：
+需要 macOS 26、Xcode 26、`curl`、`unzip` 和 `python3`。在本仓库根目录执行以下命令：
 
 ```bash
-git clone https://github.com/imraywang/openbean.git /tmp/openbean-upstream
-git -C /tmp/openbean-upstream checkout e75ec6ad892033388384e199fefda9be662174bf
+swiftc App/Mobile/ManualCloud.swift Privacy/CloudTests.swift -o /tmp/cloud-tests && /tmp/cloud-tests
+bash Privacy/run-unit-tests.sh
 
-bash Privacy/prepare-project.sh --upstream /tmp/openbean-upstream
-swiftc /tmp/openbean-upstream/App/Mobile/ManualCloud.swift Privacy/CloudTests.swift -o /tmp/cloud-tests && /tmp/cloud-tests
-bash Privacy/run-unit-tests.sh /tmp/openbean-upstream /tmp/openbean-unit-tests
+bash Privacy/fetch-deps.sh --xcodegen-dir /tmp/xcodegen
+bash Privacy/generate-project.sh /tmp/xcodegen/xcodegen/bin/xcodegen
 
-bash Privacy/fetch-deps.sh --root /tmp/openbean-upstream --xcodegen-dir /tmp/xcodegen
-bash Privacy/prepare-project.sh --upstream /tmp/openbean-upstream --xcodegen /tmp/xcodegen/xcodegen/bin/xcodegen --generate-only
-
-xcodebuild -project /tmp/openbean-upstream/App/OpenBean.xcodeproj -scheme OpenBeanMobile \
+xcodebuild -project App/OpenBean.xcodeproj -scheme OpenBeanMobile \
 	-configuration Release -destination 'generic/platform=iOS' \
 	-derivedDataPath /tmp/openbean-build \
 	CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
@@ -146,6 +172,18 @@ mkdir -p /tmp/openbean-pkg/Payload
 ditto /tmp/openbean-build/Build/Products/Release-iphoneos/OpenBean.app /tmp/openbean-pkg/Payload/OpenBean.app
 (cd /tmp/openbean-pkg && zip -qry "$OLDPWD/OpenBean-Private.ipa" Payload)
 bash Privacy/verify-ipa.sh OpenBean-Private.ipa
+```
+
+如需本地编译模拟器版本并截取演示界面图：
+
+```bash
+xcodebuild -project App/OpenBean.xcodeproj -scheme OpenBeanMobile \
+	-configuration Release -destination 'generic/platform=iOS Simulator' \
+	-derivedDataPath /tmp/openbean-sim-build \
+	ARCHS="$(uname -m)" CODE_SIGN_STYLE=Manual CODE_SIGNING_ALLOWED=YES \
+	CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM="" build
+
+bash Privacy/ui-shots.sh /tmp/openbean-sim-build/Build/Products/Release-iphonesimulator/OpenBean.app /tmp/openbean-shots
 ```
 
 ### 备份与 API Key 注意事项

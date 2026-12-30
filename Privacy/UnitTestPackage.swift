@@ -1,5 +1,5 @@
 // swift-tools-version:5.10
-// Test-only manifest: upstream's Package.swift needs the macOS sherpa-onnx library, which this iPhone build does not fetch.
+// Test-only manifest: the root Package.swift needs the macOS sherpa-onnx library, which this iPhone build does not fetch.
 import PackageDescription
 
 let package = Package(

@@ -1,8 +1,17 @@
-# Manual GitHub Actions build for OpenBean Private (unsigned iPhone IPA).
+# Manual GitHub Actions build for OpenBean Private (unsigned iPhone IPA & simulator UI screenshots).
 # Works in private repositories and public forks with no secrets or signing credentials.
 name: Build OpenBean Private for iPhone
 "on":
   workflow_dispatch:
+    inputs:
+      ipa:
+        description: Build and verify unsigned OpenBean-Private.ipa
+        type: boolean
+        default: true
+      screens:
+        description: Build for iOS Simulator and capture UI screenshots
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -15,22 +24,17 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Checkout pinned upstream OpenBean
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: imraywang/openbean
-          ref: e75ec6ad892033388384e199fefda9be662174bf
-          path: upstream-openbean
-          fetch-depth: 1
-          persist-credentials: false
-
-      - name: Apply guard and Privacy patches
-        run: bash Privacy/prepare-project.sh --upstream "$GITHUB_WORKSPACE/upstream-openbean"
+      - name: Run manual cloud tests
+        run: |
+          set -euo pipefail
+          swiftc App/Mobile/ManualCloud.swift Privacy/CloudTests.swift -o "$RUNNER_TEMP/cloud-tests"
+          "$RUNNER_TEMP/cloud-tests"
 
       - name: Run OpenBeanKit and OpenBeanLibrary tests
-        run: bash Privacy/run-unit-tests.sh "$GITHUB_WORKSPACE/upstream-openbean" "$RUNNER_TEMP/unit-tests"
+        run: bash Privacy/run-unit-tests.sh "$RUNNER_TEMP/unit-tests"
 
   iphone:
+    if: ${{ inputs.ipa }}
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -39,34 +43,19 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Checkout pinned upstream OpenBean
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Cache pinned dependencies and models
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          repository: imraywang/openbean
-          ref: e75ec6ad892033388384e199fefda9be662174bf
-          path: upstream-openbean
-          fetch-depth: 1
-          persist-credentials: false
-
-      - name: Apply guard and Privacy patches
-        run: |
-          set -euo pipefail
-          bash "$GITHUB_WORKSPACE/Privacy/prepare-project.sh" \
-            --repo-root "$GITHUB_WORKSPACE" \
-            --upstream "$GITHUB_WORKSPACE/upstream-openbean"
-
-      - name: Run manual cloud tests
-        run: |
-          set -euo pipefail
-          cd "$GITHUB_WORKSPACE/upstream-openbean"
-          swiftc App/Mobile/ManualCloud.swift "$GITHUB_WORKSPACE/Privacy/CloudTests.swift" -o "$RUNNER_TEMP/cloud-tests"
-          "$RUNNER_TEMP/cloud-tests"
+          path: |
+            ${{ runner.temp }}/deps-cache
+            App/Models
+          key: openbean-deps-${{ hashFiles('Privacy/pins.env') }}
 
       - name: Fetch and verify pinned dependencies and models
         run: |
           set -euo pipefail
-          bash "$GITHUB_WORKSPACE/Privacy/fetch-deps.sh" \
-            --root "$GITHUB_WORKSPACE/upstream-openbean" \
+          bash Privacy/fetch-deps.sh \
+            --cache-dir "$RUNNER_TEMP/deps-cache" \
             --xcodegen-dir "$RUNNER_TEMP/xcodegen"
 
       - name: Generate Xcode project and verify plists
@@ -75,16 +64,11 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
           "$RUNNER_TEMP/xcodegen/xcodegen/bin/xcodegen" --version
-          bash "$GITHUB_WORKSPACE/Privacy/prepare-project.sh" \
-            --repo-root "$GITHUB_WORKSPACE" \
-            --upstream "$GITHUB_WORKSPACE/upstream-openbean" \
-            --xcodegen "$RUNNER_TEMP/xcodegen/xcodegen/bin/xcodegen" \
-            --generate-only
+          bash Privacy/generate-project.sh "$RUNNER_TEMP/xcodegen/xcodegen/bin/xcodegen"
 
       - name: Build unsigned device IPA
         run: |
           set -euo pipefail
-          cd "$GITHUB_WORKSPACE/upstream-openbean"
           xcodebuild -project App/OpenBean.xcodeproj -scheme OpenBeanMobile \
             -configuration Release -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/build" \
@@ -102,15 +86,98 @@ jobs:
       - name: Verify OpenBean-Private.ipa
         run: |
           set -euo pipefail
-          bash "$GITHUB_WORKSPACE/Privacy/verify-ipa.sh" "$GITHUB_WORKSPACE/OpenBean-Private.ipa"
-          mkdir "$RUNNER_TEMP/dist"
+          bash Privacy/verify-ipa.sh "$GITHUB_WORKSPACE/OpenBean-Private.ipa"
+          mkdir -p "$RUNNER_TEMP/dist"
           mv "$GITHUB_WORKSPACE/OpenBean-Private.ipa" "$RUNNER_TEMP/dist/"
-          cp upstream-openbean/LICENSE upstream-openbean/NOTICE Privacy/README.md "$RUNNER_TEMP/dist/"
+          cp LICENSE NOTICE Privacy/README.md "$RUNNER_TEMP/dist/"
 
       - name: Upload OpenBean-Private.ipa
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: OpenBean-Private
           path: ${{ runner.temp }}/dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  screens:
+    if: ${{ inputs.screens }}
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Cache pinned dependencies and models
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ runner.temp }}/deps-cache
+            App/Models
+          key: openbean-deps-${{ hashFiles('Privacy/pins.env') }}
+
+      - name: Fetch and verify pinned dependencies and models
+        run: |
+          set -euo pipefail
+          bash Privacy/fetch-deps.sh \
+            --cache-dir "$RUNNER_TEMP/deps-cache" \
+            --xcodegen-dir "$RUNNER_TEMP/xcodegen"
+
+      - name: Generate Xcode project and verify plists
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-version
+          "$RUNNER_TEMP/xcodegen/xcodegen/bin/xcodegen" --version
+          bash Privacy/generate-project.sh "$RUNNER_TEMP/xcodegen/xcodegen/bin/xcodegen"
+
+      - name: Build for iOS Simulator
+        id: build-sim
+        run: |
+          set -euo pipefail
+          # Both sherpa-onnx.xcframework and onnxruntime.xcframework include
+          # ios-arm64_x86_64-simulator (arm64, x86_64). Build only the host simulator arch
+          # after verifying both xcframeworks provide it.
+          SIM_ARCH="$(uname -m)"
+          python3 - "$SIM_ARCH" <<'PY'
+          import plistlib, sys
+          arch = sys.argv[1]
+          for fw in (
+              "Vendor/sherpa-onnx-ios/sherpa-onnx.xcframework/Info.plist",
+              "Vendor/sherpa-onnx-ios/onnxruntime.xcframework/Info.plist",
+          ):
+              with open(fw, "rb") as f:
+                  pl = plistlib.load(f)
+              sim_archs = set()
+              for lib in pl.get("AvailableLibraries", []):
+                  if lib.get("SupportedPlatform") == "ios" and lib.get("SupportedPlatformVariant") == "simulator":
+                      sim_archs.update(lib.get("SupportedArchitectures", []))
+              assert arch in sim_archs, f"{fw} simulator slice lacks {arch} (has {sorted(sim_archs)})"
+              print(f"[ok] {fw}: simulator archs={sorted(sim_archs)}, building {arch}")
+          PY
+          xcodebuild -project App/OpenBean.xcodeproj -scheme OpenBeanMobile \
+            -configuration Release -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/sim-build" \
+            ARCHS="$SIM_ARCH" \
+            CODE_SIGN_STYLE=Manual CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM="" build
+          app="$RUNNER_TEMP/sim-build/Build/Products/Release-iphonesimulator/OpenBean.app"
+          test -x "$app/OpenBean"
+
+      - name: Capture simulator UI screenshots
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ui-shots"
+          bash Privacy/ui-shots.sh \
+            "$RUNNER_TEMP/sim-build/Build/Products/Release-iphonesimulator/OpenBean.app" \
+            "$RUNNER_TEMP/ui-shots"
+
+      - name: Upload UI screenshots
+        if: ${{ !cancelled() && steps.build-sim.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: OpenBean-Private-UI-Shots
+          path: ${{ runner.temp }}/ui-shots/
           if-no-files-found: error
           retention-days: 7

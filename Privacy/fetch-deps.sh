@@ -5,26 +5,48 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=pins.env
 source "$SCRIPT_DIR/pins.env"
 
-ROOT=""
+ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 XCODEGEN_DIR=""
+CACHE_DIR=""
 
 usage() {
   cat <<EOF
-Usage: $(basename "$0") --root <upstream-checkout-dir> [--xcodegen-dir <dir>]
+Usage: $(basename "$0") [--root <repo-root>] [--xcodegen-dir <dir>] [--cache-dir <dir>]
 
 Downloads and SHA-256-verifies pinned iOS static frameworks, bundled offline models,
 and optionally XcodeGen ${XCODEGEN_VERSION} before extraction or installation.
+Defaults to the repository root (${ROOT}). When --cache-dir is set, downloaded
+archives are persisted there and re-verified by SHA-256 on every run.
 EOF
 }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --root)
+      if [[ $# -lt 2 ]]; then
+        echo "Error: --root requires a directory argument." >&2
+        usage >&2
+        exit 2
+      fi
       ROOT="$2"
       shift 2
       ;;
     --xcodegen-dir)
+      if [[ $# -lt 2 ]]; then
+        echo "Error: --xcodegen-dir requires a directory argument." >&2
+        usage >&2
+        exit 2
+      fi
       XCODEGEN_DIR="$2"
+      shift 2
+      ;;
+    --cache-dir)
+      if [[ $# -lt 2 ]]; then
+        echo "Error: --cache-dir requires a directory argument." >&2
+        usage >&2
+        exit 2
+      fi
+      CACHE_DIR="$2"
       shift 2
       ;;
     -h|--help)
@@ -38,12 +60,6 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
-
-if [[ -z "$ROOT" ]]; then
-  echo "Error: --root is required." >&2
-  usage >&2
-  exit 2
-fi
 
 mkdir -p "$ROOT"
 ROOT="$(cd "$ROOT" && pwd)"
@@ -136,16 +152,29 @@ PY
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
-# 1. Optional pinned XcodeGen 2.49.1
+ARCHIVE_DIR="$TMP_DIR"
+if [[ -n "$CACHE_DIR" ]]; then
+  mkdir -p "$CACHE_DIR"
+  CACHE_DIR="$(cd "$CACHE_DIR" && pwd)"
+  ARCHIVE_DIR="$CACHE_DIR"
+fi
+
+# 1. Optional pinned XcodeGen
 if [[ -n "$XCODEGEN_DIR" ]]; then
   mkdir -p "$XCODEGEN_DIR"
   XCODEGEN_DIR="$(cd "$XCODEGEN_DIR" && pwd)"
   XCODEGEN_STAMP="${XCODEGEN_DIR}/.xcodegen-${XCODEGEN_VERSION}.sha256"
+  XCODEGEN_ARCHIVE="${ARCHIVE_DIR}/xcodegen-${XCODEGEN_VERSION}.zip"
+  if [[ -n "$CACHE_DIR" ]]; then
+    download_verified_file "$XCODEGEN_URL" "$XCODEGEN_SHA256" "$XCODEGEN_ARCHIVE" "XcodeGen ${XCODEGEN_VERSION}"
+  fi
   if [[ -x "${XCODEGEN_DIR}/xcodegen/bin/xcodegen" && -f "$XCODEGEN_STAMP" && "$(cat "$XCODEGEN_STAMP")" == "$XCODEGEN_SHA256" ]]; then
     echo "[ok] XcodeGen ${XCODEGEN_VERSION} already installed and verified"
   else
-    download_verified_file "$XCODEGEN_URL" "$XCODEGEN_SHA256" "${TMP_DIR}/xcodegen.zip" "XcodeGen ${XCODEGEN_VERSION}"
-    extract_zip "${TMP_DIR}/xcodegen.zip" "${TMP_DIR}/xcodegen-extract"
+    if [[ -z "$CACHE_DIR" ]]; then
+      download_verified_file "$XCODEGEN_URL" "$XCODEGEN_SHA256" "$XCODEGEN_ARCHIVE" "XcodeGen ${XCODEGEN_VERSION}"
+    fi
+    extract_zip "$XCODEGEN_ARCHIVE" "${TMP_DIR}/xcodegen-extract"
     rm -rf "${XCODEGEN_DIR}/xcodegen"
     mv "${TMP_DIR}/xcodegen-extract/xcodegen" "${XCODEGEN_DIR}/xcodegen"
     chmod +x "${XCODEGEN_DIR}/xcodegen/bin/xcodegen"
@@ -159,11 +188,19 @@ VENDOR_DIR="${ROOT}/Vendor/sherpa-onnx-${SHERPA_VERSION}-ios-static"
 mkdir -p "$VENDOR_DIR"
 
 SHERPA_STAMP="${VENDOR_DIR}/.sherpa-onnx.sha256"
-if [[ -f "${VENDOR_DIR}/sherpa-onnx.xcframework/ios-arm64/SherpaOnnxC.framework/SherpaOnnxC" && -f "$SHERPA_STAMP" && "$(cat "$SHERPA_STAMP")" == "$SHERPA_IOS_SHA256" ]]; then
+SHERPA_ARCHIVE="${ARCHIVE_DIR}/sherpa-onnx-${SHERPA_VERSION}-ios-static.xcframework.zip"
+if [[ -n "$CACHE_DIR" ]]; then
+  download_verified_file "$SHERPA_IOS_URL" "$SHERPA_IOS_SHA256" "$SHERPA_ARCHIVE" "sherpa-onnx ${SHERPA_VERSION} iOS static xcframework"
+fi
+if [[ -f "${VENDOR_DIR}/sherpa-onnx.xcframework/ios-arm64/SherpaOnnxC.framework/SherpaOnnxC" \
+   && -f "${VENDOR_DIR}/sherpa-onnx.xcframework/ios-arm64_x86_64-simulator/SherpaOnnxC.framework/SherpaOnnxC" \
+   && -f "$SHERPA_STAMP" && "$(cat "$SHERPA_STAMP")" == "$SHERPA_IOS_SHA256" ]]; then
   echo "[ok] sherpa-onnx ${SHERPA_VERSION} iOS xcframework already present and verified"
 else
-  download_verified_file "$SHERPA_IOS_URL" "$SHERPA_IOS_SHA256" "${TMP_DIR}/sherpa.zip" "sherpa-onnx ${SHERPA_VERSION} iOS static xcframework"
-  extract_zip "${TMP_DIR}/sherpa.zip" "${TMP_DIR}/sherpa-extract"
+  if [[ -z "$CACHE_DIR" ]]; then
+    download_verified_file "$SHERPA_IOS_URL" "$SHERPA_IOS_SHA256" "$SHERPA_ARCHIVE" "sherpa-onnx ${SHERPA_VERSION} iOS static xcframework"
+  fi
+  extract_zip "$SHERPA_ARCHIVE" "${TMP_DIR}/sherpa-extract"
   SHERPA_XC="$(find "${TMP_DIR}/sherpa-extract" -maxdepth 3 -name 'sherpa-onnx.xcframework' -print -quit)"
   if [[ -z "$SHERPA_XC" ]]; then
     echo "Error: sherpa-onnx.xcframework not found in verified archive." >&2
@@ -176,11 +213,19 @@ else
 fi
 
 ORT_STAMP="${VENDOR_DIR}/.onnxruntime.sha256"
-if [[ -f "${VENDOR_DIR}/onnxruntime.xcframework/ios-arm64/onnxruntime.framework/onnxruntime" && -f "$ORT_STAMP" && "$(cat "$ORT_STAMP")" == "$ORT_IOS_SHA256" ]]; then
+ORT_ARCHIVE="${ARCHIVE_DIR}/onnxruntime-ios-static-xcframework-${ORT_VERSION}.xcframework.zip"
+if [[ -n "$CACHE_DIR" ]]; then
+  download_verified_file "$ORT_IOS_URL" "$ORT_IOS_SHA256" "$ORT_ARCHIVE" "onnxruntime ${ORT_VERSION} iOS static xcframework"
+fi
+if [[ -f "${VENDOR_DIR}/onnxruntime.xcframework/ios-arm64/onnxruntime.framework/onnxruntime" \
+   && -f "${VENDOR_DIR}/onnxruntime.xcframework/ios-arm64_x86_64-simulator/onnxruntime.framework/onnxruntime" \
+   && -f "$ORT_STAMP" && "$(cat "$ORT_STAMP")" == "$ORT_IOS_SHA256" ]]; then
   echo "[ok] onnxruntime ${ORT_VERSION} iOS xcframework already present and verified"
 else
-  download_verified_file "$ORT_IOS_URL" "$ORT_IOS_SHA256" "${TMP_DIR}/ort.zip" "onnxruntime ${ORT_VERSION} iOS static xcframework"
-  extract_zip "${TMP_DIR}/ort.zip" "${TMP_DIR}/ort-extract"
+  if [[ -z "$CACHE_DIR" ]]; then
+    download_verified_file "$ORT_IOS_URL" "$ORT_IOS_SHA256" "$ORT_ARCHIVE" "onnxruntime ${ORT_VERSION} iOS static xcframework"
+  fi
+  extract_zip "$ORT_ARCHIVE" "${TMP_DIR}/ort-extract"
   ORT_XC="$(find "${TMP_DIR}/ort-extract" -maxdepth 3 -name 'onnxruntime.xcframework' -print -quit)"
   if [[ -z "$ORT_XC" ]]; then
     echo "Error: onnxruntime.xcframework not found in verified archive." >&2
@@ -204,6 +249,6 @@ download_verified_file "$VAD_MODEL_URL" "$VAD_MODEL_SHA256" "${MODELS_DIR}/${VAD
 download_verified_file "$SPEAKER_MODEL_URL" "$SPEAKER_MODEL_SHA256" "${MODELS_DIR}/${SPEAKER_MODEL_RELPATH}" "Models/${SPEAKER_MODEL_RELPATH}"
 
 # Remove any leftover temporary files inside Models/ before bundling
-find "$MODELS_DIR" -name '.DS_Store' -o -name '*.part.*' -delete
+find "$MODELS_DIR" \( -name '.DS_Store' -o -name '*.part.*' \) -delete
 
 echo "[ok] All pinned iOS dependencies and bundled models are verified in ${ROOT}"

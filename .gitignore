@@ -4,6 +4,7 @@
 *.opus.raw
 *.wav
 Vendor/
+App/Models/
 App/OpenBean.xcodeproj/
 App/build/
 App/build-demo/

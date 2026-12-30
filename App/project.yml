@@ -1,5 +1,4 @@
 # Independent iPhone-only XcodeGen spec for OpenBean Private.
-# Replaces upstream App/project.yml on a pinned temporary checkout.
 name: OpenBean
 options:
   bundleIdPrefix: dev.openbean.privacy
