@@ -181,3 +181,7 @@ jobs:
           path: ${{ runner.temp }}/ui-shots/
           if-no-files-found: error
           retention-days: 7
+
+      - name: Check that every shown string has a Chinese translation
+        if: ${{ !cancelled() && steps.build-sim.outcome == 'success' }}
+        run: python3 Privacy/check-strings.py "$RUNNER_TEMP/sim-build"

@@ -27,6 +27,7 @@ OpenBean Private is an independent, local-first iPhone fork of [imraywang/openbe
 - `Privacy/run-unit-tests.sh` & `Privacy/UnitTestPackage.swift` — runs `OpenBeanKit` and `OpenBeanLibrary` unit tests without needing the macOS `sherpa-onnx` library.
 - `Privacy/CloudTests.swift` — standalone tests for `App/Mobile/ManualCloud.swift`.
 - `Privacy/verify-ipa.sh` — inspects the built `OpenBean-Private.ipa` (executables, plists, localizations, unsigned/no-Wi-Fi checks, and bundled model SHA-256s).
+- `Privacy/check-strings.py` — lists strings the compiled app shows without a Chinese translation.
 - `Privacy/ui-shots.sh` — captures simulator UI screenshots across screen sizes, appearances, languages, and Dynamic Type using demo data.
 
 ### Local-first processing and optional manual HTTPS AI
@@ -131,6 +132,7 @@ OpenBean Private 是基于开源项目 [imraywang/openbean](https://github.com/i
 - `Privacy/run-unit-tests.sh` 与 `Privacy/UnitTestPackage.swift`：在不依赖 macOS 版 `sherpa-onnx` 的情况下运行 `OpenBeanKit` 与 `OpenBeanLibrary` 单元测试。
 - `Privacy/CloudTests.swift`：`App/Mobile/ManualCloud.swift` 的独立测试。
 - `Privacy/verify-ipa.sh`：校验生成的 `OpenBean-Private.ipa`（可执行文件、plist、本地化、未签名与无 Wi-Fi 权限检查以及内置模型 SHA-256）。
+- `Privacy/check-strings.py`：列出编译后的应用里还没有中文翻译的界面文字。
 - `Privacy/ui-shots.sh`：使用演示数据在 iOS 模拟器上批量截取多尺寸、浅深色、中英文和无障碍大字号界面截图。
 
 ### 本地优先与可选手动 HTTPS 大模型
