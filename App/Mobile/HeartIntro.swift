@@ -16,6 +16,7 @@ struct HeartIntroSheet: View {
     @State private var deleteFromRecorder: Bool
     @State private var retention: AudioRetention
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     static let steps = 4
 
     init(model: MobileModel, step: Int = 0) {
@@ -48,7 +49,9 @@ struct HeartIntroSheet: View {
     @ToolbarContentBuilder private var toolbarItems: some ToolbarContent {
         if step > 0 {
             ToolbarItem(placement: .topBarLeading) {
-                Button { withAnimation(.snappy) { step -= 1 } } label: {
+                Button {
+                    if reduceMotion { step -= 1 } else { withAnimation(.snappy) { step -= 1 } }
+                } label: {
                     Image(systemName: "chevron.left")
                         .foregroundStyle(BeanTheme.ink)
                 }
@@ -80,8 +83,10 @@ struct HeartIntroSheet: View {
         VStack(spacing: 16) {
             OnboardingDots(step: step, total: Self.steps)
             if step < Self.steps - 1 {
-                Button("Continue") { withAnimation(.snappy) { step += 1 } }
-                    .buttonStyle(.beanPrimary)
+                Button("Continue") {
+                    if reduceMotion { step += 1 } else { withAnimation(.snappy) { step += 1 } }
+                }
+                .buttonStyle(.beanPrimary)
             } else {
                 Button("Turn on Heart mode") { turnOnNow() }
                     .buttonStyle(.beanPrimary)

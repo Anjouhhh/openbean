@@ -10,6 +10,7 @@ struct WordListView: View {
     @State private var editing: GlossaryFile.EditTarget?
     @State private var query = ""
     @State private var saved = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var entries: [(index: Int, entry: GlossaryCorrector.Entry)] {
         file.entries.filter { e in
@@ -109,7 +110,11 @@ struct WordListView: View {
         file.save()
         // 共用的回填：词表变了就重新应用到已有的转写（列表、搜索、导出跟着更新）
         MobileModel.shared.glossaryBackfill.check(force: false)
-        withAnimation { saved = true }
+        if reduceMotion {
+            saved = true
+        } else {
+            withAnimation { saved = true }
+        }
     }
 }
 

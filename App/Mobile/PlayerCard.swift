@@ -28,6 +28,7 @@ struct PlayerCard: View {
 
     /// 拖动中的位置（0…1），松手才真的跳过去
     @State private var scrub: Double?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var duration: Double { max(controls.duration, 0.1) }
     private var time: Double { min(max(scrub.map { $0 * duration } ?? controls.time, 0), duration) }
@@ -160,7 +161,7 @@ struct PlayerCard: View {
             Image(systemName: controls.playing ? "pause.fill" : "play.fill")
                 .font(.system(size: size * 0.42))
                 .foregroundStyle(BeanTheme.onAccent)
-                .contentTransition(.symbolEffect(.replace))
+                .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                 .frame(width: size, height: size)
                 .background(BeanTheme.accent, in: Circle())
                 .contentShape(Circle())

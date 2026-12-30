@@ -12,6 +12,7 @@ struct OnboardingView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var step: Int
     @State private var deleteFromRecorder: Bool
     @State private var retention: AudioRetention
@@ -122,7 +123,11 @@ struct OnboardingView: View {
 
     private func move(to next: Int) {
         hapticStep += 1
-        withAnimation(.snappy) { step = next }
+        if reduceMotion {
+            step = next
+        } else {
+            withAnimation(.snappy) { step = next }
+        }
     }
 
     // MARK: - 底部

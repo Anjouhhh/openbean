@@ -23,6 +23,7 @@ struct RecordingsTab: View {
     @Bindable private var router = MobileRouter.shared
     @Namespace private var zoomNamespace
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var heart: Bool { library.settings.mode.callsDeviceHeartBean }
 
@@ -137,9 +138,13 @@ struct RecordingsTab: View {
         .scrollClipDisabled()
     }
 
+    private func animate(_ animation: Animation = .default, _ changes: () -> Void) {
+        if reduceMotion { changes() } else { withAnimation(animation, changes) }
+    }
+
     private func choose(_ f: StatusFilter) {
         filterHaptic += 1
-        withAnimation(.snappy) { status = f }
+        animate(.snappy) { status = f }
     }
 
     // MARK: - 按天分组
@@ -251,7 +256,7 @@ struct RecordingsTab: View {
             : AnyLayout(HStackLayout(spacing: 12))
         return layout {
             Button {
-                withAnimation(.snappy) {
+                animate(.snappy) {
                     if opened { openedDays.remove(day) } else { openedDays.insert(day) }
                 }
             } label: {
@@ -343,7 +348,7 @@ struct RecordingsTab: View {
                     .disabled(selection.isEmpty)
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Done") { withAnimation { selecting = false; selection = [] } }
+                Button("Done") { animate { selecting = false; selection = [] } }
             }
         } else {
             ToolbarItem(placement: .topBarLeading) {
@@ -363,7 +368,7 @@ struct RecordingsTab: View {
 
     private func moreMenu(empty: Bool) -> some View {
         Menu {
-            Button("Select", systemImage: "checkmark.circle") { withAnimation { selecting = true } }
+            Button("Select", systemImage: "checkmark.circle") { animate { selecting = true } }
                 .disabled(empty)
             Section {
                 ForEach(StatusFilter.menu) { f in
@@ -389,7 +394,7 @@ struct RecordingsTab: View {
             BeanFilterChip(verbatim: showSilentClips
                            ? String(localized: "Hide \(items.count) silent clips")
                            : String(localized: "\(items.count) silent clips hidden")) {
-                withAnimation(.snappy) { showSilentClips.toggle() }
+                animate(.snappy) { showSilentClips.toggle() }
             }
             Spacer(minLength: 0)
             Button(role: .destructive) {
@@ -451,7 +456,7 @@ struct RecordingsTab: View {
     private func deleteSelected() {
         delete(selection)
         selection = []
-        withAnimation { selecting = false }
+        animate { selecting = false }
     }
 
     private func refresh() async {

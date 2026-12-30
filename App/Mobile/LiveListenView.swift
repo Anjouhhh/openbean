@@ -8,6 +8,7 @@ import SwiftUI
 struct LiveListenView: View {
     let model: MobileModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var controller = LiveListenController()
     @State private var draftNote = ""
     @State private var hapticCount = 0
@@ -167,8 +168,12 @@ struct LiveListenView: View {
     }
 
     private func scrollToEnd(_ proxy: ScrollViewProxy) {
-        withAnimation(.easeOut(duration: 0.2)) {
+        if reduceMotion {
             proxy.scrollTo("bottom", anchor: .bottom)
+        } else {
+            withAnimation(.easeOut(duration: 0.2)) {
+                proxy.scrollTo("bottom", anchor: .bottom)
+            }
         }
     }
 

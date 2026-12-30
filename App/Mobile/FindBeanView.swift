@@ -15,7 +15,6 @@ struct FindBeanView: View {
     @State private var findMyMode = Flavor.launchedWithDemoArg
     @State private var togglingFindMy = false
     @State private var findMyFeedback: String?
-    @State private var pulse = false
     @State private var hapticCount = 0
     @State private var demoStep = 0
 
@@ -61,20 +60,30 @@ struct FindBeanView: View {
             }
             .sensoryFeedback(.impact(weight: .light), trigger: hapticCount)
             .task { await pollRSSILoop() }
-            .onAppear {
-                guard !reduceMotion else { return }
-                withAnimation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true)) {
-                    pulse = true
-                }
-            }
         }
     }
 
     private var rings: some View {
+        Group {
+            if reduceMotion {
+                ringsContent(pulseOpacity: 1)
+            } else {
+                PhaseAnimator([1.0, 0.7]) { opacity in
+                    ringsContent(pulseOpacity: opacity)
+                } animation: { _ in
+                    .easeInOut(duration: 1.8)
+                }
+            }
+        }
+        .frame(width: 340, height: 340)
+        .accessibilityHidden(true)
+    }
+
+    private func ringsContent(pulseOpacity: Double) -> some View {
         ZStack {
-            ring(0, size: 340, width: 2, color: BeanTheme.hairline)
-            ring(1, size: 252, width: 3, color: BeanTheme.quiet)
-            ring(2, size: 164, width: 3, color: BeanTheme.quiet)
+            ring(0, size: 340, width: 2, color: BeanTheme.hairline, pulseOpacity: pulseOpacity)
+            ring(1, size: 252, width: 3, color: BeanTheme.quiet, pulseOpacity: pulseOpacity)
+            ring(2, size: 164, width: 3, color: BeanTheme.quiet, pulseOpacity: pulseOpacity)
             if colorScheme == .dark && finish == .obsidian {
                 Circle()
                     .fill(BeanTheme.darkArtworkBacking.opacity(0.55))
@@ -87,17 +96,15 @@ struct FindBeanView: View {
                 .frame(width: 124, height: 124)
                 .opacity(reachable ? 1 : 0.6)
         }
-        .frame(width: 340, height: 340)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: litRing)
-        .accessibilityHidden(true)
     }
 
-    private func ring(_ index: Int, size: CGFloat, width: CGFloat, color: Color) -> some View {
+    private func ring(_ index: Int, size: CGFloat, width: CGFloat, color: Color, pulseOpacity: Double) -> some View {
         let lit = litRing == index
         return Circle()
             .strokeBorder(lit ? BeanTheme.accent : color, lineWidth: lit ? 4 : width)
             .frame(width: size, height: size)
-            .opacity(lit && pulse ? 0.7 : 1)
+            .opacity(lit ? pulseOpacity : 1)
     }
 
     private var statusCopy: some View {

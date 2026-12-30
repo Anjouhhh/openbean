@@ -22,6 +22,7 @@ struct ConversationDetailView: View {
     @State private var editingSpeaker: Int?
     @State private var speakerDraft = ""
     @ScaledMetric(relativeTo: .subheadline) private var timeColumn: CGFloat = 54
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var recording: Recording? { library.recordings.first { $0.id == key.recording } }
     private var conversation: Conversation? {
@@ -67,7 +68,11 @@ struct ConversationDetailView: View {
             .safeAreaInset(edge: .bottom) { playerBar(r, c, inTranscript: selected == .transcript) }
             .onChange(of: currentLine(r, c)) { _, i in
                 guard let i, player.playing, selected == .transcript else { return }
-                withAnimation { proxy.scrollTo(i, anchor: .center) }
+                if reduceMotion {
+                    proxy.scrollTo(i, anchor: .center)
+                } else {
+                    withAnimation { proxy.scrollTo(i, anchor: .center) }
+                }
             }
         }
         .navigationTitle(Text(verbatim: title))

@@ -42,6 +42,7 @@ struct RecordingDetail: View {
     @State private var confirmDiscardLatest = false
     @State private var demoShown = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var playback: Playback { Playback.shared }
     private var recording: Recording? { library.recordings.first { $0.id == id && !$0.isDictation } }
@@ -414,7 +415,11 @@ struct RecordingDetail: View {
         scrolledToHit = true
         follow = false
         try? await Task.sleep(for: .milliseconds(300))
-        withAnimation { proxy.scrollTo(ParagraphID(index: p), anchor: .center) }
+        if reduceMotion {
+            proxy.scrollTo(ParagraphID(index: p), anchor: .center)
+        } else {
+            withAnimation { proxy.scrollTo(ParagraphID(index: p), anchor: .center) }
+        }
     }
 
     /// 时间 t 落在哪一句（最后一句开始时间不晚于 t 的）
@@ -590,6 +595,7 @@ private struct PlaybackFollower: View {
     let sections: TranscriptLayout
     let active: Bool
     let proxy: ScrollViewProxy
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let playback = Playback.shared
@@ -601,7 +607,11 @@ private struct PlaybackFollower: View {
         return Color.clear
             .onChange(of: paragraph) { _, p in
                 guard let p else { return }
-                withAnimation(.easeInOut(duration: 0.35)) { proxy.scrollTo(ParagraphID(index: p), anchor: .center) }
+                if reduceMotion {
+                    proxy.scrollTo(ParagraphID(index: p), anchor: .center)
+                } else {
+                    withAnimation(.easeInOut(duration: 0.35)) { proxy.scrollTo(ParagraphID(index: p), anchor: .center) }
+                }
             }
             .accessibilityHidden(true)
     }
