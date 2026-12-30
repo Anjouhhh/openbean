@@ -136,7 +136,7 @@ struct BottomAccessoryBar: View {
                                 .foregroundStyle(BeanTheme.ink)
                                 .lineLimit(1)
                             if !isInline {
-                                Text("Recording")
+                                Text("Now recording")
                                     .font(BeanTheme.footnote)
                                     .foregroundStyle(BeanTheme.inkTertiary)
                                     .lineLimit(1)

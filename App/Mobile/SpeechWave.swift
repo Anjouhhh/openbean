@@ -2,6 +2,7 @@
 
 import OpenBeanLibrary
 import SwiftUI
+import UIKit
 
 // MARK: - DayGlyph (Three-Bar Daily Speech Indicator)
 
@@ -141,6 +142,9 @@ struct SpeechWave: View {
     var accessibilityValueText: String? = nil
     var onScrub: ((Double, Bool) -> Void)? = nil
     var onAccessibilityAdjust: ((AccessibilityAdjustmentDirection) -> Void)? = nil
+    /// Set for the day wave, which sits inside a vertically scrolling page: scrubbing then uses a
+    /// UIKit pan that only begins for mostly horizontal movement, so the page still scrolls.
+    var insideScrollView = false
 
     @State private var horizontalDragActive = false
 
@@ -220,6 +224,7 @@ struct SpeechWave: View {
             onScrub: onScrub,
             onAccessibilityAdjust: onAccessibilityAdjust
         )
+        insideScrollView = true
     }
 
     /// Sampled waveform initializer (playback scrubber, mini waves, search hit waves).
@@ -289,6 +294,7 @@ struct SpeechWave: View {
                     width: geo.size.width,
                     minimumDistance: dragMinimumDistance,
                     horizontalDragActive: $horizontalDragActive,
+                    insideScrollView: insideScrollView,
                     onScrub: onScrub
                 ))
         }
@@ -375,6 +381,7 @@ private struct WaveScrubModifier: ViewModifier {
     let width: CGFloat
     let minimumDistance: CGFloat
     @Binding var horizontalDragActive: Bool
+    let insideScrollView: Bool
     let onScrub: ((Double, Bool) -> Void)?
 
     private func fraction(for x: CGFloat) -> Double {
@@ -384,7 +391,18 @@ private struct WaveScrubModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         if let onScrub {
-            if minimumDistance <= 0 {
+            if insideScrollView {
+                content
+                    .gesture(HorizontalPanGesture { x, ended in
+                        onScrub(fraction(for: x), ended)
+                    })
+                    .simultaneousGesture(
+                        SpatialTapGesture(coordinateSpace: .local)
+                            .onEnded { value in
+                                onScrub(fraction(for: value.location.x), true)
+                            }
+                    )
+            } else if minimumDistance <= 0 {
                 content
                     .gesture(
                         DragGesture(minimumDistance: 0, coordinateSpace: .local)
@@ -421,6 +439,52 @@ private struct WaveScrubModifier: ViewModifier {
             }
         } else {
             content
+        }
+    }
+}
+
+/// A pan that begins only for mostly horizontal movement. The enclosing scroll view waits for it
+/// to fail, so a vertical drag that starts on the wave still scrolls the page.
+private struct HorizontalPanGesture: UIGestureRecognizerRepresentable {
+    /// Local x position, and whether the finger has lifted.
+    let onPan: (CGFloat, Bool) -> Void
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return false }
+            let velocity = pan.velocity(in: pan.view)
+            return abs(velocity.x) > abs(velocity.y)
+        }
+
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool {
+            otherGestureRecognizer.view is UIScrollView
+        }
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
+        Coordinator()
+    }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) {}
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        switch recognizer.state {
+        case .began, .changed:
+            onPan(context.converter.localLocation.x, false)
+        case .ended, .cancelled:
+            onPan(context.converter.localLocation.x, true)
+        default:
+            break
         }
     }
 }

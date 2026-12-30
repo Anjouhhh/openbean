@@ -42,8 +42,13 @@ enum BeanFormat {
 // MARK: - Journal Prose Modifier (19pt / 32pt Line Height, Dynamic Type Scaled)
 
 private struct BeanJournalModifier: ViewModifier {
-    @ScaledMetric(relativeTo: .body) private var fontSize: CGFloat = 19
-    @ScaledMetric(relativeTo: .body) private var lineSpacing: CGFloat = 9
+    @ScaledMetric private var fontSize: CGFloat
+    @ScaledMetric private var lineSpacing: CGFloat
+
+    init(size: CGFloat, lineSpacing: CGFloat) {
+        _fontSize = ScaledMetric(wrappedValue: size, relativeTo: .body)
+        _lineSpacing = ScaledMetric(wrappedValue: lineSpacing, relativeTo: .body)
+    }
 
     func body(content: Content) -> some View {
         content
@@ -66,8 +71,9 @@ private struct BeanPageTitleModifier: ViewModifier {
 }
 
 extension View {
-    func beanJournalStyle() -> some View {
-        modifier(BeanJournalModifier())
+    /// Journal prose is 19/32; the recording detail sets the same face a step smaller.
+    func beanJournalStyle(size: CGFloat = 19, lineSpacing: CGFloat = 9) -> some View {
+        modifier(BeanJournalModifier(size: size, lineSpacing: lineSpacing))
     }
 
     func beanPageTitleStyle() -> some View {
@@ -139,6 +145,8 @@ struct BeanTimeRow<Content: View>: View {
     var timeWeight: Font.Weight = .medium
     var marked: Bool = false
     var columnWidth: CGFloat = BeanTheme.timeColumnWidth
+    /// When set, the mark flag is a button (for example "play from this mark").
+    var onMark: (() -> Void)? = nil
     @ViewBuilder var content: () -> Content
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -174,11 +182,28 @@ struct BeanTimeRow<Content: View>: View {
             .lineLimit(1)
     }
 
-    private var markIcon: some View {
+    @ViewBuilder private var markIcon: some View {
+        if let onMark {
+            // The negative padding keeps the 44 pt target from moving the layout.
+            Button(action: onMark) {
+                flag
+                    .padding(.vertical, 14)
+                    .padding(.trailing, 30)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.vertical, -14)
+            .padding(.trailing, -30)
+            .accessibilityLabel("Play from your mark")
+        } else {
+            flag.accessibilityHidden(true)
+        }
+    }
+
+    private var flag: some View {
         Image(systemName: "flag.fill")
             .font(BeanTheme.footnote)
             .foregroundStyle(BeanTheme.mark)
-            .accessibilityHidden(true)
     }
 }
 
