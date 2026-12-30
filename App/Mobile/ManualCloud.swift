@@ -371,12 +371,13 @@ struct ManualCloudRequestSnapshot: Equatable, Sendable, Identifiable {
     }
 
     static let httpMethod = "POST"
+    static let authorizationHeaderName = "Authorization"
     static let nonSecretHeaders: [(name: String, value: String)] = [
         ("Accept", "application/json"),
         ("Content-Type", "application/json"),
     ]
     static let previewAllowedHeaderNames: Set<String> = ["accept", "content-type"]
-    static let redactedAuthorizationHeader = (name: "Authorization", value: "Bearer ••••")
+    static let redactedAuthorizationHeader = (name: authorizationHeaderName, value: "Bearer ••••")
 
     func makeURLRequest() -> URLRequest {
         var request = URLRequest(url: endpoint.url)
@@ -386,24 +387,28 @@ struct ManualCloudRequestSnapshot: Equatable, Sendable, Identifiable {
         for header in Self.nonSecretHeaders {
             request.setValue(header.value, forHTTPHeaderField: header.name)
         }
-        request.setValue("Bearer \(apiKey.value)", forHTTPHeaderField: "Authorization")
+        request.setValue("Bearer \(apiKey.value)", forHTTPHeaderField: Self.authorizationHeaderName)
         request.httpBody = payloadData
         return request
     }
 
-    /// Filters HTTP headers for user-facing previews using an explicit non-secret allowlist and
-    /// a static redacted `Authorization` header (matched case-insensitively). Unknown or secret
-    /// headers are omitted and authorization header values are never copied into the preview.
-    static func redactHeadersForPreview(_ headers: [String: String]) -> [(name: String, value: String)] {
+    /// Single header-redaction pipeline used by `redactedRequestPreview()`: keeps only explicitly
+    /// allowlisted non-secret headers (canonicalizing names) and replaces any `Authorization` header
+    /// (matched case-insensitively) with the static redacted mask. Unknown or secret headers are
+    /// omitted and authorization header values are never copied into the preview.
+    static func redactHeadersForPreview(_ headers: [(name: String, value: String)]) -> [(name: String, value: String)] {
+        let canonicalNames = Dictionary(
+            nonSecretHeaders.map { ($0.name.lowercased(), $0.name) },
+            uniquingKeysWith: { first, _ in first }
+        )
         var safeByLowered: [String: (name: String, value: String)] = [:]
         var hasAuthorization = false
         for (name, value) in headers {
             let lowered = name.lowercased()
-            if lowered == "authorization" {
+            if lowered == authorizationHeaderName.lowercased() {
                 hasAuthorization = true
             } else if previewAllowedHeaderNames.contains(lowered) {
-                let canonicalName = nonSecretHeaders.first { $0.name.lowercased() == lowered }?.name ?? name
-                safeByLowered[lowered] = (name: canonicalName, value: value)
+                safeByLowered[lowered] = (name: canonicalNames[lowered] ?? name, value: value)
             }
         }
         var result = Array(safeByLowered.values)
@@ -415,11 +420,11 @@ struct ManualCloudRequestSnapshot: Equatable, Sendable, Identifiable {
 
     /// Renders the exact outbound HTTP request for inspection without reading `apiKey.value`.
     func redactedRequestPreview() -> String {
-        let previewHeaders = (Self.nonSecretHeaders.filter { Self.previewAllowedHeaderNames.contains($0.name.lowercased()) }
-                              + [Self.redactedAuthorizationHeader])
-            .sorted { $0.name.lowercased() < $1.name.lowercased() }
-            .map { "\($0.name): \($0.value)" }
-        let head = ["\(Self.httpMethod) \(endpoint.canonicalString)"] + previewHeaders
+        let previewHeaders = Self.redactHeadersForPreview(
+            Self.nonSecretHeaders + [(name: Self.authorizationHeaderName, value: "")]
+        )
+        let head = ["\(Self.httpMethod) \(endpoint.canonicalString)"]
+            + previewHeaders.map { "\($0.name): \($0.value)" }
         return head.joined(separator: "\n") + "\n\n" + String(decoding: payloadData, as: UTF8.self)
     }
 }

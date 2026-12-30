@@ -16,6 +16,7 @@ struct RecorderBindingView: View {
     @State private var showImport = false
     @State private var confirmOverwrite = false
     @State private var confirmImportOverwrite = false
+    @State private var submittedImport: BindingCredentials?
     @State private var pendingImport: BindingCredentials?
     @State private var confirmRemove = false
 
@@ -38,8 +39,13 @@ struct RecorderBindingView: View {
             importSection
         }
         .onAppear { refreshKeyStatus() }
-        .onDisappear { pendingImport = nil }
-        .sheet(isPresented: $showImport) {
+        .onDisappear { clearPendingImport() }
+        .onChange(of: confirmImportOverwrite) { _, isPresented in
+            if !isPresented {
+                pendingImport = nil
+            }
+        }
+        .sheet(isPresented: $showImport, onDismiss: handleImportSheetDismissed) {
             if !isDemo {
                 BindingImportSheet { text in importKey(text) }
             }
@@ -49,19 +55,21 @@ struct RecorderBindingView: View {
         } message: {
             Text("The existing saved key will be replaced. Only continue if the recorder was unbound or reset.")
         }
-        .confirmationDialog("Replace existing binding key?", isPresented: $confirmImportOverwrite, titleVisibility: .visible) {
+        .confirmationDialog(
+            "Replace existing binding key?",
+            isPresented: $confirmImportOverwrite,
+            titleVisibility: .visible,
+            presenting: pendingImport
+        ) { creds in
             Button("Replace key", role: .destructive) {
-                guard !isDemo, let creds = pendingImport else {
-                    pendingImport = nil
-                    return
-                }
                 pendingImport = nil
+                guard !isDemo else { return }
                 commitImport(creds, overwrite: true)
             }
             Button("Cancel", role: .cancel) {
                 pendingImport = nil
             }
-        } message: {
+        } message: { _ in
             Text("The existing saved key will be replaced with the imported key.")
         }
         .confirmationDialog("Remove saved binding key?", isPresented: $confirmRemove, titleVisibility: .visible) {
@@ -160,6 +168,7 @@ struct RecorderBindingView: View {
                 .padding(.bottom, 14)
             Button("Import key") {
                 guard !isDemo else { return }
+                clearPendingImport()
                 showImport = true
             }
             .buttonStyle(.beanQuiet)
@@ -208,12 +217,30 @@ struct RecorderBindingView: View {
         }
     }
 
+    private func clearPendingImport() {
+        submittedImport = nil
+        pendingImport = nil
+        confirmImportOverwrite = false
+    }
+
     private func importKey(_ text: String) {
+        guard showImport else { return }
         showImport = false
+        clearPendingImport()
         guard !isDemo else { return }
         guard let creds = BindingCredentials.parseJSON(text) else {
             statusOK = false
             statusMessage = RecorderBindingError.invalidCredentials.description
+            return
+        }
+        submittedImport = creds
+    }
+
+    private func handleImportSheetDismissed() {
+        guard let creds = submittedImport else { return }
+        submittedImport = nil
+        guard !isDemo else {
+            clearPendingImport()
             return
         }
         let existingKey = BindingCredentials.exists()
