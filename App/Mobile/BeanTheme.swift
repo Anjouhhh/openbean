@@ -3,65 +3,112 @@
 import SwiftUI
 import UIKit
 
-/// OpenBean iOS 27 Visual Language (Scheme 2 · Things 3 Glacier White × Modern Cobalt Blue):
-/// - Light mode: Glacier White (#F6F7FA) + Pure White Cards (#FFFFFF) + Cobalt Blue (#2E6FE8)
-/// - Dark mode: Deep Navy-Obsidian (#0E1117) + Slate Surface (#161B22) + Luminous Cobalt (#5490FF)
-/// - Signal Vermilion (#E24A33 / #F26346) is reserved strictly for active recording & destructive cues.
+/// OpenBean iOS 26 Design Tokens.
+///
+/// One colour, one job:
+/// - `accent`: current position and tappable controls.
+/// - `signal`: recording and deleting only.
+/// - `mark`: the user's own double-tap marks only (warnings use `ink` on `well`).
+/// - `outbound`: content leaving this iPhone (black in light mode, white in dark mode).
+/// - `ink`: content, speech waves, battery and storage bars.
 enum BeanTheme {
-    /// Adaptive dynamic UIColor helper
-    private static func dynamic(light: (CGFloat, CGFloat, CGFloat), dark: (CGFloat, CGFloat, CGFloat)) -> Color {
+    private static func dynamic(light: UInt32, dark: UInt32) -> Color {
         Color(UIColor { traits in
-            let c = traits.userInterfaceStyle == .dark ? dark : light
-            return UIColor(red: c.0, green: c.1, blue: c.2, alpha: 1)
+            let hex = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(
+                red: CGFloat((hex >> 16) & 0xFF) / 255,
+                green: CGFloat((hex >> 8) & 0xFF) / 255,
+                blue: CGFloat(hex & 0xFF) / 255,
+                alpha: 1
+            )
         })
     }
 
     // MARK: - Surfaces
 
-    /// Main canvas (glacier white / deep navy-obsidian)
-    static let canvas = dynamic(light: (0.965, 0.969, 0.980), dark: (0.055, 0.067, 0.090))
-    /// Elevated card surface
-    static let surface = dynamic(light: (1.000, 1.000, 1.000), dark: (0.086, 0.106, 0.133))
-    /// Subtle nested pill / inset well
-    static let well = dynamic(light: (0.925, 0.937, 0.961), dark: (0.129, 0.153, 0.200))
-    /// Hairline architectural divider / card border
-    static let hairline = dynamic(light: (0.882, 0.898, 0.933), dark: (0.169, 0.200, 0.259))
+    static let canvas = dynamic(light: 0xF6F7FA, dark: 0x0E1117)
+    static let surface = dynamic(light: 0xFFFFFF, dark: 0x181D26)
+    static let well = dynamic(light: 0xECEFF5, dark: 0x222936)
+    /// Selected segment or button lifted on top of a `well`.
+    static let raised = dynamic(light: 0xFFFFFF, dark: 0x3B4659)
+    static let hairline = dynamic(light: 0xDFE4EC, dark: 0x2A3240)
 
     // MARK: - Ink
 
-    static let ink = dynamic(light: (0.086, 0.106, 0.149), dark: (0.941, 0.957, 0.980))
-    static let inkSecondary = dynamic(light: (0.376, 0.416, 0.486), dark: (0.569, 0.612, 0.682))
-    static let inkTertiary = dynamic(light: (0.549, 0.584, 0.651), dark: (0.384, 0.431, 0.510))
+    static let ink = dynamic(light: 0x161B26, dark: 0xF0F4FA)
+    static let inkSecondary = dynamic(light: 0x4A5468, dark: 0xAEB9CA)
+    static let inkTertiary = dynamic(light: 0x5E687C, dark: 0x8490A5)
+    static let quiet = dynamic(light: 0xC3CAD7, dark: 0x465167)
 
-    // MARK: - Signal Palette
+    // MARK: - Accent
 
-    /// Primary calm UI accent (Things 3 Modern Cobalt Blue: tabs, toggles, checkboxes, standard CTAs)
-    static let accent = dynamic(light: (0.180, 0.435, 0.910), dark: (0.329, 0.565, 1.000))
-    /// Reserved exclusively for active recording, LED bloom, low-battery warnings & destructive actions
-    static let signal = dynamic(light: (0.886, 0.290, 0.200), dark: (0.949, 0.388, 0.275))
-    /// Calm ready / decision indicator (Balanced Emerald)
-    static let sage = dynamic(light: (0.165, 0.553, 0.420), dark: (0.278, 0.729, 0.569))
-    /// In-case / syncing quiet background tone (Steel Blue)
-    static let slate = dynamic(light: (0.322, 0.447, 0.600), dark: (0.435, 0.580, 0.761))
-    /// Cloud / uploaded indicator (Mineral Teal)
-    static let teal = dynamic(light: (0.125, 0.561, 0.549), dark: (0.251, 0.749, 0.733))
-    /// Double-tap mark / attention highlight (Things 3 Warm Amber Gold)
-    static let ochre = dynamic(light: (0.898, 0.643, 0.098), dark: (0.949, 0.729, 0.227))
+    static let accent = dynamic(light: 0x2563DB, dark: 0x6B9EFF)
+    static let accentSoft = dynamic(light: 0xE8F0FE, dark: 0x1D2E50)
+    static let onAccent = dynamic(light: 0xFFFFFF, dark: 0x0E1117)
 
-    // MARK: - Typography (Pure Sans-Serif, Things 3 crispness)
+    // MARK: - Signal (Recording & Deleting Only)
 
-    static let editorialTitle: Font = .system(size: 32, weight: .bold)
-    static let editorialHeading: Font = .system(.title3, weight: .semibold)
-    static let editorialBody: Font = .system(.body, weight: .regular)
-    static let sectionKicker: Font = .system(.caption2, weight: .semibold)
+    static let signal = dynamic(light: 0xD63E27, dark: 0xCE3F28)
+    static let signalText = dynamic(light: 0xC23420, dark: 0xFF8A72)
+    static let signalSoft = dynamic(light: 0xFBE6E2, dark: 0x3A1F1C)
 
-    // MARK: - Radii & Spacing
+    // MARK: - Mark (User Double-Tap Marks Only)
 
-    static let cardRadius: CGFloat = 16
-    static let innerRadius: CGFloat = 12
+    static let mark = dynamic(light: 0xE5A419, dark: 0xF2BA3A)
+    static let markText = dynamic(light: 0x855700, dark: 0xF2C65C)
+
+    // MARK: - Outbound (Text Leaving This iPhone Only)
+
+    static let outbound = dynamic(light: 0x161B26, dark: 0xF0F4FA)
+    static let outboundInk = dynamic(light: 0xF3F6FB, dark: 0x161B26)
+    static let outboundInkSecondary = dynamic(light: 0xAAB5C7, dark: 0x4A5468)
+    static let outboundLine = dynamic(light: 0x3A4355, dark: 0xC9D1DE)
+
+    /// Subtle circular backing behind dark recorder photos in dark mode so the hardware stays legible.
+    static let darkArtworkBacking = Color(red: 0x5A / 255, green: 0x66 / 255, blue: 0x7C / 255)
+
+    // MARK: - Typography (System Font via Text Styles for Dynamic Type)
+
+    /// 34 bold (.largeTitle)
+    static let title: Font = .largeTitle.bold()
+    /// 27–28 bold (.title)
+    static let pageTitle: Font = .title.bold()
+    /// 20 semibold (.title3)
+    static let section: Font = .title3.weight(.semibold)
+    /// 17 semibold (.headline)
+    static let rowTitle: Font = .headline
+    /// Journal prose fallback font; prefer `.beanJournalStyle()` for exact 19pt / 32pt line height scaling.
+    static let journal: Font = .title3
+    /// 17 regular (.body)
+    static let body: Font = .body
+    /// 15 regular (.subheadline)
+    static let note: Font = .subheadline
+    /// 13 regular (.footnote) — smallest text size outside tab bar labels.
+    static let footnote: Font = .footnote
+
+    // MARK: - Layout & Radii
+
+    static let pageMargin: CGFloat = 20
+    static let timeColumnWidth: CGFloat = 54
+    static let cardRadius: CGFloat = 22
+    static let groupRadius: CGFloat = 24
+    static let innerRadius: CGFloat = 16
 }
 
-/// Editorial card container with warm surface, whisper-thin hairline stroke, and restrained shadow.
+// MARK: - Legacy Compatibility (Temporary — Remove Once Remaining Screens Migrate)
+
+extension BeanTheme {
+    static let sage = accent
+    static let slate = inkSecondary
+    static let teal = accent
+    static let ochre = mark
+
+    static let editorialTitle: Font = title
+    static let editorialHeading: Font = section
+    static let editorialBody: Font = body
+    static let sectionKicker: Font = footnote.weight(.semibold)
+}
+
 struct EditorialCard<Content: View>: View {
     var tint: Color? = nil
     var padding: CGFloat = 18
@@ -75,46 +122,21 @@ struct EditorialCard<Content: View>: View {
             .background {
                 RoundedRectangle(cornerRadius: BeanTheme.cardRadius, style: .continuous)
                     .fill(tint.map { $0.opacity(scheme == .dark ? 0.14 : 0.06) } ?? BeanTheme.surface)
-                    .shadow(color: Color.black.opacity(scheme == .dark ? 0.18 : 0.025), radius: 8, x: 0, y: 2)
             }
             .overlay {
-                RoundedRectangle(cornerRadius: BeanTheme.cardRadius, style: .continuous)
-                    .strokeBorder(tint.map { $0.opacity(0.28) } ?? BeanTheme.hairline.opacity(scheme == .dark ? 0.85 : 0.7), lineWidth: 0.5)
+                if let tint {
+                    RoundedRectangle(cornerRadius: BeanTheme.cardRadius, style: .continuous)
+                        .strokeBorder(tint.opacity(0.28), lineWidth: 0.5)
+                }
             }
     }
 }
 
-/// Crisp 0.5pt inset divider matching Things 3 list separation.
-struct BeanHairline: View {
-    var leading: CGFloat = 16
-
-    var body: some View {
-        Rectangle()
-            .fill(BeanTheme.hairline.opacity(0.7))
-            .frame(height: 0.5)
-            .padding(.leading, leading)
-    }
-}
-
-/// Small uppercase tracked section header (hardware-engraving feel).
 struct SectionKicker: View {
     let title: LocalizedStringKey
     var trailing: String? = nil
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title)
-                .font(BeanTheme.sectionKicker)
-                .tracking(0.9)
-                .textCase(.uppercase)
-                .foregroundStyle(BeanTheme.inkSecondary)
-            Spacer()
-            if let trailing {
-                Text(verbatim: trailing)
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(BeanTheme.inkTertiary)
-            }
-        }
-        .padding(.horizontal, 4)
+        BeanSectionHeader(title, trailing: trailing)
     }
 }

@@ -130,7 +130,18 @@ final class MobileModel {
         case "syncing":
             device.demoApply(state: .ready, info: DemoData.info(battery: 65, charging: true, caseBattery: 88, recording: false),
                              activity: .syncing)
-            library.demoSet(sync: .downloading(id: 0, done: 1, total: 3, fraction: 0.56, kbps: 38.4), secondsLeft: 18 * 60)
+            library.demoSet(sync: .downloading(id: 0, done: 0, total: 2, fraction: 0.46, kbps: 38.4), secondsLeft: 3 * 60)
+        case "disconnected":
+            device.demoApply(state: .idle, info: nil, activity: .idle)
+        case "connecting":
+            device.demoApply(state: .connecting, info: nil, activity: .idle)
+        case "playing":
+            device.demoApply(state: .ready, info: DemoData.info(battery: 78, charging: false, caseBattery: 92, recording: false),
+                             activity: .idle)
+            if let r = library.recordings.first(where: { $0.downloaded && !$0.isDictation }) {
+                Playback.shared.open(r, library: library)
+                Playback.shared.seek(min(312, max(0, r.duration * 0.15)))
+            }
         case "authRequired":
             device.demoApply(state: .ready, info: DemoData.info(battery: 74, charging: false, caseBattery: 82, recording: false),
                              activity: .idle, bindingRequired: true)
@@ -334,8 +345,8 @@ private struct LiveBottomAccessoryModifier: ViewModifier {
     let model: MobileModel
 
     func body(content: Content) -> some View {
-        if #available(iOS 26.1, *) {
-            content.tabViewBottomAccessory(isEnabled: BottomAccessoryBar.shouldShow(model: model)) {
+        if #available(iOS 26.0, *) {
+            content.tabViewBottomAccessory {
                 BottomAccessoryBar(model: model)
             }
         } else {
