@@ -12,16 +12,18 @@ SETTLE_SECONDS="${UI_SHOTS_SETTLE_SECONDS:-4}"
 usage() {
   cat <<EOF
 Usage:
-  $(basename "$0") --list
-  $(basename "$0") <OpenBean.app> <output-dir>
+  $(basename "$0") --list [--batch <batch>]
+  $(basename "$0") [--batch <batch>] <OpenBean.app> <output-dir>
 
 Boots iOS Simulators for each required screen size (402x874, 375x667, 440x956),
 installs <OpenBean.app>, launches each demo scene, waits for it to settle, and
 saves PNGs named <scene>-<device>-<light|dark>-<zh|en>.png in <output-dir>.
 
 Options:
-  --list      Expand the scene table and print every planned screenshot (dry run)
-  -h, --help  Show this help text
+  --list           Expand the scene table and print every planned screenshot (dry run)
+  --batch <batch>  Select a screenshot batch (default: all)
+                   Valid batches: all, preview, 402x874-rest, 375x667, 440x956
+  -h, --help       Show this help text
 
 Environment:
   UI_SHOTS_SETTLE_SECONDS  Seconds to wait after launch before capture (default: 4)
@@ -145,16 +147,53 @@ SCENES=(
   "onboarding-4-no-model     | ${V_SECONDARY} | -demoState onboarding -onboardingStep 3 -onboardingState noModel"
 )
 
-# Expand SCENES into TSV lines:
+# Design-review preview batch (23 key screenshots on standard 402x874).
+# Partitioned with 402x874-rest, 375x667, and 440x956 so the 4 CI batches are
+# pairwise disjoint and their union equals the full SCENES plan.
+PREVIEW_SHOTS=(
+  "today-402x874-light-zh.png"
+  "today-402x874-dark-zh.png"
+  "today-recording-402x874-light-zh.png"
+  "today-timeline-402x874-light-zh.png"
+  "memories-402x874-light-zh.png"
+  "memories-402x874-dark-zh.png"
+  "recording-402x874-light-zh.png"
+  "recording-402x874-dark-zh.png"
+  "recording-transcript-402x874-light-zh.png"
+  "recording-ai-402x874-light-zh.png"
+  "recording-ai-result-402x874-light-zh.png"
+  "recording-ai-compose-402x874-light-zh.png"
+  "recording-ai-confirm-402x874-light-zh.png"
+  "search-402x874-light-zh.png"
+  "search-results-402x874-light-zh.png"
+  "bean-sheet-402x874-light-zh.png"
+  "live-listen-402x874-light-zh.png"
+  "find-bean-402x874-light-zh.png"
+  "settings-402x874-light-zh.png"
+  "settings-privacy-402x874-light-zh.png"
+  "storage-402x874-light-zh.png"
+  "onboarding-1-402x874-light-zh.png"
+  "onboarding-4-402x874-light-zh.png"
+)
+
+# Expand SCENES into TSV lines (filtered by --batch):
 #   filename \t scene \t device \t appearance \t lang \t content_size \t launch_args
 expand_scenes() {
+  local target_batch="${1:-all}"
   printf '%s\n' "${SCENES[@]}" | python3 -c '
 import sys
+
+batch = sys.argv[1]
+preview_list = sys.argv[2:]
+valid_batches = {"all", "preview", "402x874-rest", "375x667", "440x956"}
+if batch not in valid_batches:
+    sys.exit(f"Unsupported batch: {batch!r}")
 
 valid_devices = {"402x874", "375x667", "440x956"}
 valid_appearances = {"light", "dark"}
 valid_langs = {"zh", "en"}
 seen_files = set()
+rows = []
 
 for lineno, raw in enumerate(sys.stdin, 1):
     line = raw.strip()
@@ -182,18 +221,76 @@ for lineno, raw in enumerate(sys.stdin, 1):
         if filename in seen_files:
             sys.exit(f"Duplicate output filename in scene table: {filename}")
         seen_files.add(filename)
-        print(f"{filename}\t{scene}\t{device}\t{appearance}\t{lang}\t{content_size}\t{launch_args}")
-'
+        rows.append((filename, scene, device, appearance, lang, content_size, launch_args))
+
+preview_set = set()
+for fname in preview_list:
+    if fname in preview_set:
+        sys.exit(f"Duplicate filename in PREVIEW_SHOTS: {fname}")
+    preview_set.add(fname)
+
+standard_files = {r[0] for r in rows if r[2] == "402x874"}
+invalid_preview = sorted(preview_set - standard_files)
+if invalid_preview:
+    sys.exit(f"PREVIEW_SHOTS contains filenames missing from 402x874 scene table: {invalid_preview}")
+
+if batch == "all":
+    selected = rows
+elif batch == "preview":
+    selected = [r for r in rows if r[0] in preview_set]
+elif batch == "402x874-rest":
+    selected = [r for r in rows if r[2] == "402x874" and r[0] not in preview_set]
+else:
+    selected = [r for r in rows if r[2] == batch]
+
+if not selected:
+    sys.exit(f"Batch {batch!r} matched 0 screenshots")
+
+for r in selected:
+    print("\t".join(r))
+' "$target_batch" "${PREVIEW_SHOTS[@]}"
 }
 
 # Parse CLI arguments
 LIST_ONLY=0
+BATCH="all"
+BATCH_SET=0
 POSITIONAL=()
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --list)
       LIST_ONLY=1
+      shift
+      ;;
+    --batch)
+      if [[ $# -lt 2 || -z "$2" || "$2" == -* ]]; then
+        echo "Error: --batch requires a value (all, preview, 402x874-rest, 375x667, 440x956)." >&2
+        usage >&2
+        exit 2
+      fi
+      if [[ "$BATCH_SET" -eq 1 ]]; then
+        echo "Error: --batch may only be specified once." >&2
+        usage >&2
+        exit 2
+      fi
+      BATCH="$2"
+      BATCH_SET=1
+      shift 2
+      ;;
+    --batch=*)
+      if [[ "$BATCH_SET" -eq 1 ]]; then
+        echo "Error: --batch may only be specified once." >&2
+        usage >&2
+        exit 2
+      fi
+      BATCH="${1#--batch=}"
+      if [[ -z "$BATCH" ]]; then
+        echo "Error: --batch requires a value (all, preview, 402x874-rest, 375x667, 440x956)." >&2
+        usage >&2
+        exit 2
+      fi
+      BATCH_SET=1
       shift
       ;;
     -h|--help)
@@ -212,13 +309,23 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+case "$BATCH" in
+  all|preview|402x874-rest|375x667|440x956)
+    ;;
+  *)
+    echo "Error: unknown --batch value: ${BATCH} (expected: all, preview, 402x874-rest, 375x667, 440x956)." >&2
+    usage >&2
+    exit 2
+    ;;
+esac
+
 if [[ "$LIST_ONLY" -eq 1 ]]; then
   if [[ ${#POSITIONAL[@]} -gt 0 ]]; then
     echo "Error: --list does not take positional arguments." >&2
     usage >&2
     exit 2
   fi
-  PLAN="$(expand_scenes)"
+  PLAN="$(expand_scenes "$BATCH")"
   printf 'FILE\tDEVICE\tAPPEARANCE\tLANG\tCONTENT_SIZE\tARGS\n'
   while IFS=$'\t' read -r filename scene device appearance lang content_size launch_args; do
     if [[ "$lang" == "zh" ]]; then
@@ -231,6 +338,7 @@ if [[ "$LIST_ONLY" -eq 1 ]]; then
   done <<< "$PLAN"
   printf '%s\n' "$PLAN" | python3 -c '
 import collections, sys
+batch = sys.argv[1]
 dev_counts = collections.Counter()
 app_counts = collections.Counter()
 lang_counts = collections.Counter()
@@ -253,11 +361,12 @@ dark = app_counts["dark"]
 zh = lang_counts["zh"]
 en = lang_counts["en"]
 a11y = size_counts["accessibility-large"]
+label = "" if batch == "all" else f" (batch={batch})"
 print(
-    f"\nTotal planned screenshots: {total} across {len(scenes)} scenes "
+    f"\nTotal planned screenshots{label}: {total} across {len(scenes)} scenes "
     f"({dev_summary}; light={light}, dark={dark}; zh={zh}, en={en}; a11y={a11y})"
 )
-'
+' "$BATCH"
   exit 0
 fi
 
@@ -327,7 +436,7 @@ cleanup() {
 trap cleanup EXIT
 
 PLAN_FILE="${WORK_TMP}/plan.tsv"
-expand_scenes > "$PLAN_FILE"
+expand_scenes "$BATCH" > "$PLAN_FILE"
 
 # Determine which device sizes are needed by the plan
 NEEDED_SIZES=()
@@ -347,6 +456,9 @@ for dev in seen:
     print(dev)
 PY
 )
+
+PLANNED_COUNT="$(awk 'NF {c++} END {print c+0}' "$PLAN_FILE")"
+echo "[plan] batch=${BATCH}: ${PLANNED_COUNT} screenshots across ${NEEDED_SIZES[*]}"
 
 # Query simctl for available runtimes, device types, and existing devices
 RUNTIMES_JSON="${WORK_TMP}/runtimes.json"
@@ -760,7 +872,9 @@ while IFS='|' read -r size udid state dt_name; do
   dev_shots="${WORK_TMP}/shots-${size}.tsv"
   dev_results="${WORK_TMP}/results-${size}.tsv"
 
-  # Sort each device's shots by (content_size, appearance) to minimize simctl ui switches
+  # Sort each device's shots by (content_size, appearance, lang) to minimize
+  # simctl ui switches while prioritizing standard-size light zh-Hans first
+  # (so preview captures today-402x874-light-zh.png first).
   python3 - "$PLAN_FILE" "$size" > "$dev_shots" <<'PY'
 import sys
 plan_path, target_size = sys.argv[1], sys.argv[2]
@@ -772,7 +886,7 @@ with open(plan_path, "r", encoding="utf-8") as f:
         cols = line.rstrip("\n").split("\t")
         if cols[2] == target_size:
             rows.append(cols)
-rows.sort(key=lambda c: (0 if c[5] == "large" else 1, c[3], c[4]))
+rows.sort(key=lambda c: (0 if c[5] == "large" else 1, 0 if c[3] == "light" else 1, 0 if c[4] == "zh" else 1))
 for cols in rows:
     print("\t".join(cols))
 PY
@@ -795,18 +909,22 @@ for sz in ${NEEDED_SIZES[@]+"${NEEDED_SIZES[@]}"}; do
 done
 
 # Summarize results across all workers
-python3 - "$PLAN_FILE" "$OUT_DIR" ${RESULT_FILES[@]+"${RESULT_FILES[@]}"} <<'PY'
+python3 - "$BATCH" "$PLAN_FILE" "$OUT_DIR" ${RESULT_FILES[@]+"${RESULT_FILES[@]}"} <<'PY'
 import os, sys
 
-plan_path = sys.argv[1]
-out_dir = sys.argv[2]
-result_files = sys.argv[3:]
+batch = sys.argv[1]
+plan_path = sys.argv[2]
+out_dir = sys.argv[3]
+result_files = sys.argv[4:]
 
 planned = []
 with open(plan_path, "r", encoding="utf-8") as f:
     for line in f:
         if line.strip():
             planned.append(line.rstrip("\n").split("\t")[0])
+
+if not planned:
+    sys.exit(f"Error: screenshot plan is empty (batch={batch})")
 
 results = {}
 for rf in result_files:
@@ -822,21 +940,28 @@ for rf in result_files:
             status, fname, reason, crashes = cols[:4]
             results[fname] = (status, reason, crashes)
 
+def valid_png(path):
+    if not os.path.isfile(path) or os.path.getsize(path) < 64:
+        return False
+    with open(path, "rb") as f:
+        return f.read(8) == b"\x89PNG\r\n\x1a\n"
+
 passed = []
 failed = []
 for fname in planned:
+    out_path = os.path.join(out_dir, fname)
     if fname not in results:
         failed.append((fname, "worker exited before running scene", ""))
     else:
         status, reason, crashes = results[fname]
-        if status == "PASS" and os.path.isfile(os.path.join(out_dir, fname)):
+        if status == "PASS" and valid_png(out_path):
             passed.append(fname)
         else:
-            failed.append((fname, reason or "image missing", crashes))
+            failed.append((fname, reason or "image missing or invalid", crashes))
 
 print("")
-print(f"UI screenshots summary: {len(passed)}/{len(planned)} succeeded, {len(failed)} failed")
-if failed:
+print(f"UI screenshots summary (batch={batch}): {len(passed)}/{len(planned)} succeeded, {len(failed)} failed")
+if failed or len(passed) != len(planned):
     print("Failed scenes:", file=sys.stderr)
     for fname, reason, crashes in failed:
         extra = f" [crash logs: {crashes}]" if crashes else ""

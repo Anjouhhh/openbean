@@ -28,7 +28,8 @@ OpenBean Private is an independent, local-first iPhone fork of [imraywang/openbe
 - `Privacy/CloudTests.swift` — standalone tests for `App/Mobile/ManualCloud.swift`.
 - `Privacy/verify-ipa.sh` — inspects the built `OpenBean-Private.ipa` (executables, plists, localizations, unsigned/no-Wi-Fi checks, and bundled model SHA-256s).
 - `Privacy/check-strings.py` — lists strings the compiled app shows without a Chinese translation.
-- `Privacy/ui-shots.sh` — captures simulator UI screenshots across screen sizes (`375x667`, `402x874`, `440x956`), light and dark appearances, Chinese/English samples, and `accessibility-large` Dynamic Type using demo data (use `--list` to inspect the scene plan without booting simulators; the Lock Screen Live Activity is not capturable via `simctl io screenshot`).
+- `Privacy/ui-shots.sh` — captures simulator UI screenshots across screen sizes (`375x667`, `402x874`, `440x956`), light and dark appearances, Chinese/English samples, and `accessibility-large` Dynamic Type using demo data (use `--list` to inspect the full scene plan without booting simulators, or `--batch <all|preview|402x874-rest|375x667|440x956>` to run or list a single-size batch; the Lock Screen Live Activity is not capturable via `simctl io screenshot`).
+- `Privacy/verify-ui-shots-plan.py` — offline check verifying that the four CI screenshot batches are single-size, pairwise disjoint, cover the full `--list` plan row-for-row, and reject invalid CLI arguments.
 
 ### Local-first processing and optional manual HTTPS AI
 
@@ -44,10 +45,10 @@ This workflow works in a private repository or a public fork without secrets, Ap
 1. Fork this repository on GitHub and keep `privacy-ios` as the default branch. GitHub only shows **Run workflow** for workflows on the default branch.
 2. Open the **Actions** tab, enable workflows if GitHub asks, and select **Build OpenBean Private for iPhone**.
 3. Select **Run workflow** to trigger a `workflow_dispatch` build on `macos-26` (inputs: `ipa` defaults to `true`, `screens` defaults to `false` for simulator UI screenshots).
-4. Download the `OpenBean-Private` artifact (`OpenBean-Private.ipa`), and `OpenBean-Private-UI-Shots` if `screens` was enabled.
+4. Download the `OpenBean-Private` artifact (`OpenBean-Private.ipa`), and if `screens` was enabled, the four screenshot batch artifacts: `OpenBean-Private-UI-Shots-preview` (uploaded first for fast design review on `402x874`), `OpenBean-Private-UI-Shots-402x874-rest`, `OpenBean-Private-UI-Shots-375x667`, and `OpenBean-Private-UI-Shots-440x956`.
 5. Sign and install `OpenBean-Private.ipa` on your iPhone with your own signing tool, such as Xcode, AltStore, SideStore, or Sideloadly.
 
-The workflow builds directly from this repository: it always runs `Privacy/CloudTests.swift` and the `OpenBeanKit` and `OpenBeanLibrary` unit tests, caches pinned downloads keyed on `Privacy/pins.env` while re-verifying SHA-256 checksums for XcodeGen, `sherpa-onnx`, ONNX Runtime, and every model file on every run, generates and checks the Xcode project with `Privacy/generate-project.sh`, builds and verifies the unsigned IPA with `Privacy/verify-ipa.sh` (when `ipa` is true), and optionally builds for the iOS Simulator and captures screenshots with `Privacy/ui-shots.sh` (when `screens` is true).
+The workflow builds directly from this repository: it always runs `Privacy/CloudTests.swift` and the `OpenBeanKit` and `OpenBeanLibrary` unit tests, caches pinned downloads keyed on `Privacy/pins.env` while re-verifying SHA-256 checksums for XcodeGen, `sherpa-onnx`, ONNX Runtime, and every model file on every run, generates and checks the Xcode project with `Privacy/generate-project.sh`, builds and verifies the unsigned IPA with `Privacy/verify-ipa.sh` (when `ipa` is true), and optionally builds once for the iOS Simulator, runs `Privacy/check-strings.py`, serially captures and uploads the four single-size screenshot batches via `Privacy/ui-shots.sh --batch ...` (uploading any produced PNGs even if a batch fails or times out), and fails the job if the Chinese string check or any batch is incomplete (when `screens` is true).
 
 ### Build locally on macOS
 
@@ -133,7 +134,8 @@ OpenBean Private 是基于开源项目 [imraywang/openbean](https://github.com/i
 - `Privacy/CloudTests.swift`：`App/Mobile/ManualCloud.swift` 的独立测试。
 - `Privacy/verify-ipa.sh`：校验生成的 `OpenBean-Private.ipa`（可执行文件、plist、本地化、未签名与无 Wi-Fi 权限检查以及内置模型 SHA-256）。
 - `Privacy/check-strings.py`：列出编译后的应用里还没有中文翻译的界面文字。
-- `Privacy/ui-shots.sh`：使用演示数据在 iOS 模拟器上批量截取多尺寸（`375x667`、`402x874`、`440x956`）、浅深色、中英文示例和无障碍大字号界面截图（可用 `--list` 预览截图清单而不启动模拟器；锁屏实时活动无法通过 `simctl io screenshot` 截取）。
+- `Privacy/ui-shots.sh`：使用演示数据在 iOS 模拟器上批量截取多尺寸（`375x667`、`402x874`、`440x956`）、浅深色、中英文示例和无障碍大字号界面截图（可用 `--list` 预览完整截图清单而不启动模拟器，也可用 `--batch <all|preview|402x874-rest|375x667|440x956>` 筛选单尺寸批次；锁屏实时活动无法通过 `simctl io screenshot` 截取）。
+- `Privacy/verify-ui-shots-plan.py`：离线计划校验脚本，检查四个 CI 截图批次各自单一尺寸、彼此无交集、并集逐项等于完整 `--list`，并校验非法参数报错退出。
 
 ### 本地优先与可选手动 HTTPS 大模型
 
@@ -149,10 +151,10 @@ OpenBean Private 是基于开源项目 [imraywang/openbean](https://github.com/i
 1. Fork 本仓库，并保持 `privacy-ios` 为默认分支。GitHub 只为默认分支上的工作流显示 **Run workflow**。
 2. 进入仓库的 **Actions** 页面，如有提示请先启用工作流，再选择 **Build OpenBean Private for iPhone**。
 3. 点击 **Run workflow** 手动触发 `macos-26` 构建（参数：`ipa` 默认为 `true`，`screens` 默认为 `false`，开启后会截取模拟器界面图）。
-4. 构建完成后下载产物 `OpenBean-Private`（内含 `OpenBean-Private.ipa`）；如开启了 `screens`，同时下载 `OpenBean-Private-UI-Shots`。
+4. 构建完成后下载产物 `OpenBean-Private`（内含 `OpenBean-Private.ipa`）；如开启了 `screens`，按批次下载四份截图产物：`OpenBean-Private-UI-Shots-preview`（标准 `402x874` 关键预览图，最先上传供设计审核）、`OpenBean-Private-UI-Shots-402x874-rest`、`OpenBean-Private-UI-Shots-375x667` 和 `OpenBean-Private-UI-Shots-440x956`。
 5. 使用你自己的签名工具（如 Xcode、AltStore、SideStore 或 Sideloadly）签名并安装到 iPhone。
 
-工作流直接从本仓库源码构建：始终运行 `Privacy/CloudTests.swift` 及 `OpenBeanKit`、`OpenBeanLibrary` 单元测试；按 `Privacy/pins.env` 哈希缓存依赖下载，但在每次恢复后仍会重新校验 XcodeGen、`sherpa-onnx`、ONNX Runtime 和所有内置模型的 SHA-256；通过 `Privacy/generate-project.sh` 生成并检查 Xcode 工程；开启 `ipa` 时编译未签名 IPA 并由 `Privacy/verify-ipa.sh` 校验成品；开启 `screens` 时编译模拟器包并运行 `Privacy/ui-shots.sh` 截屏。
+工作流直接从本仓库源码构建：始终运行 `Privacy/CloudTests.swift` 及 `OpenBeanKit`、`OpenBeanLibrary` 单元测试；按 `Privacy/pins.env` 哈希缓存依赖下载，但在每次恢复后仍会重新校验 XcodeGen、`sherpa-onnx`、ONNX Runtime 和所有内置模型的 SHA-256；通过 `Privacy/generate-project.sh` 生成并检查 Xcode 工程；开启 `ipa` 时编译未签名 IPA 并由 `Privacy/verify-ipa.sh` 校验成品；开启 `screens` 时仅编译一次模拟器包，先执行 `Privacy/check-strings.py` 简中检查，再通过 `Privacy/ui-shots.sh --batch ...` 按单尺寸串行分四批截屏并逐批上传（即使某批失败或超时仍会上传已产出的 PNG 并继续后续批次），最后统一核验简中检查与全部批次，如有缺漏则准确标记任务失败。
 
 ### 在本地 macOS 构建
 
