@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import SwiftUI
+import UIKit
 
 /// Optional, single-recording manual cloud AI sheet: choose the service, edit the instructions and the text,
 /// confirm, send once. Never sends automatically, never retries, and never logs secrets or transcript text.
@@ -24,6 +25,7 @@ struct ManualCloudView: View {
     @State private var inFlightHost: String?
     @State private var errorMessage: String?
     @State private var statusBanner: String?
+    @State private var demoApplied = false
     @FocusState private var editing: Bool
     @ScaledMetric(relativeTo: .subheadline) private var instructionsHeight: CGFloat = 100
     @ScaledMetric(relativeTo: .subheadline) private var textHeight: CGFloat = 270
@@ -86,6 +88,17 @@ struct ManualCloudView: View {
                 }
             }
             .navigationDestination(for: Route.self) { _ in AIServiceView() }
+        }
+        .background {
+            if MyAIDemo.state == .confirm && !demoApplied {
+                DemoConfirmPresenter {
+                    guard !demoApplied else { return }
+                    demoApplied = true
+                    prepareConfirmation()
+                }
+                .frame(width: 0, height: 0)
+                .accessibilityHidden(true)
+            }
         }
         // On the stack, not on the page inside it: opening the service page must not count as closing.
         .onDisappear {
@@ -370,13 +383,71 @@ struct ManualCloudView: View {
     }
 
     private func showDemoState() async {
-        guard let state = MyAIDemo.state, state == .confirm || state == .sending || state == .error else { return }
+        guard !demoApplied,
+              let state = MyAIDemo.state,
+              state == .sending || state == .error else { return }
+        demoApplied = true
         try? await Task.sleep(for: .milliseconds(700)) // let this sheet finish presenting
+        guard !Task.isCancelled else { return }
         switch state {
-        case .confirm: prepareConfirmation()
-        case .sending: if let snapshot = try? draft.buildSnapshot() { sendSample(snapshot) }
-        case .error: errorMessage = ManualCloudCopy.errorMessage(.httpError(statusCode: 401), language: language)
-        default: break
+        case .sending:
+            if let snapshot = try? draft.buildSnapshot() { sendSample(snapshot) }
+        case .error:
+            errorMessage = ManualCloudCopy.errorMessage(.httpError(statusCode: 401), language: language)
+        default:
+            break
+        }
+    }
+}
+
+/// One-shot `viewDidAppear` hook used only by `-aiDemo confirm` so the real confirmation
+/// sheet is presented once after the enclosing compose sheet finishes appearing.
+private struct DemoConfirmPresenter: UIViewControllerRepresentable {
+    let onAppearOnce: () -> Void
+
+    func makeUIViewController(context: Context) -> Controller {
+        Controller(onAppearOnce: onAppearOnce)
+    }
+
+    func updateUIViewController(_ uiViewController: Controller, context: Context) {
+        uiViewController.onAppearOnce = onAppearOnce
+    }
+
+    final class Controller: UIViewController {
+        var onAppearOnce: () -> Void
+        private var didSchedule = false
+
+        init(onAppearOnce: @escaping () -> Void) {
+            self.onAppearOnce = onAppearOnce
+            super.init(nibName: nil, bundle: nil)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError() }
+
+        override func viewDidLoad() {
+            super.viewDidLoad()
+            view.isHidden = true
+            view.isUserInteractionEnabled = false
+            view.backgroundColor = .clear
+        }
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            guard !didSchedule else { return }
+            didSchedule = true
+
+            let schedule = { [weak self] in
+                Task { @MainActor [weak self] in
+                    guard let self, self.viewIfLoaded?.window != nil, !self.isBeingDismissed else { return }
+                    self.onAppearOnce()
+                }
+            }
+            if let coordinator = transitionCoordinator,
+               coordinator.animate(alongsideTransition: nil, completion: { _ in schedule() }) {
+                return
+            }
+            schedule()
         }
     }
 }
@@ -418,7 +489,9 @@ private struct ManualCloudConfirmSheet: View {
                     .font(BeanTheme.note)
                     .lineSpacing(4)
                     .foregroundStyle(BeanTheme.outboundInkSecondary)
+                    .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 exactRequest
                     .padding(.top, 6)
             }
@@ -426,6 +499,7 @@ private struct ManualCloudConfirmSheet: View {
             .padding(.top, 26)
             .padding(.bottom, 16)
         }
+        .background(BeanTheme.outbound.ignoresSafeArea())
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaInset(edge: .bottom) { buttons }
         .presentationDetents([.large])
@@ -438,16 +512,24 @@ private struct ManualCloudConfirmSheet: View {
             Text("This text will leave your iPhone")
                 .font(BeanTheme.note)
                 .foregroundStyle(BeanTheme.outboundInkSecondary)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
             Text(verbatim: snapshot.endpoint.host)
                 .font(BeanTheme.pageTitle)
                 .foregroundStyle(BeanTheme.outboundInk)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 2)
+                .accessibilityAddTraits(.isHeader)
             Text(verbatim: snapshot.endpoint.canonicalString)
                 .font(BeanTheme.footnote)
                 .foregroundStyle(BeanTheme.outboundInkSecondary)
+                .multilineTextAlignment(.leading)
                 .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 2)
         }
-        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var dashes: some View {
@@ -467,11 +549,13 @@ private struct ManualCloudConfirmSheet: View {
                 Text(title)
                     .font(BeanTheme.note.weight(.semibold))
                     .foregroundStyle(BeanTheme.outboundInk)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                 Text("\(count) characters")
                     .font(BeanTheme.footnote.monospacedDigit())
                     .foregroundStyle(BeanTheme.outboundInkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -479,6 +563,7 @@ private struct ManualCloudConfirmSheet: View {
                 .font(BeanTheme.note)
                 .lineSpacing(4)
                 .foregroundStyle(BeanTheme.outboundInk)
+                .multilineTextAlignment(.leading)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -501,6 +586,8 @@ private struct ManualCloudConfirmSheet: View {
             } label: {
                 HStack(spacing: 6) {
                     Text(showingRequest ? "Hide the exact request" : "Show the exact request")
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                     Image(systemName: showingRequest ? "chevron.up" : "chevron.down")
                         .accessibilityHidden(true)
                 }
@@ -514,6 +601,7 @@ private struct ManualCloudConfirmSheet: View {
                 Text(verbatim: snapshot.redactedRequestPreview())
                     .font(.footnote.monospaced())
                     .foregroundStyle(BeanTheme.outboundInkSecondary)
+                    .multilineTextAlignment(.leading)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -533,10 +621,15 @@ private struct ManualCloudConfirmSheet: View {
                 .frame(height: 0.5)
                 .padding(.bottom, 10)
                 .accessibilityHidden(true)
-            Button("Send to \(snapshot.endpoint.host)") {
+            Button {
                 guard !confirmed else { return }
                 confirmed = true
                 onConfirmSend()
+            } label: {
+                Text("Send to \(snapshot.endpoint.host)")
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, 6)
             }
             .buttonStyle(.beanOnOutbound)
             .disabled(confirmed)
@@ -544,6 +637,8 @@ private struct ManualCloudConfirmSheet: View {
                 Text("Don't send yet")
                     .font(BeanTheme.body.weight(.medium))
                     .foregroundStyle(BeanTheme.outboundInk)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .contentShape(Rectangle())
             }

@@ -51,6 +51,7 @@ struct AIServiceView: View {
     @State private var confirmForgetKey = false
     @State private var confirmForgetAll = false
     @State private var problem: String?
+    @FocusState private var focusedEndpoint: Bool
 
     private var settingsStore: ManualCloudSettingsStore { AIService.settingsStore() }
     private var keyStore: any ManualCloudKeyStore { AIService.keyStore() }
@@ -82,14 +83,23 @@ struct AIServiceView: View {
 
     private var endpointField: some View {
         BeanFieldSection("API address", note: endpointNote) {
-            TextField(text: endpointText, prompt: Text(verbatim: "https://api.example.com/v1/chat/completions")) {
+            TextField(
+                text: endpointText,
+                prompt: Text(verbatim: "https://api.example.com/v1/chat/completions"),
+                axis: .vertical
+            ) {
                 Text("API address")
             }
             .font(BeanTheme.note)
+            .lineLimit(1...6)
+            .submitLabel(.done)
+            .focused($focusedEndpoint)
+            .onSubmit { focusedEndpoint = false }
             .textContentType(.URL)
             .keyboardType(.URL)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -162,7 +172,15 @@ struct AIServiceView: View {
 
     private var endpointText: Binding<String> {
         Binding(get: { draft?.endpointText ?? "" },
-                set: { problem = nil; draft?.updateEndpoint($0, keyStore: keyStore) })
+                set: { newValue in
+                    let current = draft?.endpointText ?? ""
+                    if newValue == current + "\n" || newValue == current + "\r\n" {
+                        focusedEndpoint = false
+                        return
+                    }
+                    problem = nil
+                    draft?.updateEndpoint(newValue, keyStore: keyStore)
+                })
     }
 
     private var modelText: Binding<String> {

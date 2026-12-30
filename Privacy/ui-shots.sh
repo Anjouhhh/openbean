@@ -800,11 +800,15 @@ run_device_worker() {
     pid="$(printf '%s\n' "$launch_out" | awk -F': ' 'NF>=2 {print $NF}' | tr -dc '0-9')"
 
     # Wait for the view to settle while monitoring whether the app stays alive.
-    # Chained My AI sheet states (confirm/sending/error) sleep 600ms + 700ms inside
-    # the app before presenting their second sheet/banner; give them +1s headroom.
+    # Chained My AI sheet states present the compose sheet after 600ms; sending/error
+    # update in place after 700ms (+1s), while confirm waits for the compose sheet
+    # transition to finish before presenting a nested confirmation sheet (+3s).
     local settle="$SETTLE_SECONDS"
     case " ${launch_args} " in
-      *" -aiDemo confirm "*|*" -aiDemo sending "*|*" -aiDemo error "*)
+      *" -aiDemo confirm "*)
+        settle=$(( settle + 3 ))
+        ;;
+      *" -aiDemo sending "*|*" -aiDemo error "*)
         settle=$(( settle + 1 ))
         ;;
     esac
