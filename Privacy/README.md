@@ -28,7 +28,7 @@ OpenBean Private is an independent, local-first iPhone fork of [imraywang/openbe
 - `Privacy/CloudTests.swift` — standalone tests for `App/Mobile/ManualCloud.swift`.
 - `Privacy/verify-ipa.sh` — inspects the built `OpenBean-Private.ipa` (executables, plists, localizations, unsigned/no-Wi-Fi checks, and bundled model SHA-256s).
 - `Privacy/check-strings.py` — lists strings the compiled app shows without a Chinese translation.
-- `Privacy/ui-shots.sh` — captures simulator UI screenshots across screen sizes, appearances, languages, and Dynamic Type using demo data.
+- `Privacy/ui-shots.sh` — captures simulator UI screenshots across screen sizes (`375x667`, `402x874`, `440x956`), light and dark appearances, Chinese/English samples, and `accessibility-large` Dynamic Type using demo data (use `--list` to inspect the scene plan without booting simulators; the Lock Screen Live Activity is not capturable via `simctl io screenshot`).
 
 ### Local-first processing and optional manual HTTPS AI
 
@@ -133,7 +133,7 @@ OpenBean Private 是基于开源项目 [imraywang/openbean](https://github.com/i
 - `Privacy/CloudTests.swift`：`App/Mobile/ManualCloud.swift` 的独立测试。
 - `Privacy/verify-ipa.sh`：校验生成的 `OpenBean-Private.ipa`（可执行文件、plist、本地化、未签名与无 Wi-Fi 权限检查以及内置模型 SHA-256）。
 - `Privacy/check-strings.py`：列出编译后的应用里还没有中文翻译的界面文字。
-- `Privacy/ui-shots.sh`：使用演示数据在 iOS 模拟器上批量截取多尺寸、浅深色、中英文和无障碍大字号界面截图。
+- `Privacy/ui-shots.sh`：使用演示数据在 iOS 模拟器上批量截取多尺寸（`375x667`、`402x874`、`440x956`）、浅深色、中英文示例和无障碍大字号界面截图（可用 `--list` 预览截图清单而不启动模拟器；锁屏实时活动无法通过 `simctl io screenshot` 截取）。
 
 ### 本地优先与可选手动 HTTPS 大模型
 

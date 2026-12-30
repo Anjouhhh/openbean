@@ -44,65 +44,105 @@ EOF
 #
 # Output filename is always: <scene_name>-<device>-<appearance>-<lang>.png
 # Launch args are appended after "-demo YES -AppleLanguages ... -AppleLocale ...".
+#
+# Coverage note:
+#   - All approved redesign screens in SPEC.md are covered across 402x874, 375x667,
+#     and 440x956 in light & dark mode, plus English samples and accessibility-large,
+#     except the Lock Screen Live Activity (OpenBeanLiveActivity): `simctl io
+#     screenshot` captures the active app window and cannot lock the simulator or
+#     capture Lock Screen / Dynamic Island banners.
 # ---------------------------------------------------------------------------
 
-V_ZH="402x874:light:zh 402x874:dark:zh 375x667:light:zh 440x956:light:zh"
-V_ZH_EN="${V_ZH} 402x874:light:en"
-V_A11Y="402x874:light:zh:accessibility-large"
+V_CORE="402x874:light:zh 402x874:dark:zh 375x667:light:zh 375x667:dark:zh 440x956:light:zh 440x956:dark:zh"
+V_CORE_EN="${V_CORE} 402x874:light:en"
+V_SECONDARY="402x874:light:zh 402x874:dark:zh 375x667:light:zh 440x956:light:zh"
+V_STATE="402x874:light:zh 375x667:light:zh 440x956:light:zh"
+V_A11Y="402x874:light:zh:accessibility-large 375x667:light:zh:accessibility-large"
 
 SCENES=(
-  # Today (HeartTab)
-  "today                   | ${V_ZH_EN} | -tab heart"
-  "today-a11y              | ${V_A11Y}  | -tab heart"
-  "today-recording         | ${V_ZH}    | -tab heart -demoState recording"
-  "today-syncing           | ${V_ZH}    | -tab heart -demoState syncing -heartSync running"
-  "today-sync-done         | ${V_ZH}    | -tab heart -heartSync expanded"
-  "today-incase            | ${V_ZH}    | -tab heart -demoState inCase"
-  "today-auth              | ${V_ZH}    | -tab heart -demoState authRequired"
-  "today-yesterday         | ${V_ZH}    | -tab heart -heartDaysBack 1"
-  "today-brief             | ${V_ZH}    | -tab heart -heartDaysBack 4"
-  "today-empty             | ${V_ZH}    | -tab heart -heartEmpty YES"
-  "today-timeline          | ${V_ZH_EN} | -tab heart -heartOpen timeline"
-  "today-people            | ${V_ZH}    | -tab heart -heartOpen people"
-  "today-disconnected      | ${V_ZH}    | -tab heart -demoState disconnected"
-  "today-connecting        | ${V_ZH}    | -tab heart -demoState connecting"
-  "today-playing           | ${V_ZH}    | -tab heart -demoState playing"
-  "past-quiet-day          | ${V_ZH}    | -tab heart -heartDaysBack 7"
-  "today-heart-off         | ${V_ZH}    | -tab heart -heartOff YES"
-  "conversation            | ${V_ZH}    | -tab heart -heartOpen segment -heartPlay YES"
-  "heart-settings          | ${V_ZH}    | -tab heart -heartOpen settings"
-  "heart-intro             | ${V_ZH}    | -tab heart -heartIntro 0"
+  # Group 1: Today (HeartTab) & Recorder Bar (BottomAccessoryBar)
+  "today                     | ${V_CORE_EN}   | -tab heart"
+  "today-a11y                | ${V_A11Y}      | -tab heart"
+  "today-recording           | ${V_CORE}      | -tab heart -demoState recording"
+  "today-empty               | ${V_CORE}      | -tab heart -heartEmpty YES"
+  "today-timeline            | ${V_CORE_EN}   | -tab heart -heartOpen timeline"
+  "today-people              | ${V_SECONDARY} | -tab heart -heartOpen people"
+  "today-syncing             | ${V_SECONDARY} | -tab heart -demoState syncing -heartSync running"
+  "today-sync-done           | ${V_STATE}     | -tab heart -heartSync expanded"
+  "today-incase              | ${V_SECONDARY} | -tab heart -demoState inCase"
+  "today-auth                | ${V_SECONDARY} | -tab heart -demoState authRequired"
+  "today-disconnected        | ${V_SECONDARY} | -tab heart -demoState disconnected"
+  "today-connecting          | ${V_STATE}     | -tab heart -demoState connecting"
+  "today-playing             | ${V_SECONDARY} | -tab heart -demoState playing"
+  "today-yesterday           | ${V_STATE}     | -tab heart -heartDaysBack 1"
+  "today-brief               | ${V_STATE}     | -tab heart -heartDaysBack 4"
+  "past-quiet-day            | ${V_STATE}     | -tab heart -heartDaysBack 7"
+  "today-heart-off           | ${V_STATE}     | -tab heart -heartOff YES"
+  "conversation              | ${V_SECONDARY} | -tab heart -heartOpen segment -heartPlay YES"
+  "heart-settings            | ${V_STATE}     | -tab heart -heartOpen settings"
+  "heart-intro               | ${V_STATE}     | -tab heart -heartIntro 0"
 
-  # Memories (RecordingsTab) & RecordingDetail
-  "memories                | ${V_ZH_EN} | -tab recordings"
-  "memories-filter-marked  | ${V_ZH}    | -tab recordings -library filter:marked"
-  "memories-select         | ${V_ZH}    | -tab recordings -library select"
-  "memories-delete         | ${V_ZH}    | -tab recordings -library delete"
-  "memories-empty          | ${V_ZH}    | -tab recordings -demoProfile empty"
-  "recording               | ${V_ZH_EN} | -tab recordings -library title:Q4"
-  "recording-a11y          | ${V_A11Y}  | -tab recordings -library title:Q4"
-  "recording-playing       | ${V_ZH}    | -tab recordings -library title:Q4 -playAt 315 -playRate 1.5"
-  "recording-segmented     | ${V_ZH}    | -tab recordings -library open:0"
-  "recording-ondevice      | ${V_ZH}    | -tab recordings -library open:1"
-  "storage                 | ${V_ZH}    | -tab recordings -library storage"
-  "wordlist                | ${V_ZH}    | -tab recordings -library words"
+  # Group 2: Memories (RecordingsTab), Recording Detail, Full Transcript & My AI
+  "memories                  | ${V_CORE_EN}   | -tab recordings"
+  "memories-a11y             | ${V_A11Y}      | -tab recordings"
+  "memories-filter-marked    | ${V_STATE}     | -tab recordings -library filter:marked"
+  "memories-select           | ${V_STATE}     | -tab recordings -library select"
+  "memories-delete           | ${V_STATE}     | -tab recordings -library delete"
+  "memories-empty            | ${V_STATE}     | -tab recordings -demoProfile empty"
+  "recording                 | ${V_CORE_EN}   | -tab recordings -library title:Q4"
+  "recording-a11y            | ${V_A11Y}      | -tab recordings -library title:Q4"
+  "recording-transcript      | ${V_CORE_EN}   | -tab recordings -library title:Q4 -detailSegment transcript -demoSpeakers YES"
+  "recording-transcript-a11y | ${V_A11Y}      | -tab recordings -library title:Q4 -detailSegment transcript -demoSpeakers YES"
+  "recording-playing         | ${V_SECONDARY} | -tab recordings -library title:Q4 -playAt 315 -playRate 1.5"
+  "recording-segmented       | ${V_STATE}     | -tab recordings -library open:0"
+  "recording-ondevice        | ${V_STATE}     | -tab recordings -library open:1"
+  "recording-ai              | ${V_CORE_EN}   | -tab recordings -library title:Q4 -aiDemo ready"
+  "recording-ai-unset        | ${V_STATE}     | -tab recordings -library title:Q4 -aiDemo unset"
+  "recording-ai-result       | ${V_CORE_EN}   | -tab recordings -library title:Q4 -aiDemo result"
+  "recording-ai-compose      | ${V_CORE_EN}   | -tab recordings -library title:Q4 -aiDemo compose"
+  "recording-ai-confirm      | ${V_CORE_EN}   | -tab recordings -library title:Q4 -aiDemo confirm"
+  "recording-ai-confirm-a11y | ${V_A11Y}      | -tab recordings -library title:Q4 -aiDemo confirm"
+  "recording-ai-setup        | ${V_CORE}      | -tab recordings -library title:Q4 -aiDemo setup"
+  "recording-ai-sending      | ${V_STATE}     | -tab recordings -library title:Q4 -aiDemo sending"
+  "recording-ai-error        | ${V_SECONDARY} | -tab recordings -library title:Q4 -aiDemo error"
 
-  # Search (SearchTab)
-  "search                  | ${V_ZH}    | -tab search"
+  # Group 3: Search (SearchTab)
+  "search                    | ${V_CORE_EN}   | -tab search"
+  "search-results            | ${V_CORE_EN}   | -tab search -search Priya"
+  "search-results-a11y       | ${V_A11Y}      | -tab search -search Priya"
+  "search-filter-marked      | ${V_STATE}     | -tab search -searchFilter marked"
+  "search-empty              | ${V_STATE}     | -tab search -search zzznotfound"
 
-  # Hardware sheets & onboarding
-  "bean-sheet              | ${V_ZH}    | -demoState beanSheet"
-  "bean-sheet-white        | ${V_ZH}    | -demoState whiteHealth"
-  "bean-sheet-syncing      | ${V_ZH}    | -demoState syncing -tab recorder"
-  "live-listen             | ${V_ZH}    | -demoState liveListen"
-  "find-bean               | ${V_ZH}    | -demoState findBean"
-  "onboarding              | ${V_ZH}    | -demoState onboarding"
-
-  # Settings & sub-screens
-  "settings                | ${V_ZH_EN} | -tab settings"
-  "settings-speech         | ${V_ZH}    | -settingsScreen speech"
-  "settings-model          | ${V_ZH}    | -settingsScreen model"
-  "settings-binding        | ${V_ZH}    | -settingsScreen binding"
+  # Group 4: Recorder sheets, Settings, Privacy & Onboarding
+  "bean-sheet                | ${V_CORE_EN}   | -demoState beanSheet"
+  "bean-sheet-white          | ${V_STATE}     | -demoState whiteHealth"
+  "bean-sheet-syncing        | ${V_STATE}     | -demoState syncing -tab recorder"
+  "live-listen               | ${V_CORE}      | -demoState liveListen"
+  "find-bean                 | ${V_CORE}      | -demoState findBean"
+  "settings                  | ${V_CORE_EN}   | -tab settings"
+  "settings-a11y             | ${V_A11Y}      | -tab settings"
+  "settings-privacy          | ${V_CORE_EN}   | -settingsScreen privacy"
+  "settings-privacy-a11y     | ${V_A11Y}      | -settingsScreen privacy"
+  "storage                   | ${V_CORE}      | -settingsScreen storage"
+  "wordlist                  | ${V_CORE}      | -tab recordings -library words"
+  "settings-binding          | ${V_CORE}      | -settingsScreen binding"
+  "settings-ai-service       | ${V_STATE}     | -settingsScreen aiService"
+  "settings-model            | ${V_SECONDARY} | -settingsScreen model"
+  "settings-speech           | ${V_STATE}     | -settingsScreen speech"
+  "settings-voice            | ${V_STATE}     | -settingsScreen voice"
+  "settings-about            | ${V_STATE}     | -settingsScreen about"
+  "onboarding-1              | ${V_CORE_EN}   | -demoState onboarding -onboardingStep 0"
+  "onboarding-1-a11y         | ${V_A11Y}      | -demoState onboarding -onboardingStep 0"
+  "onboarding-2              | ${V_CORE}      | -demoState onboarding -onboardingStep 1"
+  "onboarding-3              | ${V_CORE}      | -demoState onboarding -onboardingStep 2"
+  "onboarding-3-searching    | ${V_STATE}     | -demoState onboarding -onboardingStep 2 -onboardingState searching"
+  "onboarding-3-connected    | ${V_STATE}     | -demoState onboarding -onboardingStep 2 -onboardingState ready"
+  "onboarding-3-binding      | ${V_STATE}     | -demoState onboarding -onboardingStep 2 -onboardingState binding"
+  "onboarding-3-not-found    | ${V_SECONDARY} | -demoState onboarding -onboardingStep 2 -onboardingState notFound"
+  "onboarding-3-bt-off       | ${V_STATE}     | -demoState onboarding -onboardingStep 2 -onboardingState bluetoothOff"
+  "onboarding-3-no-perm      | ${V_STATE}     | -demoState onboarding -onboardingStep 2 -onboardingState noPermission"
+  "onboarding-4              | ${V_CORE_EN}   | -demoState onboarding -onboardingStep 3"
+  "onboarding-4-no-model     | ${V_SECONDARY} | -demoState onboarding -onboardingStep 3 -onboardingState noModel"
 )
 
 # Expand SCENES into TSV lines:
@@ -191,16 +231,32 @@ if [[ "$LIST_ONLY" -eq 1 ]]; then
   done <<< "$PLAN"
   printf '%s\n' "$PLAN" | python3 -c '
 import collections, sys
-counts = collections.Counter()
+dev_counts = collections.Counter()
+app_counts = collections.Counter()
+lang_counts = collections.Counter()
+size_counts = collections.Counter()
+scenes = set()
 total = 0
 for line in sys.stdin:
     if not line.strip():
         continue
     cols = line.rstrip("\n").split("\t")
-    counts[cols[2]] += 1
+    scenes.add(cols[1])
+    dev_counts[cols[2]] += 1
+    app_counts[cols[3]] += 1
+    lang_counts[cols[4]] += 1
+    size_counts[cols[5]] += 1
     total += 1
-summary = ", ".join(f"{dev}={counts[dev]}" for dev in ("402x874", "375x667", "440x956") if counts[dev])
-print(f"\nTotal planned screenshots: {total} ({summary})")
+dev_summary = ", ".join(f"{dev}={dev_counts[dev]}" for dev in ("402x874", "375x667", "440x956") if dev_counts[dev])
+light = app_counts["light"]
+dark = app_counts["dark"]
+zh = lang_counts["zh"]
+en = lang_counts["en"]
+a11y = size_counts["accessibility-large"]
+print(
+    f"\nTotal planned screenshots: {total} across {len(scenes)} scenes "
+    f"({dev_summary}; light={light}, dark={dark}; zh={zh}, en={en}; a11y={a11y})"
+)
 '
   exit 0
 fi
@@ -300,8 +356,10 @@ xcrun simctl list -j runtimes > "$RUNTIMES_JSON"
 xcrun simctl list -j devicetypes > "$DEVICETYPES_JSON"
 xcrun simctl list -j devices > "$DEVICES_JSON"
 
-# Resolve simulator runtime & device type for every required size
-RESOLVED_FILE="${WORK_TMP}/resolved_simulators.tsv"
+# Resolve simulator runtime & device type for every required size.
+# Uses `|` (IFS non-whitespace) as field delimiter so empty udid/state columns on
+# `create` rows are never collapsed by Bash `read`.
+RESOLVED_FILE="${WORK_TMP}/resolved_simulators.psv"
 python3 - "$RUNTIMES_JSON" "$DEVICETYPES_JSON" "$DEVICES_JSON" "${NEEDED_SIZES[@]}" > "$RESOLVED_FILE" <<'PY'
 import json, sys
 
@@ -401,10 +459,13 @@ for size in needed_sizes:
         claimed_udids.add(udid)
         break
 
+    def sanitize(val):
+        return str(val).replace("|", " ").replace("\n", " ").replace("\r", " ")
+
     if existing_udid:
-        rows.append(f"reuse\t{size}\t{existing_udid}\t{existing_state}\t{dt_id}\t{runtime_id}\t{dt_name}")
+        rows.append("|".join(sanitize(x) for x in ("reuse", size, existing_udid, existing_state, dt_id, runtime_id, dt_name)))
     else:
-        rows.append(f"create\t{size}\t\t\t{dt_id}\t{runtime_id}\t{dt_name}")
+        rows.append("|".join(sanitize(x) for x in ("create", size, "", "", dt_id, runtime_id, dt_name)))
 
 if errors:
     iphone_dts = sorted(
@@ -426,10 +487,10 @@ for r in rows:
 PY
 
 # Provision simulators sequentially so UDIDs never collide across workers
-PROVISIONED_FILE="${WORK_TMP}/provisioned.tsv"
+PROVISIONED_FILE="${WORK_TMP}/provisioned.psv"
 : > "$PROVISIONED_FILE"
 
-while IFS=$'\t' read -r action size udid state dt_id runtime_id dt_name; do
+while IFS='|' read -r action size udid state dt_id runtime_id dt_name; do
   if [[ "$action" == "create" ]]; then
     echo "[sim] Creating ${size} simulator (${dt_name}, ${runtime_id})..."
     udid="$(xcrun simctl create "OpenBean-UI-${size}" "$dt_id" "$runtime_id")"
@@ -438,7 +499,7 @@ while IFS=$'\t' read -r action size udid state dt_id runtime_id dt_name; do
   else
     echo "[sim] Using existing ${size} simulator (${dt_name}, ${udid}, state=${state})"
   fi
-  printf '%s\t%s\t%s\t%s\n' "$size" "$udid" "$state" "$dt_name" >> "$PROVISIONED_FILE"
+  printf '%s|%s|%s|%s\n' "$size" "$udid" "$state" "$dt_name" >> "$PROVISIONED_FILE"
 done < "$RESOLVED_FILE"
 
 save_crash_logs() {
@@ -626,9 +687,17 @@ run_device_worker() {
     local pid
     pid="$(printf '%s\n' "$launch_out" | awk -F': ' 'NF>=2 {print $NF}' | tr -dc '0-9')"
 
-    # Wait for the view to settle while monitoring whether the app stays alive
+    # Wait for the view to settle while monitoring whether the app stays alive.
+    # Chained My AI sheet states (confirm/sending/error) sleep 600ms + 700ms inside
+    # the app before presenting their second sheet/banner; give them +1s headroom.
+    local settle="$SETTLE_SECONDS"
+    case " ${launch_args} " in
+      *" -aiDemo confirm "*|*" -aiDemo sending "*|*" -aiDemo error "*)
+        settle=$(( settle + 1 ))
+        ;;
+    esac
     local crashed=0
-    local steps=$(( SETTLE_SECONDS * 2 ))
+    local steps=$(( settle * 2 ))
     if [[ "$steps" -lt 2 ]]; then steps=2; fi
     local i=0
     while [[ "$i" -lt "$steps" ]]; do
@@ -687,7 +756,7 @@ run_device_worker() {
 WORKER_PIDS=()
 RESULT_FILES=()
 
-while IFS=$'\t' read -r size udid state dt_name; do
+while IFS='|' read -r size udid state dt_name; do
   dev_shots="${WORK_TMP}/shots-${size}.tsv"
   dev_results="${WORK_TMP}/results-${size}.tsv"
 
@@ -714,19 +783,19 @@ PY
 done < "$PROVISIONED_FILE"
 
 # Wait for all device workers
-for wpid in "${WORKER_PIDS[@]}"; do
+for wpid in ${WORKER_PIDS[@]+"${WORKER_PIDS[@]}"}; do
   wait "$wpid" || true
 done
 
 # Collect booted UDIDs recorded by workers so cleanup trap shuts them down
-for sz in "${NEEDED_SIZES[@]}"; do
+for sz in ${NEEDED_SIZES[@]+"${NEEDED_SIZES[@]}"}; do
   if [[ -f "${WORK_TMP}/booted-${sz}" ]]; then
     cat "${WORK_TMP}/booted-${sz}" >> "$BOOTED_UDIDS_FILE"
   fi
 done
 
 # Summarize results across all workers
-python3 - "$PLAN_FILE" "$OUT_DIR" "${RESULT_FILES[@]}" <<'PY'
+python3 - "$PLAN_FILE" "$OUT_DIR" ${RESULT_FILES[@]+"${RESULT_FILES[@]}"} <<'PY'
 import os, sys
 
 plan_path = sys.argv[1]
