@@ -8,6 +8,30 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 source "$SCRIPT_DIR/pins.env"
 
 SETTLE_SECONDS="${UI_SHOTS_SETTLE_SECONDS:-4}"
+READY_TIMEOUT_SECONDS="${UI_SHOTS_READY_TIMEOUT_SECONDS:-20}"
+READY_SETTLE_SECONDS="${UI_SHOTS_READY_SETTLE_SECONDS:-2}"
+INSTALL_SETTLE_SECONDS="${UI_SHOTS_INSTALL_SETTLE_SECONDS:-1}"
+CRASH_SETTLE_SECONDS="${UI_SHOTS_CRASH_SETTLE_SECONDS:-1.5}"
+CONFIRM_READY_FILE_REL="tmp/openbean-ai-demo-confirm-ready.txt"
+
+case "$SETTLE_SECONDS" in
+  ''|*[!0-9]*)
+    echo "Error: UI_SHOTS_SETTLE_SECONDS must be a non-negative integer (got: ${SETTLE_SECONDS})." >&2
+    exit 2
+    ;;
+esac
+case "$READY_TIMEOUT_SECONDS" in
+  ''|*[!0-9]*|0)
+    echo "Error: UI_SHOTS_READY_TIMEOUT_SECONDS must be a positive integer (got: ${READY_TIMEOUT_SECONDS})." >&2
+    exit 2
+    ;;
+esac
+case "$READY_SETTLE_SECONDS" in
+  ''|*[!0-9]*)
+    echo "Error: UI_SHOTS_READY_SETTLE_SECONDS must be a non-negative integer (got: ${READY_SETTLE_SECONDS})." >&2
+    exit 2
+    ;;
+esac
 
 usage() {
   cat <<EOF
@@ -26,7 +50,9 @@ Options:
   -h, --help       Show this help text
 
 Environment:
-  UI_SHOTS_SETTLE_SECONDS  Seconds to wait after launch before capture (default: 4)
+  UI_SHOTS_SETTLE_SECONDS         Seconds to wait after launch before capture (default: 4)
+  UI_SHOTS_READY_TIMEOUT_SECONDS  Max seconds to wait for -aiDemo confirm readiness signal (default: 20)
+  UI_SHOTS_READY_SETTLE_SECONDS   Seconds to wait after readiness signal before capture (default: 2)
 EOF
 }
 
@@ -691,6 +717,60 @@ sys.exit(0 if sig == b"\x89PNG\r\n\x1a\n" else 1)
 PY
 }
 
+generate_ready_token() {
+  python3 -c 'import uuid; print(uuid.uuid4().hex)'
+}
+
+get_app_data_container() {
+  local udid="$1"
+  xcrun simctl get_app_container "$udid" "$BUNDLE_ID" data 2>/dev/null || true
+}
+
+# Prints one of: "match", "stale", "missing".
+check_ready_signal() {
+  local signal_file="$1"
+  local expected="$2"
+  if [[ ! -f "$signal_file" ]]; then
+    printf 'missing\n'
+    return 0
+  fi
+  local raw=""
+  if ! raw="$(cat "$signal_file" 2>/dev/null)"; then
+    printf 'missing\n'
+    return 0
+  fi
+  local cleaned=""
+  cleaned="$(printf '%s' "$raw" | tr -d '\r\n')"
+  if [[ "$cleaned" == "$expected" ]]; then
+    printf 'match\n'
+  else
+    printf 'stale\n'
+  fi
+}
+
+# Sleeps for <seconds> in 0.5s increments while checking that <pid> stays alive.
+# Returns 0 if alive throughout, 1 if the process exited.
+wait_settle_while_alive() {
+  local seconds="$1"
+  local pid="$2"
+  if [[ "$seconds" -le 0 ]]; then
+    if [[ -n "$pid" ]] && ! kill -0 "$pid" 2>/dev/null; then
+      return 1
+    fi
+    return 0
+  fi
+  local steps=$(( seconds * 2 ))
+  local i=0
+  while [[ "$i" -lt "$steps" ]]; do
+    sleep 0.5
+    if [[ -n "$pid" ]] && ! kill -0 "$pid" 2>/dev/null; then
+      return 1
+    fi
+    i=$(( i + 1 ))
+  done
+  return 0
+}
+
 run_device_worker() {
   local size="$1"
   local udid="$2"
@@ -739,7 +819,12 @@ run_device_worker() {
     record_all_failed "simctl install failed"
     return 0
   fi
-  sleep 1
+  if [[ "$INSTALL_SETTLE_SECONDS" != "0" ]]; then
+    sleep "$INSTALL_SETTLE_SECONDS"
+  fi
+
+  local app_data_dir=""
+  app_data_dir="$(get_app_data_container "$udid")"
 
   local cur_appearance=""
   local cur_content_size=""
@@ -784,13 +869,37 @@ run_device_worker() {
       IFS=' ' read -r -a extra_args <<< "$launch_args"
     fi
 
+    local needs_confirm_ready=0
+    case " ${launch_args} " in
+      *" -aiDemo confirm "*)
+        needs_confirm_ready=1
+        ;;
+    esac
+
+    local ready_token=""
+    local ready_file=""
+    if [[ "$needs_confirm_ready" -eq 1 ]]; then
+      ready_token="$(generate_ready_token)"
+      if [[ -z "$app_data_dir" || ! -d "$app_data_dir" ]]; then
+        app_data_dir="$(get_app_data_container "$udid")"
+      fi
+      if [[ -n "$app_data_dir" ]]; then
+        ready_file="${app_data_dir}/${CONFIRM_READY_FILE_REL}"
+        rm -f "$ready_file"
+      fi
+      extra_args+=("-aiDemoReadyToken" "$ready_token")
+    fi
+
     local launch_out=""
     if ! launch_out="$(xcrun simctl launch "$udid" "$BUNDLE_ID" \
       -demo YES -AppleLanguages "$apple_lang" -AppleLocale "$apple_locale" \
       ${extra_args[@]+"${extra_args[@]}"} 2>&1)"; then
-      sleep 1.5
+      if [[ "$CRASH_SETTLE_SECONDS" != "0" ]]; then
+        sleep "$CRASH_SETTLE_SECONDS"
+      fi
       local crash_files
       crash_files="$(save_crash_logs "" "$marker" "$shot_stem" "$OUT_DIR" "$APP_EXE_NAME")"
+      if [[ -n "$ready_file" ]]; then rm -f "$ready_file"; fi
       echo "[${size}] FAIL ${filename}: launch failed (${launch_out})" >&2
       printf 'FAIL\t%s\tlaunch failed: %s\t%s\n' "$filename" "${launch_out//$'\n'/ }" "$crash_files" >> "$result_file"
       continue
@@ -799,42 +908,128 @@ run_device_worker() {
     local pid
     pid="$(printf '%s\n' "$launch_out" | awk -F': ' 'NF>=2 {print $NF}' | tr -dc '0-9')"
 
-    # Wait for the view to settle while monitoring whether the app stays alive.
-    # My AI compose/confirm/setup present a single sheet after 600ms (covered by
-    # SETTLE_SECONDS); sending/error update that sheet in place after another
-    # 700ms, so give them +1s headroom.
-    local settle="$SETTLE_SECONDS"
-    case " ${launch_args} " in
-      *" -aiDemo sending "*|*" -aiDemo error "*)
-        settle=$(( settle + 1 ))
-        ;;
-    esac
-    local crashed=0
-    local steps=$(( settle * 2 ))
-    if [[ "$steps" -lt 2 ]]; then steps=2; fi
-    local i=0
-    while [[ "$i" -lt "$steps" ]]; do
-      sleep 0.5
-      if [[ -n "$pid" ]] && ! kill -0 "$pid" 2>/dev/null; then
-        crashed=1
-        break
-      fi
-      i=$(( i + 1 ))
-    done
+    if [[ "$needs_confirm_ready" -eq 1 ]]; then
+      # Wait with an upper bound for THIS launch's unique readiness token emitted by
+      # the real ManualCloudConfirmSheet once settled in a visible window.
+      local expected_signal="confirm:${ready_token}"
+      local ready_ok=0
+      local crashed=0
+      local saw_stale_signal=0
+      local max_polls=$(( READY_TIMEOUT_SECONDS * 5 ))
+      local poll=0
 
-    if [[ "$crashed" -eq 1 ]]; then
-      sleep 1.5
-      local crash_files
-      crash_files="$(save_crash_logs "$pid" "$marker" "$shot_stem" "$OUT_DIR" "$APP_EXE_NAME")"
-      echo "[${size}] FAIL ${filename}: app crashed during settle (pid=${pid})" >&2
-      printf 'FAIL\t%s\tcrashed during settle (pid=%s)\t%s\n' "$filename" "$pid" "$crash_files" >> "$result_file"
-      continue
+      while [[ "$poll" -lt "$max_polls" ]]; do
+        if [[ -n "$pid" ]] && ! kill -0 "$pid" 2>/dev/null; then
+          crashed=1
+          break
+        fi
+        if [[ -z "$app_data_dir" || ! -d "$app_data_dir" ]]; then
+          app_data_dir="$(get_app_data_container "$udid")"
+        fi
+        if [[ -n "$app_data_dir" ]]; then
+          ready_file="${app_data_dir}/${CONFIRM_READY_FILE_REL}"
+          local sig_state=""
+          sig_state="$(check_ready_signal "$ready_file" "$expected_signal")"
+          if [[ "$sig_state" == "match" ]]; then
+            ready_ok=1
+            break
+          elif [[ "$sig_state" == "stale" ]]; then
+            saw_stale_signal=1
+          fi
+        fi
+        sleep 0.2
+        poll=$(( poll + 1 ))
+      done
+
+      if [[ "$crashed" -eq 0 && "$ready_ok" -eq 0 ]]; then
+        if [[ -n "$pid" ]] && ! kill -0 "$pid" 2>/dev/null; then
+          crashed=1
+        elif [[ -n "$app_data_dir" ]]; then
+          ready_file="${app_data_dir}/${CONFIRM_READY_FILE_REL}"
+          local final_sig_state=""
+          final_sig_state="$(check_ready_signal "$ready_file" "$expected_signal")"
+          if [[ "$final_sig_state" == "match" ]]; then
+            ready_ok=1
+          elif [[ "$final_sig_state" == "stale" ]]; then
+            saw_stale_signal=1
+          fi
+        fi
+      fi
+
+      if [[ "$crashed" -eq 1 ]]; then
+        if [[ "$CRASH_SETTLE_SECONDS" != "0" ]]; then
+          sleep "$CRASH_SETTLE_SECONDS"
+        fi
+        local crash_files
+        crash_files="$(save_crash_logs "$pid" "$marker" "$shot_stem" "$OUT_DIR" "$APP_EXE_NAME")"
+        if [[ -n "$ready_file" ]]; then rm -f "$ready_file"; fi
+        rm -f "$out_png"
+        echo "[${size}] FAIL ${filename}: app crashed while waiting for confirm readiness (pid=${pid})" >&2
+        printf 'FAIL\t%s\tcrashed while waiting for confirm readiness (pid=%s)\t%s\n' "$filename" "$pid" "$crash_files" >> "$result_file"
+        continue
+      fi
+
+      if [[ "$ready_ok" -ne 1 ]]; then
+        local timeout_detail="no signal emitted"
+        if [[ "$saw_stale_signal" -eq 1 ]]; then
+          timeout_detail="stale signal did not match launch token"
+        elif [[ -z "$app_data_dir" ]]; then
+          timeout_detail="app data container unavailable"
+        fi
+        local reason="confirm screen readiness timed out after ${READY_TIMEOUT_SECONDS}s (${timeout_detail})"
+        xcrun simctl terminate "$udid" "$BUNDLE_ID" >/dev/null 2>&1 || true
+        if [[ -n "$ready_file" ]]; then rm -f "$ready_file"; fi
+        rm -f "$out_png"
+        echo "[${size}] FAIL ${filename}: ${reason}" >&2
+        printf 'FAIL\t%s\t%s\t\n' "$filename" "$reason" >> "$result_file"
+        continue
+      fi
+
+      if ! wait_settle_while_alive "$READY_SETTLE_SECONDS" "$pid"; then
+        if [[ "$CRASH_SETTLE_SECONDS" != "0" ]]; then
+          sleep "$CRASH_SETTLE_SECONDS"
+        fi
+        local crash_files
+        crash_files="$(save_crash_logs "$pid" "$marker" "$shot_stem" "$OUT_DIR" "$APP_EXE_NAME")"
+        if [[ -n "$ready_file" ]]; then rm -f "$ready_file"; fi
+        rm -f "$out_png"
+        echo "[${size}] FAIL ${filename}: app crashed during confirm post-ready settle (pid=${pid})" >&2
+        printf 'FAIL\t%s\tcrashed during confirm post-ready settle (pid=%s)\t%s\n' "$filename" "$pid" "$crash_files" >> "$result_file"
+        continue
+      fi
+    else
+      # Wait for the view to settle while monitoring whether the app stays alive.
+      # My AI compose/setup present a single sheet once the detail transition settles
+      # (covered by SETTLE_SECONDS); sending/error update that sheet in place after
+      # another 700ms, so give them +1s headroom.
+      local settle="$SETTLE_SECONDS"
+      case " ${launch_args} " in
+        *" -aiDemo sending "*|*" -aiDemo error "*)
+          if [[ "$settle" -gt 0 ]]; then
+            settle=$(( settle + 1 ))
+          fi
+          ;;
+      esac
+      if ! wait_settle_while_alive "$settle" "$pid"; then
+        if [[ "$CRASH_SETTLE_SECONDS" != "0" ]]; then
+          sleep "$CRASH_SETTLE_SECONDS"
+        fi
+        local crash_files
+        crash_files="$(save_crash_logs "$pid" "$marker" "$shot_stem" "$OUT_DIR" "$APP_EXE_NAME")"
+        rm -f "$out_png"
+        echo "[${size}] FAIL ${filename}: app crashed during settle (pid=${pid})" >&2
+        printf 'FAIL\t%s\tcrashed during settle (pid=%s)\t%s\n' "$filename" "$pid" "$crash_files" >> "$result_file"
+        continue
+      fi
     fi
 
     if ! xcrun simctl io "$udid" screenshot --type=png "$out_png" >/dev/null 2>&1; then
-      sleep 1
+      if [[ "$CRASH_SETTLE_SECONDS" != "0" ]]; then
+        sleep 1
+      fi
       local crash_files
       crash_files="$(save_crash_logs "$pid" "$marker" "$shot_stem" "$OUT_DIR" "$APP_EXE_NAME")"
+      if [[ -n "$ready_file" ]]; then rm -f "$ready_file"; fi
       rm -f "$out_png"
       echo "[${size}] FAIL ${filename}: simctl io screenshot failed" >&2
       printf 'FAIL\t%s\tsimctl io screenshot failed\t%s\n' "$filename" "$crash_files" >> "$result_file"
@@ -843,15 +1038,20 @@ run_device_worker() {
     fi
 
     if [[ -n "$pid" ]] && ! kill -0 "$pid" 2>/dev/null; then
-      sleep 1.5
+      if [[ "$CRASH_SETTLE_SECONDS" != "0" ]]; then
+        sleep "$CRASH_SETTLE_SECONDS"
+      fi
       local crash_files
       crash_files="$(save_crash_logs "$pid" "$marker" "$shot_stem" "$OUT_DIR" "$APP_EXE_NAME")"
+      if [[ -n "$ready_file" ]]; then rm -f "$ready_file"; fi
+      rm -f "$out_png"
       echo "[${size}] FAIL ${filename}: app crashed during capture (pid=${pid})" >&2
       printf 'FAIL\t%s\tcrashed during capture (pid=%s)\t%s\n' "$filename" "$pid" "$crash_files" >> "$result_file"
       continue
     fi
 
     if ! is_valid_png "$out_png"; then
+      if [[ -n "$ready_file" ]]; then rm -f "$ready_file"; fi
       rm -f "$out_png"
       echo "[${size}] FAIL ${filename}: empty or invalid PNG produced" >&2
       printf 'FAIL\t%s\tempty or invalid PNG produced\t\n' "$filename" >> "$result_file"
@@ -859,6 +1059,7 @@ run_device_worker() {
       continue
     fi
 
+    if [[ -n "$ready_file" ]]; then rm -f "$ready_file"; fi
     xcrun simctl terminate "$udid" "$BUNDLE_ID" >/dev/null 2>&1 || true
     echo "[${size}] OK   ${filename}"
     printf 'PASS\t%s\t\t\n' "$filename" >> "$result_file"

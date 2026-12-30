@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import SwiftUI
+#if targetEnvironment(simulator)
+import UIKit
+#endif
 
 /// Optional, single-recording manual cloud AI sheet: choose the service, edit the instructions and the text,
 /// confirm, send once. Never sends automatically, never retries, and never logs secrets or transcript text.
@@ -481,6 +484,7 @@ private struct ManualCloudConfirmSheet: View {
         .presentationDetents([.large])
         .presentationBackground(BeanTheme.outbound)
         .presentationDragIndicator(.hidden)
+        .demoConfirmReadinessSignal()
     }
 
     private var heading: some View {
@@ -635,3 +639,208 @@ private struct DashLine: Shape {
         return p
     }
 }
+
+private extension View {
+    @ViewBuilder
+    func demoConfirmReadinessSignal() -> some View {
+        #if targetEnvironment(simulator)
+        if let token = DemoConfirmReadinessSignal.requestedToken {
+            background {
+                DemoConfirmReadinessObserver(token: token)
+                    .frame(width: 0, height: 0)
+                    .accessibilityHidden(true)
+            }
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
+    }
+}
+
+#if targetEnvironment(simulator)
+/// Simulator-only readiness signal for automated `-demo YES -aiDemo confirm` UI screenshots.
+/// Emits only the caller-supplied opaque per-launch token once the real `ManualCloudConfirmSheet`
+/// has appeared and settled in a visible window. Never compiled into physical device builds and
+/// never records transcript text, instructions, keys, endpoints, or user data.
+private enum DemoConfirmReadinessSignal {
+    static let launchArgFlag = "-aiDemoReadyToken"
+    static let fileName = "openbean-ai-demo-confirm-ready.txt"
+
+    static var requestedToken: String? {
+        guard Flavor.launchedWithDemoArg,
+              MyAIDemo.state == .confirm,
+              let raw = launchArgumentValue(named: launchArgFlag),
+              isValidToken(raw) else {
+            return nil
+        }
+        return raw
+    }
+
+    static func launchArgumentValue(
+        named flag: String,
+        in arguments: [String] = ProcessInfo.processInfo.arguments
+    ) -> String? {
+        guard let index = arguments.firstIndex(of: flag),
+              index + 1 < arguments.count else {
+            return nil
+        }
+        return arguments[index + 1]
+    }
+
+    static func isValidToken(_ token: String) -> Bool {
+        guard !token.isEmpty, token.count <= 128 else { return false }
+        return token.unicodeScalars.allSatisfy { scalar in
+            (scalar.value >= 0x30 && scalar.value <= 0x39)
+                || (scalar.value >= 0x41 && scalar.value <= 0x5A)
+                || (scalar.value >= 0x61 && scalar.value <= 0x7A)
+                || scalar == "-" || scalar == "_"
+        }
+    }
+
+    static func emit(token: String) {
+        guard isValidToken(token) else { return }
+        let directory = FileManager.default.temporaryDirectory
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let url = directory.appendingPathComponent(fileName)
+        let payload = "confirm:\(token)\n"
+        try? Data(payload.utf8).write(to: url, options: .atomic)
+    }
+}
+
+private struct DemoConfirmReadinessObserver: UIViewControllerRepresentable {
+    let token: String
+
+    func makeUIViewController(context: Context) -> Controller {
+        Controller(token: token)
+    }
+
+    func updateUIViewController(_ uiViewController: Controller, context: Context) {
+        uiViewController.scheduleSignalIfVisible()
+    }
+
+    static func dismantleUIViewController(_ uiViewController: Controller, coordinator: ()) {
+        uiViewController.cancelPendingCheck()
+    }
+
+    final class Controller: UIViewController {
+        private let token: String
+        private var didEmit = false
+        private var checkTask: Task<Void, Never>?
+
+        init(token: String) {
+            self.token = token
+            super.init(nibName: nil, bundle: nil)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError() }
+
+        override func viewDidLoad() {
+            super.viewDidLoad()
+            view.isHidden = true
+            view.isUserInteractionEnabled = false
+            view.backgroundColor = .clear
+        }
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            scheduleSignalIfVisible()
+        }
+
+        override func didMove(toParent parent: UIViewController?) {
+            super.didMove(toParent: parent)
+            if parent != nil {
+                scheduleSignalIfVisible()
+            }
+        }
+
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            cancelPendingCheck()
+        }
+
+        func cancelPendingCheck() {
+            checkTask?.cancel()
+            checkTask = nil
+        }
+
+        func scheduleSignalIfVisible() {
+            guard !didEmit, checkTask == nil else { return }
+            if let coordinator = activeTransitionCoordinator() {
+                let attached = coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+                    Task { @MainActor [weak self] in
+                        self?.scheduleSignalIfVisible()
+                    }
+                }
+                if attached { return }
+            }
+            checkTask = Task { @MainActor [weak self] in
+                defer { self?.checkTask = nil }
+                for _ in 0..<100 {
+                    guard let self, !self.didEmit, !Task.isCancelled else { return }
+                    if self.activeTransitionCoordinator() == nil, self.isSettledInWindow() {
+                        // Allow one render pass after presentation settles before emitting readiness.
+                        try? await Task.sleep(for: .milliseconds(50))
+                        guard !self.didEmit,
+                              !Task.isCancelled,
+                              self.activeTransitionCoordinator() == nil,
+                              self.isSettledInWindow() else {
+                            continue
+                        }
+                        self.didEmit = true
+                        DemoConfirmReadinessSignal.emit(token: self.token)
+                        return
+                    }
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+            }
+        }
+
+        private func isSettledInWindow() -> Bool {
+            guard let view = viewIfLoaded,
+                  let window = view.window,
+                  !window.isHidden,
+                  !isBeingDismissed,
+                  !isMovingFromParent else {
+                return false
+            }
+            var hasLaidOutContainer = false
+            var cursor: UIViewController? = self
+            while let vc = cursor {
+                if vc.isBeingPresented || vc.isBeingDismissed || vc.isMovingToParent || vc.isMovingFromParent {
+                    return false
+                }
+                if vc !== self,
+                   let vcView = vc.viewIfLoaded,
+                   vcView.window != nil,
+                   vcView.bounds.width > 0,
+                   vcView.bounds.height > 0 {
+                    hasLaidOutContainer = true
+                }
+                cursor = vc.parent
+            }
+            if let nav = navigationController, nav.transitionCoordinator != nil {
+                return false
+            }
+            if let presenting = presentingViewController, presenting.transitionCoordinator != nil {
+                return false
+            }
+            return hasLaidOutContainer
+        }
+
+        private func activeTransitionCoordinator() -> UIViewControllerTransitionCoordinator? {
+            var cursor: UIViewController? = self
+            while let vc = cursor {
+                if let coordinator = vc.transitionCoordinator { return coordinator }
+                cursor = vc.parent
+            }
+            if let navCoordinator = navigationController?.transitionCoordinator { return navCoordinator }
+            if let tabCoordinator = tabBarController?.transitionCoordinator { return tabCoordinator }
+            if let presentingCoordinator = presentingViewController?.transitionCoordinator { return presentingCoordinator }
+            return nil
+        }
+    }
+}
+#endif

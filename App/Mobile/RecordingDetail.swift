@@ -41,6 +41,9 @@ struct RecordingDetail: View {
     @State private var confirmDeleteSaved = false
     @State private var confirmDiscardLatest = false
     @State private var demoShown = false
+    @State private var demoHostReady = false
+    @State private var demoSheetDidAppear = false
+    @State private var demoSheetDismissed = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -80,9 +83,26 @@ struct RecordingDetail: View {
             .task(id: r.id) {
                 saved = ManualCloudResultStore.load(in: library.folder(r.id))
                 refreshService()
-                await showDemoAI(segs: segs, shown: shown)
+                applyDemoAIResult(segs: segs, shown: shown)
             }
-            .sheet(item: $sheet, onDismiss: { refreshService() }) { which in
+            .task(id: demoHostReady) {
+                await presentDemoSheetIfNeeded()
+            }
+            .background {
+                if demoTargetSheet != nil, !demoSheetDidAppear, !demoSheetDismissed {
+                    DemoSheetHostObserver {
+                        demoHostReady = true
+                    }
+                    .frame(width: 0, height: 0)
+                    .accessibilityHidden(true)
+                }
+            }
+            .sheet(item: $sheet, onDismiss: {
+                if demoTargetSheet != nil, demoSheetDidAppear {
+                    demoSheetDismissed = true
+                }
+                refreshService()
+            }) { which in
                 sheetContent(which, r: r, segs: segs, shown: shown)
             }
             .modifier(RecordingDialogs(
@@ -278,8 +298,14 @@ struct RecordingDetail: View {
                     picked = .ai
                 }
             )
+            .onAppear {
+                if demoTargetSheet != nil { demoSheetDidAppear = true }
+            }
         case .service:
             AIServiceSheet()
+                .onAppear {
+                    if demoTargetSheet != nil { demoSheetDidAppear = true }
+                }
         }
     }
 
@@ -538,18 +564,165 @@ struct RecordingDetail: View {
         playback.play(from: t)
     }
 
-    /// -aiDemo：摆出「我的 AI」的各个状态。只改界面，不存不发
-    private func showDemoAI(segs: [TranscriptSegment], shown: [String]) async {
-        guard let state = MyAIDemo.state, !demoShown else { return }
-        demoShown = true
+    private var demoTargetSheet: Sheet? {
+        guard Flavor.isDemo, let state = MyAIDemo.state else { return nil }
         switch state {
-        case .unset, .ready:
-            break
-        case .result:
-            saved = MyAIDemo.savedResult(sentCharacterCount: Self.manualCloudTranscript(segs: segs, shown: shown).count)
-        case .setup, .compose, .confirm, .sending, .error:
-            try? await Task.sleep(for: .milliseconds(600)) // 等页面推进来再弹
-            sheet = state == .setup ? .service : .compose
+        case .setup:
+            return .service
+        case .compose, .confirm, .sending, .error:
+            return .compose
+        case .unset, .ready, .result:
+            return nil
+        }
+    }
+
+    /// -aiDemo：摆出「我的 AI」的静态结果状态。只改界面，不存不发
+    private func applyDemoAIResult(segs: [TranscriptSegment], shown: [String]) {
+        guard Flavor.isDemo, MyAIDemo.state == .result, !demoShown else { return }
+        demoShown = true
+        saved = MyAIDemo.savedResult(sentCharacterCount: Self.manualCloudTranscript(segs: segs, shown: shown).count)
+    }
+
+    /// -aiDemo：在详情页导航推进完成后再弹 sheet；若 UIKit 因并发转场丢弃首次弹出，
+    /// 则在真正出现前做有上限的退避重试。sheet 一旦出现或被用户关闭，永不再自动重弹。
+    private func presentDemoSheetIfNeeded() async {
+        guard demoHostReady,
+              let target = demoTargetSheet,
+              !demoSheetDidAppear,
+              !demoSheetDismissed else { return }
+
+        try? await Task.sleep(for: .milliseconds(150))
+        guard !Task.isCancelled, !demoSheetDidAppear, !demoSheetDismissed else { return }
+
+        let retryDelaysMs = [600, 900, 1200, 1500]
+        for attempt in 0...retryDelaysMs.count {
+            guard !Task.isCancelled, !demoSheetDidAppear, !demoSheetDismissed else { return }
+            if sheet != nil {
+                sheet = nil
+                try? await Task.sleep(for: .milliseconds(150))
+                guard !Task.isCancelled, !demoSheetDidAppear, !demoSheetDismissed else { return }
+            }
+            sheet = target
+            guard attempt < retryDelaysMs.count else { break }
+            try? await Task.sleep(for: .milliseconds(retryDelaysMs[attempt]))
+        }
+    }
+}
+
+/// Demo-only observer that reports once the pushed detail view controller is settled in a window
+/// with no in-flight navigation or presentation transition.
+private struct DemoSheetHostObserver: UIViewControllerRepresentable {
+    let onReady: () -> Void
+
+    func makeUIViewController(context: Context) -> Controller {
+        Controller(onReady: onReady)
+    }
+
+    func updateUIViewController(_ uiViewController: Controller, context: Context) {
+        uiViewController.onReady = onReady
+        uiViewController.scheduleReadyCheck()
+    }
+
+    static func dismantleUIViewController(_ uiViewController: Controller, coordinator: ()) {
+        uiViewController.cancelPendingCheck()
+    }
+
+    final class Controller: UIViewController {
+        var onReady: () -> Void
+        private var didSignal = false
+        private var checkTask: Task<Void, Never>?
+
+        init(onReady: @escaping () -> Void) {
+            self.onReady = onReady
+            super.init(nibName: nil, bundle: nil)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError() }
+
+        override func viewDidLoad() {
+            super.viewDidLoad()
+            view.isHidden = true
+            view.isUserInteractionEnabled = false
+            view.backgroundColor = .clear
+        }
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            scheduleReadyCheck()
+        }
+
+        override func didMove(toParent parent: UIViewController?) {
+            super.didMove(toParent: parent)
+            if parent != nil {
+                scheduleReadyCheck()
+            }
+        }
+
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            cancelPendingCheck()
+        }
+
+        func cancelPendingCheck() {
+            checkTask?.cancel()
+            checkTask = nil
+        }
+
+        func scheduleReadyCheck() {
+            guard !didSignal, checkTask == nil else { return }
+            if let coordinator = activeTransitionCoordinator() {
+                let attached = coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+                    Task { @MainActor [weak self] in
+                        self?.scheduleReadyCheck()
+                    }
+                }
+                if attached { return }
+            }
+            checkTask = Task { @MainActor [weak self] in
+                defer { self?.checkTask = nil }
+                for _ in 0..<100 {
+                    guard let self, !self.didSignal, !Task.isCancelled else { return }
+                    if self.activeTransitionCoordinator() == nil, self.isSettledInWindow() {
+                        self.didSignal = true
+                        self.onReady()
+                        return
+                    }
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+            }
+        }
+
+        private func isSettledInWindow() -> Bool {
+            guard let view = viewIfLoaded,
+                  let window = view.window,
+                  !window.isHidden,
+                  !isBeingDismissed,
+                  !isMovingFromParent else {
+                return false
+            }
+            var cursor: UIViewController? = self
+            while let vc = cursor {
+                if vc.isBeingPresented || vc.isBeingDismissed || vc.isMovingToParent || vc.isMovingFromParent {
+                    return false
+                }
+                cursor = vc.parent
+            }
+            if let nav = navigationController, nav.transitionCoordinator != nil {
+                return false
+            }
+            return true
+        }
+
+        private func activeTransitionCoordinator() -> UIViewControllerTransitionCoordinator? {
+            var cursor: UIViewController? = self
+            while let vc = cursor {
+                if let coordinator = vc.transitionCoordinator { return coordinator }
+                cursor = vc.parent
+            }
+            if let navCoordinator = navigationController?.transitionCoordinator { return navCoordinator }
+            if let tabCoordinator = tabBarController?.transitionCoordinator { return tabCoordinator }
+            return nil
         }
     }
 }
