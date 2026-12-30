@@ -10,6 +10,7 @@ source "$SCRIPT_DIR/pins.env"
 SETTLE_SECONDS="${UI_SHOTS_SETTLE_SECONDS:-4}"
 READY_TIMEOUT_SECONDS="${UI_SHOTS_READY_TIMEOUT_SECONDS:-20}"
 READY_SETTLE_SECONDS="${UI_SHOTS_READY_SETTLE_SECONDS:-2}"
+LAUNCH_TIMEOUT_SECONDS="${UI_SHOTS_LAUNCH_TIMEOUT_SECONDS-20}"
 INSTALL_SETTLE_SECONDS="${UI_SHOTS_INSTALL_SETTLE_SECONDS:-1}"
 CRASH_SETTLE_SECONDS="${UI_SHOTS_CRASH_SETTLE_SECONDS:-1.5}"
 CONFIRM_READY_FILE_REL="tmp/openbean-ai-demo-confirm-ready.txt"
@@ -32,6 +33,17 @@ case "$READY_SETTLE_SECONDS" in
     exit 2
     ;;
 esac
+case "$LAUNCH_TIMEOUT_SECONDS" in
+  ''|*[!0-9]*)
+    echo "Error: UI_SHOTS_LAUNCH_TIMEOUT_SECONDS must be a positive integer (got: ${LAUNCH_TIMEOUT_SECONDS})." >&2
+    exit 2
+    ;;
+esac
+if [[ "$((10#$LAUNCH_TIMEOUT_SECONDS))" -le 0 ]]; then
+  echo "Error: UI_SHOTS_LAUNCH_TIMEOUT_SECONDS must be a positive integer (got: ${LAUNCH_TIMEOUT_SECONDS})." >&2
+  exit 2
+fi
+LAUNCH_TIMEOUT_SECONDS="$((10#$LAUNCH_TIMEOUT_SECONDS))"
 
 usage() {
   cat <<EOF
@@ -50,9 +62,10 @@ Options:
   -h, --help       Show this help text
 
 Environment:
-  UI_SHOTS_SETTLE_SECONDS         Seconds to wait after launch before capture (default: 4)
-  UI_SHOTS_READY_TIMEOUT_SECONDS  Max seconds to wait for -aiDemo confirm readiness signal (default: 20)
-  UI_SHOTS_READY_SETTLE_SECONDS   Seconds to wait after readiness signal before capture (default: 2)
+  UI_SHOTS_SETTLE_SECONDS          Seconds to wait after launch before capture (default: 4)
+  UI_SHOTS_READY_TIMEOUT_SECONDS   Max seconds to wait for -aiDemo confirm readiness signal (default: 20)
+  UI_SHOTS_READY_SETTLE_SECONDS    Seconds to wait after readiness signal before capture (default: 2)
+  UI_SHOTS_LAUNCH_TIMEOUT_SECONDS  Max extra seconds to wait if launch screen is still showing (default: 20)
 EOF
 }
 
@@ -704,17 +717,179 @@ if saved:
 PY
 }
 
-is_valid_png() {
+# Inspects a captured PNG using Python stdlib only.
+# Prints one status line:
+#   content:<distinct_rows>  valid PNG showing real content (> 3 distinct rows in 12%..96%)
+#   launch:<distinct_rows>   valid PNG showing only a uniform launch screen (<= 3 distinct rows)
+#   error:<reason>           missing, corrupt, or unexpected PNG layout
+inspect_captured_png() {
   local path="$1"
   python3 - "$path" <<'PY'
-import os, sys
-p = sys.argv[1]
-if not os.path.isfile(p) or os.path.getsize(p) < 64:
-    sys.exit(1)
-with open(p, "rb") as f:
-    sig = f.read(8)
-sys.exit(0 if sig == b"\x89PNG\r\n\x1a\n" else 1)
+import os, struct, sys, zlib
+
+path = sys.argv[1]
+if not os.path.isfile(path):
+    print("error:PNG file missing")
+    sys.exit(0)
+
+size = os.path.getsize(path)
+if size < 64:
+    print(f"error:empty or invalid PNG produced (size={size} bytes)")
+    sys.exit(0)
+
+with open(path, "rb") as f:
+    data = f.read()
+
+if data[:8] != b"\x89PNG\r\n\x1a\n":
+    print("error:empty or invalid PNG produced (invalid signature)")
+    sys.exit(0)
+
+pos = 8
+ihdr = None
+idat_parts = []
+saw_iend = False
+data_len = len(data)
+
+while pos < data_len:
+    if pos + 8 > data_len:
+        print("error:unexpected PNG layout (truncated chunk header)")
+        sys.exit(0)
+    length, chunk_type = struct.unpack(">I4s", data[pos : pos + 8])
+    chunk_end = pos + 12 + length
+    if chunk_end > data_len:
+        print(f"error:unexpected PNG layout (truncated {chunk_type!r} chunk)")
+        sys.exit(0)
+    payload = data[pos + 8 : pos + 8 + length]
+    if chunk_type == b"IHDR":
+        if ihdr is not None:
+            print("error:unexpected PNG layout (duplicate IHDR chunk)")
+            sys.exit(0)
+        if length != 13:
+            print(f"error:unexpected PNG layout (IHDR length {length} != 13)")
+            sys.exit(0)
+        ihdr = struct.unpack(">IIBBBBB", payload)
+    elif chunk_type == b"IDAT":
+        idat_parts.append(payload)
+    elif chunk_type == b"IEND":
+        saw_iend = True
+        break
+    pos = chunk_end
+
+if ihdr is None:
+    print("error:unexpected PNG layout (missing IHDR chunk)")
+    sys.exit(0)
+if not saw_iend:
+    print("error:unexpected PNG layout (missing IEND chunk)")
+    sys.exit(0)
+if not idat_parts:
+    print("error:unexpected PNG layout (missing IDAT chunk)")
+    sys.exit(0)
+
+width, height, bit_depth, color_type, compression, filter_method, interlace = ihdr
+if width <= 0 or height <= 0:
+    print(f"error:unexpected PNG layout (invalid dimensions {width}x{height})")
+    sys.exit(0)
+if compression != 0 or filter_method != 0:
+    print(f"error:unexpected PNG layout (unsupported compression={compression} filter={filter_method})")
+    sys.exit(0)
+if interlace != 0:
+    print(f"error:unexpected PNG layout (interlaced PNG interlace={interlace})")
+    sys.exit(0)
+
+channels_by_color_type = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}
+valid_bit_depths = {
+    0: (1, 2, 4, 8, 16),
+    2: (8, 16),
+    3: (1, 2, 4, 8),
+    4: (8, 16),
+    6: (8, 16),
+}
+if color_type not in channels_by_color_type or bit_depth not in valid_bit_depths[color_type]:
+    print(f"error:unexpected PNG layout (unsupported color_type={color_type} bit_depth={bit_depth})")
+    sys.exit(0)
+
+channels = channels_by_color_type[color_type]
+stride = 1 + (width * channels * bit_depth + 7) // 8
+
+try:
+    raw = zlib.decompress(b"".join(idat_parts))
+except zlib.error as exc:
+    print(f"error:unexpected PNG layout (zlib decompress failed: {exc})")
+    sys.exit(0)
+
+expected_len = stride * height
+if len(raw) != expected_len:
+    print(f"error:unexpected PNG layout (decompressed {len(raw)} bytes, expected {expected_len})")
+    sys.exit(0)
+
+y_start = int(height * 0.12)
+y_end = int(height * 0.96)
+if y_end - y_start < 4:
+    print(f"error:unexpected PNG layout (image height {height} too small to inspect)")
+    sys.exit(0)
+
+distinct_rows = len({raw[y * stride : (y + 1) * stride] for y in range(y_start, y_end)})
+if distinct_rows <= 3:
+    print(f"launch:{distinct_rows}")
+else:
+    print(f"content:{distinct_rows}")
 PY
+}
+
+# Captures a screenshot and inspects it, setting CAPTURE_STATUS ("content", "launch",
+# or "failed"), CAPTURE_REASON, and CAPTURE_CRASHES in the caller's scope.
+capture_and_inspect_shot() {
+  local cap_udid="$1"
+  local cap_pid="$2"
+  local cap_marker="$3"
+  local cap_shot_stem="$4"
+  local cap_out_png="$5"
+
+  CAPTURE_STATUS=""
+  CAPTURE_REASON=""
+  CAPTURE_CRASHES=""
+
+  if ! xcrun simctl io "$cap_udid" screenshot --type=png "$cap_out_png" >/dev/null 2>&1; then
+    if [[ "$CRASH_SETTLE_SECONDS" != "0" ]]; then
+      sleep 1
+    fi
+    CAPTURE_CRASHES="$(save_crash_logs "$cap_pid" "$cap_marker" "$cap_shot_stem" "$OUT_DIR" "$APP_EXE_NAME")"
+    CAPTURE_STATUS="failed"
+    CAPTURE_REASON="simctl io screenshot failed"
+    return 0
+  fi
+
+  if [[ -n "$cap_pid" ]] && ! kill -0 "$cap_pid" 2>/dev/null; then
+    if [[ "$CRASH_SETTLE_SECONDS" != "0" ]]; then
+      sleep "$CRASH_SETTLE_SECONDS"
+    fi
+    CAPTURE_CRASHES="$(save_crash_logs "$cap_pid" "$cap_marker" "$cap_shot_stem" "$OUT_DIR" "$APP_EXE_NAME")"
+    CAPTURE_STATUS="failed"
+    CAPTURE_REASON="crashed during capture (pid=${cap_pid})"
+    return 0
+  fi
+
+  local png_check=""
+  if ! png_check="$(inspect_captured_png "$cap_out_png")"; then
+    png_check="error:PNG inspection failed"
+  fi
+
+  case "$png_check" in
+    content:*)
+      CAPTURE_STATUS="content"
+      ;;
+    launch:*)
+      CAPTURE_STATUS="launch"
+      ;;
+    error:*)
+      CAPTURE_STATUS="failed"
+      CAPTURE_REASON="${png_check#error:}"
+      ;;
+    *)
+      CAPTURE_STATUS="failed"
+      CAPTURE_REASON="unexpected PNG inspection output: ${png_check}"
+      ;;
+  esac
 }
 
 generate_ready_token() {
@@ -905,8 +1080,10 @@ run_device_worker() {
       continue
     fi
 
+    local launch_start="$SECONDS"
     local pid
     pid="$(printf '%s\n' "$launch_out" | awk -F': ' 'NF>=2 {print $NF}' | tr -dc '0-9')"
+    local scene_settle="$SETTLE_SECONDS"
 
     if [[ "$needs_confirm_ready" -eq 1 ]]; then
       # Wait with an upper bound for THIS launch's unique readiness token emitted by
@@ -965,7 +1142,7 @@ run_device_worker() {
         if [[ -n "$ready_file" ]]; then rm -f "$ready_file"; fi
         rm -f "$out_png"
         echo "[${size}] FAIL ${filename}: app crashed while waiting for confirm readiness (pid=${pid})" >&2
-        printf 'FAIL\t%s\tcrashed while waiting for confirm readiness (pid=%s)\t%s\n' "$filename" "$pid" "$crash_files" >> "$result_file"
+        printf 'FAIL\t%s\tcrashed while waiting for confirm readiness (pid=%s)\t%s\t0\n' "$filename" "$pid" "$crash_files" >> "$result_file"
         continue
       fi
 
@@ -981,11 +1158,12 @@ run_device_worker() {
         if [[ -n "$ready_file" ]]; then rm -f "$ready_file"; fi
         rm -f "$out_png"
         echo "[${size}] FAIL ${filename}: ${reason}" >&2
-        printf 'FAIL\t%s\t%s\t\n' "$filename" "$reason" >> "$result_file"
+        printf 'FAIL\t%s\t%s\t\t0\n' "$filename" "$reason" >> "$result_file"
         continue
       fi
 
-      if ! wait_settle_while_alive "$READY_SETTLE_SECONDS" "$pid"; then
+      scene_settle="$READY_SETTLE_SECONDS"
+      if ! wait_settle_while_alive "$scene_settle" "$pid"; then
         if [[ "$CRASH_SETTLE_SECONDS" != "0" ]]; then
           sleep "$CRASH_SETTLE_SECONDS"
         fi
@@ -994,7 +1172,7 @@ run_device_worker() {
         if [[ -n "$ready_file" ]]; then rm -f "$ready_file"; fi
         rm -f "$out_png"
         echo "[${size}] FAIL ${filename}: app crashed during confirm post-ready settle (pid=${pid})" >&2
-        printf 'FAIL\t%s\tcrashed during confirm post-ready settle (pid=%s)\t%s\n' "$filename" "$pid" "$crash_files" >> "$result_file"
+        printf 'FAIL\t%s\tcrashed during confirm post-ready settle (pid=%s)\t%s\t0\n' "$filename" "$pid" "$crash_files" >> "$result_file"
         continue
       fi
     else
@@ -1002,15 +1180,14 @@ run_device_worker() {
       # My AI compose/setup present a single sheet once the detail transition settles
       # (covered by SETTLE_SECONDS); sending/error update that sheet in place after
       # another 700ms, so give them +1s headroom.
-      local settle="$SETTLE_SECONDS"
       case " ${launch_args} " in
         *" -aiDemo sending "*|*" -aiDemo error "*)
-          if [[ "$settle" -gt 0 ]]; then
-            settle=$(( settle + 1 ))
+          if [[ "$scene_settle" -gt 0 ]]; then
+            scene_settle=$(( scene_settle + 1 ))
           fi
           ;;
       esac
-      if ! wait_settle_while_alive "$settle" "$pid"; then
+      if ! wait_settle_while_alive "$scene_settle" "$pid"; then
         if [[ "$CRASH_SETTLE_SECONDS" != "0" ]]; then
           sleep "$CRASH_SETTLE_SECONDS"
         fi
@@ -1018,51 +1195,138 @@ run_device_worker() {
         crash_files="$(save_crash_logs "$pid" "$marker" "$shot_stem" "$OUT_DIR" "$APP_EXE_NAME")"
         rm -f "$out_png"
         echo "[${size}] FAIL ${filename}: app crashed during settle (pid=${pid})" >&2
-        printf 'FAIL\t%s\tcrashed during settle (pid=%s)\t%s\n' "$filename" "$pid" "$crash_files" >> "$result_file"
+        printf 'FAIL\t%s\tcrashed during settle (pid=%s)\t%s\t0\n' "$filename" "$pid" "$crash_files" >> "$result_file"
         continue
       fi
     fi
 
-    if ! xcrun simctl io "$udid" screenshot --type=png "$out_png" >/dev/null 2>&1; then
-      if [[ "$CRASH_SETTLE_SECONDS" != "0" ]]; then
-        sleep 1
-      fi
-      local crash_files
-      crash_files="$(save_crash_logs "$pid" "$marker" "$shot_stem" "$OUT_DIR" "$APP_EXE_NAME")"
+    capture_and_inspect_shot "$udid" "$pid" "$marker" "$shot_stem" "$out_png"
+    if [[ "$CAPTURE_STATUS" == "failed" ]]; then
       if [[ -n "$ready_file" ]]; then rm -f "$ready_file"; fi
       rm -f "$out_png"
-      echo "[${size}] FAIL ${filename}: simctl io screenshot failed" >&2
-      printf 'FAIL\t%s\tsimctl io screenshot failed\t%s\n' "$filename" "$crash_files" >> "$result_file"
       xcrun simctl terminate "$udid" "$BUNDLE_ID" >/dev/null 2>&1 || true
+      echo "[${size}] FAIL ${filename}: ${CAPTURE_REASON}" >&2
+      printf 'FAIL\t%s\t%s\t%s\t0\n' "$filename" "$CAPTURE_REASON" "$CAPTURE_CRASHES" >> "$result_file"
       continue
     fi
 
-    if [[ -n "$pid" ]] && ! kill -0 "$pid" 2>/dev/null; then
-      if [[ "$CRASH_SETTLE_SECONDS" != "0" ]]; then
-        sleep "$CRASH_SETTLE_SECONDS"
-      fi
-      local crash_files
-      crash_files="$(save_crash_logs "$pid" "$marker" "$shot_stem" "$OUT_DIR" "$APP_EXE_NAME")"
-      if [[ -n "$ready_file" ]]; then rm -f "$ready_file"; fi
-      rm -f "$out_png"
-      echo "[${size}] FAIL ${filename}: app crashed during capture (pid=${pid})" >&2
-      printf 'FAIL\t%s\tcrashed during capture (pid=%s)\t%s\n' "$filename" "$pid" "$crash_files" >> "$result_file"
-      continue
-    fi
+    local is_slow=0
+    local launch_screen_at=0
+    local content_at=0
 
-    if ! is_valid_png "$out_png"; then
-      if [[ -n "$ready_file" ]]; then rm -f "$ready_file"; fi
-      rm -f "$out_png"
-      echo "[${size}] FAIL ${filename}: empty or invalid PNG produced" >&2
-      printf 'FAIL\t%s\tempty or invalid PNG produced\t\n' "$filename" >> "$result_file"
-      xcrun simctl terminate "$udid" "$BUNDLE_ID" >/dev/null 2>&1 || true
-      continue
+    if [[ "$CAPTURE_STATUS" == "launch" ]]; then
+      is_slow=1
+      launch_screen_at=$(( SECONDS - launch_start ))
+      local wait_start="$SECONDS"
+      local waited=0
+      local got_content=0
+      local launch_failed=0
+      local fail_reason=""
+      local fail_crashes=""
+
+      while [[ "$waited" -lt "$LAUNCH_TIMEOUT_SECONDS" ]]; do
+        local remaining=$(( LAUNCH_TIMEOUT_SECONDS - waited ))
+        if [[ "$waited" -gt 0 ]]; then
+          local extra_elapsed=$(( SECONDS - wait_start ))
+          local wall_remaining=$(( LAUNCH_TIMEOUT_SECONDS - extra_elapsed ))
+          if [[ "$wall_remaining" -le 0 ]]; then
+            break
+          fi
+          if [[ "$wall_remaining" -lt "$remaining" ]]; then
+            remaining="$wall_remaining"
+          fi
+        fi
+        local step=2
+        if [[ "$remaining" -lt "$step" ]]; then
+          step="$remaining"
+        fi
+
+        if ! wait_settle_while_alive "$step" "$pid"; then
+          if [[ "$CRASH_SETTLE_SECONDS" != "0" ]]; then
+            sleep "$CRASH_SETTLE_SECONDS"
+          fi
+          fail_crashes="$(save_crash_logs "$pid" "$marker" "$shot_stem" "$OUT_DIR" "$APP_EXE_NAME")"
+          fail_reason="crashed while waiting for launch screen to clear (pid=${pid})"
+          launch_failed=1
+          break
+        fi
+        waited=$(( waited + step ))
+
+        capture_and_inspect_shot "$udid" "$pid" "$marker" "$shot_stem" "$out_png"
+        if [[ "$CAPTURE_STATUS" == "failed" ]]; then
+          fail_reason="$CAPTURE_REASON"
+          fail_crashes="$CAPTURE_CRASHES"
+          launch_failed=1
+          break
+        elif [[ "$CAPTURE_STATUS" == "content" ]]; then
+          content_at=$(( SECONDS - launch_start ))
+          got_content=1
+          break
+        fi
+      done
+
+      if [[ "$launch_failed" -eq 1 ]]; then
+        if [[ -n "$ready_file" ]]; then rm -f "$ready_file"; fi
+        rm -f "$out_png"
+        xcrun simctl terminate "$udid" "$BUNDLE_ID" >/dev/null 2>&1 || true
+        echo "[${size}] FAIL ${filename}: ${fail_reason}" >&2
+        printf 'FAIL\t%s\t%s\t%s\t0\n' "$filename" "$fail_reason" "$fail_crashes" >> "$result_file"
+        continue
+      fi
+
+      if [[ "$got_content" -ne 1 ]]; then
+        local final_elapsed=$(( SECONDS - launch_start ))
+        local reason="still on the launch screen after ${final_elapsed}s"
+        if [[ -n "$ready_file" ]]; then rm -f "$ready_file"; fi
+        rm -f "$out_png"
+        xcrun simctl terminate "$udid" "$BUNDLE_ID" >/dev/null 2>&1 || true
+        echo "[${size}] FAIL ${filename}: ${reason}" >&2
+        printf 'FAIL\t%s\t%s\t\t0\n' "$filename" "$reason" >> "$result_file"
+        continue
+      fi
+
+      # Content appeared: wait the scene's normal settle time again and capture once more
+      # so a half-loaded screen is never what gets saved.
+      if ! wait_settle_while_alive "$scene_settle" "$pid"; then
+        if [[ "$CRASH_SETTLE_SECONDS" != "0" ]]; then
+          sleep "$CRASH_SETTLE_SECONDS"
+        fi
+        local crash_files
+        crash_files="$(save_crash_logs "$pid" "$marker" "$shot_stem" "$OUT_DIR" "$APP_EXE_NAME")"
+        if [[ -n "$ready_file" ]]; then rm -f "$ready_file"; fi
+        rm -f "$out_png"
+        echo "[${size}] FAIL ${filename}: app crashed during post-launch-screen settle (pid=${pid})" >&2
+        printf 'FAIL\t%s\tcrashed during post-launch-screen settle (pid=%s)\t%s\t0\n' "$filename" "$pid" "$crash_files" >> "$result_file"
+        continue
+      fi
+
+      capture_and_inspect_shot "$udid" "$pid" "$marker" "$shot_stem" "$out_png"
+      if [[ "$CAPTURE_STATUS" == "failed" ]]; then
+        if [[ -n "$ready_file" ]]; then rm -f "$ready_file"; fi
+        rm -f "$out_png"
+        xcrun simctl terminate "$udid" "$BUNDLE_ID" >/dev/null 2>&1 || true
+        echo "[${size}] FAIL ${filename}: ${CAPTURE_REASON}" >&2
+        printf 'FAIL\t%s\t%s\t%s\t0\n' "$filename" "$CAPTURE_REASON" "$CAPTURE_CRASHES" >> "$result_file"
+        continue
+      elif [[ "$CAPTURE_STATUS" == "launch" ]]; then
+        local final_elapsed=$(( SECONDS - launch_start ))
+        local reason="still on the launch screen after ${final_elapsed}s"
+        if [[ -n "$ready_file" ]]; then rm -f "$ready_file"; fi
+        rm -f "$out_png"
+        xcrun simctl terminate "$udid" "$BUNDLE_ID" >/dev/null 2>&1 || true
+        echo "[${size}] FAIL ${filename}: ${reason}" >&2
+        printf 'FAIL\t%s\t%s\t\t0\n' "$filename" "$reason" >> "$result_file"
+        continue
+      fi
     fi
 
     if [[ -n "$ready_file" ]]; then rm -f "$ready_file"; fi
     xcrun simctl terminate "$udid" "$BUNDLE_ID" >/dev/null 2>&1 || true
+    if [[ "$is_slow" -eq 1 ]]; then
+      echo "[${size}] SLOW ${filename}: launch screen still showing at ${launch_screen_at}s, content after ${content_at}s"
+    fi
     echo "[${size}] OK   ${filename}"
-    printf 'PASS\t%s\t\t\n' "$filename" >> "$result_file"
+    printf 'PASS\t%s\t\t\t%s\n' "$filename" "$is_slow" >> "$result_file"
   done < "$shots_file"
 }
 
@@ -1137,10 +1401,10 @@ for rf in result_files:
             if not line.strip():
                 continue
             cols = line.rstrip("\n").split("\t")
-            while len(cols) < 4:
+            while len(cols) < 5:
                 cols.append("")
-            status, fname, reason, crashes = cols[:4]
-            results[fname] = (status, reason, crashes)
+            status, fname, reason, crashes, slow_flag = cols[:5]
+            results[fname] = (status, reason, crashes, slow_flag == "1")
 
 def valid_png(path):
     if not os.path.isfile(path) or os.path.getsize(path) < 64:
@@ -1150,19 +1414,26 @@ def valid_png(path):
 
 passed = []
 failed = []
+slow_count = 0
 for fname in planned:
     out_path = os.path.join(out_dir, fname)
     if fname not in results:
         failed.append((fname, "worker exited before running scene", ""))
     else:
-        status, reason, crashes = results[fname]
+        status, reason, crashes, is_slow = results[fname]
         if status == "PASS" and valid_png(out_path):
             passed.append(fname)
+            if is_slow:
+                slow_count += 1
         else:
             failed.append((fname, reason or "image missing or invalid", crashes))
 
 print("")
-print(f"UI screenshots summary (batch={batch}): {len(passed)}/{len(planned)} succeeded, {len(failed)} failed")
+slow_label = "slow launch" if slow_count == 1 else "slow launches"
+print(
+    f"UI screenshots summary (batch={batch}): {len(passed)}/{len(planned)} succeeded, "
+    f"{len(failed)} failed, {slow_count} {slow_label}"
+)
 if failed or len(passed) != len(planned):
     print("Failed scenes:", file=sys.stderr)
     for fname, reason, crashes in failed:
