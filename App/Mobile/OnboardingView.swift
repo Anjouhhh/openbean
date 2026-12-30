@@ -191,7 +191,7 @@ struct OnboardingView: View {
             ZStack {
                 SpeechWave(bars: Self.heroBars, barHeight: art * 0.44, barWidth: 5,
                            reserveMarkTrack: false, accessibilitySummary: "")
-                BeanDeviceThumb(finish: finish, size: art)
+                BeanDeviceThumb(finish: finish, size: art, darkBacking: .glow)
             }
             .frame(maxWidth: .infinity)
             .accessibilityHidden(true)

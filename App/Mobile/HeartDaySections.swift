@@ -243,7 +243,7 @@ struct HeartSyncSection: View {
     private func finishedSummary(_ run: SyncRun) -> some View {
         let parts = SyncRunText.collapsed(run).components(separatedBy: " · ")
         let rest = Array(parts.dropFirst())
-        return lines(parts.first ?? "", rest.formatted(.list(type: .and, width: .narrow)))
+        return lines(parts.first ?? "", BeanFormat.clauses(rest))
     }
 
     private func lines(_ title: String, _ detail: String) -> some View {
@@ -270,7 +270,7 @@ struct HeartSyncSection: View {
                 if let left = library.syncSecondsLeft {
                     parts.append(String(localized: "about \(BeanFormat.duration(left)) left"))
                 }
-                return parts.formatted(.list(type: .and, width: .narrow))
+                return BeanFormat.clauses(parts)
             }
             if run.progress(.cleanUp).note == .deviceBusy { return SyncRunText.status(run.progress(.cleanUp)) }
             return SyncRunText.cleanUpSummary(run)

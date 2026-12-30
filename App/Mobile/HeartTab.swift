@@ -667,7 +667,7 @@ struct DayWaveSection: View {
     /// The wave reads as one sentence.
     private func spoken(_ entry: DayEntry?) -> String {
         if let entry {
-            return [name(of: entry), BeanFormat.duration(entry.seconds)].formatted(.list(type: .and))
+            return BeanFormat.clauses([name(of: entry), BeanFormat.duration(entry.seconds)])
         }
         var parts: [String] = []
         if isRecordingNow {
@@ -678,7 +678,7 @@ struct DayWaveSection: View {
             parts.append(String(localized: "\(content.markCount) double-tap marks"))
         }
         if parts.isEmpty { return String(localized: "No recordings") }
-        return parts.formatted(.list(type: .and))
+        return BeanFormat.clauses(parts)
     }
 }
 

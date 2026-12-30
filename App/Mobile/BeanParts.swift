@@ -37,6 +37,12 @@ enum BeanFormat {
         }
         return String(localized: "\(hours) hr \(mins) min")
     }
+
+    /// Joins short clauses with a localised comma (`", "` in English, `"，"` in Chinese)
+    /// instead of a noun list conjunction.
+    static func clauses(_ parts: [String]) -> String {
+        parts.filter { !$0.isEmpty }.joined(separator: String(localized: ", "))
+    }
 }
 
 // MARK: - Journal Prose Modifier (19pt / 32pt Line Height, Dynamic Type Scaled)
@@ -572,28 +578,55 @@ struct BeanSegmentedControl<Option: Hashable>: View {
 
 // MARK: - Recorder Artwork Thumbnail
 
-/// Compact hardware thumbnail for the recorder bar (36 pt expanded, 24 pt inline).
-/// Adds the `#5A667C` circular backing behind dark obsidian hardware in dark mode.
+/// Hardware artwork thumbnail for the recorder bar, onboarding, and sheets.
+/// Adds a `#5A667C` backing behind dark obsidian hardware in dark mode: a solid disc for
+/// compact thumbnails, or a soft radial glow for hero sizes over a speech wave.
 struct BeanDeviceThumb: View {
+    enum DarkBacking {
+        case disc
+        case glow
+    }
+
     let finish: BeanFinish
     var docked: Bool = false
     var size: CGFloat = 36
     var dimmed: Bool = false
+    var darkBacking: DarkBacking = .disc
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let showDarkBacking = colorScheme == .dark && finish == .obsidian
+        let insetForDisc = showDarkBacking && darkBacking == .disc
         ZStack {
             if showDarkBacking {
-                Circle()
-                    .fill(BeanTheme.darkArtworkBacking)
+                switch darkBacking {
+                case .disc:
+                    Circle()
+                        .fill(BeanTheme.darkArtworkBacking)
+                case .glow:
+                    Circle()
+                        .fill(
+                            RadialGradient(
+                                stops: [
+                                    .init(color: BeanTheme.darkArtworkBacking.opacity(0.85), location: 0),
+                                    .init(color: BeanTheme.darkArtworkBacking.opacity(0.60), location: 0.45),
+                                    .init(color: BeanTheme.darkArtworkBacking.opacity(0.28), location: 0.68),
+                                    .init(color: BeanTheme.darkArtworkBacking.opacity(0.08), location: 0.86),
+                                    .init(color: BeanTheme.darkArtworkBacking.opacity(0), location: 1)
+                                ],
+                                center: .center,
+                                startRadius: 0,
+                                endRadius: size * 0.5
+                            )
+                        )
+                }
             }
             if docked && finish == .obsidian {
                 Image("BeanBlackDocked")
                     .resizable()
                     .interpolation(.high)
                     .scaledToFit()
-                    .padding(showDarkBacking ? size * 0.06 : 0)
+                    .padding(insetForDisc ? size * 0.06 : 0)
             } else if docked {
                 Image(finish.caseImageName)
                     .resizable()
@@ -605,7 +638,7 @@ struct BeanDeviceThumb: View {
                     .resizable()
                     .interpolation(.high)
                     .scaledToFit()
-                    .padding(showDarkBacking ? size * 0.06 : 0)
+                    .padding(insetForDisc ? size * 0.06 : 0)
             }
         }
         .frame(width: size, height: size)

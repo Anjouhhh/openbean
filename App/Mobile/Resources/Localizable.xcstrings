@@ -521,20 +521,22 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Intelligence 暂不可用，就绪后再补写日记。"
+            "value": "Apple Intelligence 暂不可用，就绪后再补写手记。"
           }
         }
-      }
+      },
+      "extractionState": "manual"
     },
     "Apple Intelligence isn't available right now, so the diary was skipped.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Intelligence 当前不可用，这次跳过了日记。"
+            "value": "Apple Intelligence 当前不可用，这次跳过了手记。"
           }
         }
-      }
+      },
+      "extractionState": "manual"
     },
     "Apple Intelligence unavailable": {
       "localizations": {
@@ -682,10 +684,11 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "自动摘要和日记使用 Apple 端侧模型留在这台 iPhone 本地。如需使用外部服务，可打开已转写录音，点「用我的 AI 整理」，核对文本并明确确认后再发送。"
+            "value": "自动摘要和手记使用 Apple 端侧模型留在这台 iPhone 本地。如需使用外部服务，可打开已转写录音，点「用我的 AI 整理」，核对文本并明确确认后再发送。"
           }
         }
-      }
+      },
+      "extractionState": "manual"
     },
     "Automatic summaries are written by Apple Intelligence on this Mac. Nothing is sent automatically.": {
       "localizations": {
@@ -1323,30 +1326,33 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "日记没写成"
+            "value": "手记没写成"
           }
         }
-      }
+      },
+      "extractionState": "manual"
     },
     "Diary skipped": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "日记跳过了"
+            "value": "手记跳过了"
           }
         }
-      }
+      },
+      "extractionState": "manual"
     },
     "Diary updated": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "日记已更新"
+            "value": "手记已更新"
           }
         }
-      }
+      },
+      "extractionState": "manual"
     },
     "Dismiss player": {
       "localizations": {
@@ -1363,10 +1369,11 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已完成"
+            "value": "完成"
           }
         }
-      }
+      },
+      "extractionState": "manual"
     },
     "Double-tap mark": {
       "localizations": {
@@ -1897,10 +1904,11 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请保持蓝牙打开。在多任务界面把 OpenBean 划掉后，iOS 不会再在后台唤醒它，直到你再次打开。转写和日记在 iOS 允许时在后台做，或者在你打开 OpenBean 时做。"
+            "value": "请保持蓝牙打开。在多任务界面把 OpenBean 划掉后，iOS 不会再在后台唤醒它，直到你再次打开。转写和手记在 iOS 允许时在后台做，或者在你打开 OpenBean 时做。"
           }
         }
-      }
+      },
+      "extractionState": "manual"
     },
     "Keep the recorder near this iPhone. OpenBean reconnects by itself, also in the background.": {
       "localizations": {
@@ -3140,10 +3148,11 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有它也能照常经蓝牙同步和离线转写；开启 Apple Intelligence 后自动整理对话摘要和日记。"
+            "value": "没有它也能照常经蓝牙同步和离线转写；开启 Apple Intelligence 后自动整理对话摘要和手记。"
           }
         }
-      }
+      },
+      "extractionState": "manual"
     },
     "Recordings are waiting to be transcribed": {
       "localizations": {
@@ -3160,10 +3169,11 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这个时间之前的录音，在「今天」和日记里算作前一天。"
+            "value": "这个时间之前的录音，在「今天」和手记里算作前一天。"
           }
         }
-      }
+      },
+      "extractionState": "manual"
     },
     "Recordings still on the recorder stay there and download again on the next sync.": {
       "localizations": {
@@ -3671,10 +3681,11 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "排在前面的摘要或日记完成后就开始。"
+            "value": "排在前面的摘要或手记完成后就开始。"
           }
         }
-      }
+      },
+      "extractionState": "manual"
     },
     "Starts recording if idle, or stops and saves if currently recording.": {
       "localizations": {
@@ -3761,10 +3772,11 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "可用时，摘要和日记会在这台 iPhone 上通过 Apple Intelligence 本地生成。"
+            "value": "可用时，摘要和手记会在这台 iPhone 上通过 Apple Intelligence 本地生成。"
           }
         }
-      }
+      },
+      "extractionState": "manual"
     },
     "Summarise": {
       "localizations": {
@@ -3831,10 +3843,11 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅在本地同步和转写，不自动生成摘要或日记。"
+            "value": "仅在本地同步和转写，不自动生成摘要或手记。"
           }
         }
-      }
+      },
+      "extractionState": "manual"
     },
     "Sync now": {
       "localizations": {
@@ -4011,40 +4024,44 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "日记没写成，OpenBean 稍后会再试。"
+            "value": "手记没写成，OpenBean 稍后会再试。"
           }
         }
-      }
+      },
+      "extractionState": "manual"
     },
     "The diary wasn't written: %@, %lld times. OpenBean won't try again on its own until this day's recordings change.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "日记没写成：%@，已经 %lld 次。这天的录音有变化之前，OpenBean 不会再自动重试。"
+            "value": "手记没写成：%@，已经 %lld 次。这天的录音有变化之前，OpenBean 不会再自动重试。"
           }
         }
-      }
+      },
+      "extractionState": "manual"
     },
     "The diary wasn't written: %@. Trying again automatically after %@.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "日记没写成：%@。%@ 之后会自动再试。"
+            "value": "手记没写成：%@。%@ 之后会自动再试。"
           }
         }
-      }
+      },
+      "extractionState": "manual"
     },
     "The diary wasn't written: Apple Intelligence isn't available on this iPhone right now.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "日记没写成：这台 iPhone 当前无法使用 Apple Intelligence。"
+            "value": "手记没写成：这台 iPhone 当前无法使用 Apple Intelligence。"
           }
         }
-      }
+      },
+      "extractionState": "manual"
     },
     "The existing saved key will be replaced. Only continue if the recorder was unbound or reset.": {
       "localizations": {
@@ -4271,10 +4288,11 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "今天的日记已更新。"
+            "value": "今天的手记已更新。"
           }
         }
-      }
+      },
+      "extractionState": "manual"
     },
     "Today's record is updated": {
       "localizations": {
@@ -4492,10 +4510,11 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "转写、摘要和日记一直保留。"
+            "value": "转写、摘要和手记一直保留。"
           }
         }
-      }
+      },
+      "extractionState": "manual"
     },
     "Try a different word, person's name, or clear the active filter.": {
       "localizations": {
@@ -4722,30 +4741,33 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "写日记"
+            "value": "写手记"
           }
         }
-      }
+      },
+      "extractionState": "manual"
     },
     "Write the diary for this day": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "写这天的日记"
+            "value": "写这天的手记"
           }
         }
-      }
+      },
+      "extractionState": "manual"
     },
     "Writing the diary for this day…": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在写这天的日记…"
+            "value": "正在写这天的手记…"
           }
         }
-      }
+      },
+      "extractionState": "manual"
     },
     "Writing the summary…": {
       "localizations": {
@@ -9106,6 +9128,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "按全天记录的设置，音频已从这台 iPhone 上删除，转写还在。"
+          }
+        }
+      }
+    },
+    ", ": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "，"
           }
         }
       }
