@@ -1,5 +1,7 @@
 # OpenBean
 
+> **本 Fork 的 `privacy-ios` 分支用于构建 OpenBean Private**：一个本地优先的 iPhone 版本，没有云端转写、Webhook 和自动上传。详见 [Privacy/README.md](Privacy/README.md#中文说明)。本页其余内容介绍的是原版 [imraywang/openbean](https://github.com/imraywang/openbean)。
+
 **让 soundcore Work（D3200）录音豆脱离官方 App 和云端，在你自己的 Mac 上本地使用。**
 
 OpenBean 是录音豆的开源 macOS App 和本地驱动：通过蓝牙和 Wi‑Fi 连接设备、解密录音，全部在本机离线转写。

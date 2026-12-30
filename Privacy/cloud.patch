@@ -1,0 +1,1806 @@
+diff --git a/App/Mobile/ManualCloud.swift b/App/Mobile/ManualCloud.swift
+new file mode 100644
+index 0000000..490bd6f
+--- /dev/null
++++ b/App/Mobile/ManualCloud.swift
+@@ -0,0 +1,919 @@
++// SPDX-License-Identifier: Apache-2.0
++
++import Foundation
++#if canImport(Security)
++import Security
++#endif
++
++// MARK: - Language & Localization
++
++enum ManualCloudLanguage: Equatable, Sendable {
++    case chinese
++    case english
++
++    static func current(preferredLanguages: [String] = Locale.preferredLanguages) -> ManualCloudLanguage {
++        if let first = preferredLanguages.first?.lowercased(), first.hasPrefix("zh") {
++            return .chinese
++        }
++        return .english
++    }
++}
++
++enum ManualCloudCopy {
++    static func pick(_ zh: String, _ en: String, language: ManualCloudLanguage = .current()) -> String {
++        language == .chinese ? zh : en
++    }
++
++    static func entryButtonTitle(language: ManualCloudLanguage = .current()) -> String {
++        pick("用我的 AI 整理", "Organize with My AI", language: language)
++    }
++
++    static func savedSectionTitle(language: ManualCloudLanguage = .current()) -> String {
++        pick("我的 AI 整理", "My AI Note", language: language)
++    }
++
++    static func defaultInstructions(language: ManualCloudLanguage = .current()) -> String {
++        pick(
++            "请整理这段转写内容，提炼核心摘要、要点和待办事项。请严格依据原文，不要补充未提及的信息。",
++            "Organize this transcript into a concise summary, key points, and action items. Stay strictly faithful to the source text and do not invent details.",
++            language: language
++        )
++    }
++
++    static func validationMessage(_ error: ManualCloudValidationError, language: ManualCloudLanguage = .current()) -> String {
++        switch error {
++        case .emptyEndpoint:
++            return pick("请输入 HTTPS 接口地址。", "Enter an HTTPS API URL.", language: language)
++        case .invalidEndpoint:
++            return pick("接口地址格式无效。", "The API URL is invalid.", language: language)
++        case .httpsRequired:
++            return pick("仅支持 HTTPS 接口地址。", "Only HTTPS URLs are allowed.", language: language)
++        case .userinfoNotAllowed:
++            return pick("接口地址中不能包含用户名或密码。", "Userinfo is not allowed in the URL.", language: language)
++        case .queryNotAllowed:
++            return pick("接口地址中不能包含查询参数（?）。", "Query parameters (?) are not allowed in the URL.", language: language)
++        case .fragmentNotAllowed:
++            return pick("接口地址中不能包含片段标识（#）。", "Fragments (#) are not allowed in the URL.", language: language)
++        case .emptyModel:
++            return pick("请输入模型名称。", "Enter a model name.", language: language)
++        case .invalidModel:
++            return pick("模型名称包含无效字符。", "The model name contains invalid characters.", language: language)
++        case .emptyAPIKey:
++            return pick("请输入此接口地址对应的 API 密钥。", "Enter the API key for this endpoint.", language: language)
++        case .invalidAPIKey:
++            return pick("API 密钥包含无效控制字符。", "The API key contains invalid control characters.", language: language)
++        case .staleAPIKeyForEndpoint:
++            return pick("接口地址已更改，请重新输入新地址对应的 API 密钥。", "The endpoint changed. Enter the API key for the new endpoint.", language: language)
++        case .emptyInstructions:
++            return pick("请输入整理指令。", "Enter instructions before sending.", language: language)
++        case .emptyTranscript:
++            return pick("转写内容为空，无法发送。", "The transcript preview is empty.", language: language)
++        }
++    }
++
++    static func errorMessage(_ error: ManualCloudError, language: ManualCloudLanguage = .current()) -> String {
++        switch error {
++        case let .validation(validation):
++            return validationMessage(validation, language: language)
++        case .cancelled:
++            return pick("已取消发送。", "Request cancelled.", language: language)
++        case let .redirectBlocked(code):
++            return pick(
++                "已拦截重定向响应（HTTP \(code)）。为保护密钥和转写文本，不会自动跳转。",
++                "Blocked redirect response (HTTP \(code)). Redirects are disabled to protect your key and transcript.",
++                language: language
++            )
++        case let .httpError(code):
++            switch code {
++            case 401, 403:
++                return pick("认证失败（HTTP \(code)），请检查该接口地址的 API 密钥和权限。", "Authentication failed (HTTP \(code)). Check the API key and permissions for this endpoint.", language: language)
++            case 404:
++                return pick("接口路径或模型不存在（HTTP 404），请检查地址和模型名称。", "Endpoint or model not found (HTTP 404). Check the API URL and model name.", language: language)
++            case 429:
++                return pick("请求过于频繁或额度不足（HTTP 429），未自动重试。", "Rate limited or quota exceeded (HTTP 429). No automatic retry was performed.", language: language)
++            case 500...599:
++                return pick("远端服务暂时不可用（HTTP \(code)），未自动重试。", "Remote service error (HTTP \(code)). No automatic retry was performed.", language: language)
++            default:
++                return pick("请求失败（HTTP \(code)），未自动重试。", "Request failed (HTTP \(code)). No automatic retry was performed.", language: language)
++            }
++        case .invalidResponse:
++            return pick("服务端返回了无法解析的响应格式。", "The server returned an unreadable response format.", language: language)
++        case .emptyResponse:
++            return pick("模型未返回文本内容。", "The model returned empty content.", language: language)
++        case .responseTooLarge:
++            return pick("服务端返回内容过大，已安全中止读取。", "The response exceeded the safe size limit.", language: language)
++        case let .networkFailed(code):
++            switch code {
++            case URLError.timedOut.rawValue:
++                return pick("请求超时，未自动重试。", "The request timed out. No automatic retry was performed.", language: language)
++            case URLError.notConnectedToInternet.rawValue, URLError.networkConnectionLost.rawValue:
++                return pick("网络不可用，未自动重试。", "No internet connection. No automatic retry was performed.", language: language)
++            case URLError.secureConnectionFailed.rawValue,
++                 URLError.serverCertificateHasBadDate.rawValue,
++                 URLError.serverCertificateUntrusted.rawValue,
++                 URLError.serverCertificateHasUnknownRoot.rawValue,
++                 URLError.serverCertificateNotYetValid.rawValue:
++                return pick("TLS 安全连接验证失败，已中止发送。", "TLS certificate verification failed. Request aborted.", language: language)
++            default:
++                return pick("网络请求失败（错误码 \(code)），未自动重试。", "Network request failed (code \(code)). No automatic retry was performed.", language: language)
++            }
++        case .storageFailed:
++            return pick("本地存储操作失败。", "Local storage operation failed.", language: language)
++        }
++    }
++
++    static func confirmationDisclosure(for snapshot: ManualCloudRequestSnapshot, language: ManualCloudLanguage = .current()) -> String {
++        pick(
++            "将向 \(snapshot.endpoint.canonicalString) 发送一次 HTTPS 请求（模型：\(snapshot.model)）。仅发送当前编辑后的整理指令（\(snapshot.instructionsCharacterCount) 字）和当前录音转写预览（\(snapshot.transcriptCharacterCount) 字），请求体共 \(snapshot.payloadByteCount) 字节。不会发送音频、词表、录音元数据或其他录音，也不会自动重试或跟随重定向。",
++            "This will send one HTTPS request to \(snapshot.endpoint.canonicalString) using model \(snapshot.model). Only your edited instructions (\(snapshot.instructionsCharacterCount) chars) and this recording's edited transcript (\(snapshot.transcriptCharacterCount) chars) will be sent (\(snapshot.payloadByteCount) bytes total). No audio, glossary, recording metadata, or other recordings are sent, and no retries or redirects will occur.",
++            language: language
++        )
++    }
++}
++
++// MARK: - Validation & Domain Types
++
++enum ManualCloudValidationError: Error, Equatable, Sendable {
++    case emptyEndpoint
++    case invalidEndpoint
++    case httpsRequired
++    case userinfoNotAllowed
++    case queryNotAllowed
++    case fragmentNotAllowed
++    case emptyModel
++    case invalidModel
++    case emptyAPIKey
++    case invalidAPIKey
++    case staleAPIKeyForEndpoint
++    case emptyInstructions
++    case emptyTranscript
++}
++
++enum ManualCloudError: Error, Equatable, Sendable {
++    case validation(ManualCloudValidationError)
++    case cancelled
++    case redirectBlocked(statusCode: Int)
++    case httpError(statusCode: Int)
++    case invalidResponse
++    case emptyResponse
++    case responseTooLarge
++    case networkFailed(code: Int)
++    case storageFailed
++}
++
++struct ManualCloudEndpoint: Equatable, Hashable, Sendable {
++    let url: URL
++    let canonicalString: String
++    let host: String
++
++    init(rawValue: String) throws {
++        let trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
++        guard !trimmed.isEmpty else {
++            throw ManualCloudValidationError.emptyEndpoint
++        }
++        guard !trimmed.unicodeScalars.contains(where: {
++            $0.value <= 0x20 || $0.value == 0x7F || $0 == "\\" || CharacterSet.whitespacesAndNewlines.contains($0)
++        }) else {
++            throw ManualCloudValidationError.invalidEndpoint
++        }
++        guard var components = URLComponents(string: trimmed) else {
++            throw ManualCloudValidationError.invalidEndpoint
++        }
++        guard let scheme = components.scheme?.lowercased(), !scheme.isEmpty else {
++            throw ManualCloudValidationError.invalidEndpoint
++        }
++        guard scheme == "https" else {
++            throw ManualCloudValidationError.httpsRequired
++        }
++        if components.user != nil
++            || components.password != nil
++            || components.percentEncodedUser != nil
++            || components.percentEncodedPassword != nil
++            || Self.authorityContainsAtSign(trimmed)
++        {
++            throw ManualCloudValidationError.userinfoNotAllowed
++        }
++        if components.query != nil || components.percentEncodedQuery != nil || trimmed.contains("?") {
++            throw ManualCloudValidationError.queryNotAllowed
++        }
++        if components.fragment != nil || components.percentEncodedFragment != nil || trimmed.contains("#") {
++            throw ManualCloudValidationError.fragmentNotAllowed
++        }
++        guard let rawHost = components.host, !rawHost.isEmpty else {
++            throw ManualCloudValidationError.invalidEndpoint
++        }
++        let loweredHost = rawHost.lowercased()
++        if !loweredHost.contains(":") {
++            guard loweredHost != ".",
++                  loweredHost != "..",
++                  !loweredHost.hasPrefix("."),
++                  !loweredHost.hasSuffix("."),
++                  !loweredHost.contains("..")
++            else {
++                throw ManualCloudValidationError.invalidEndpoint
++            }
++            components.host = loweredHost
++        } else if let encodedHost = components.percentEncodedHost {
++            components.percentEncodedHost = encodedHost.lowercased()
++        }
++        if let port = components.port {
++            guard (1...65535).contains(port) else {
++                throw ManualCloudValidationError.invalidEndpoint
++            }
++            if port == 443 {
++                components.port = nil
++            }
++        }
++        components.scheme = "https"
++
++        guard let finalURL = components.url,
++              finalURL.scheme == "https",
++              let finalHost = finalURL.host,
++              !finalHost.isEmpty,
++              finalURL.user == nil,
++              finalURL.password == nil,
++              finalURL.query == nil,
++              finalURL.fragment == nil
++        else {
++            throw ManualCloudValidationError.invalidEndpoint
++        }
++
++        self.url = finalURL
++        self.canonicalString = finalURL.absoluteString
++        self.host = finalHost.lowercased()
++    }
++
++    private static func authorityContainsAtSign(_ raw: String) -> Bool {
++        guard let schemeRange = raw.range(of: "://") else { return false }
++        let afterScheme = raw[schemeRange.upperBound...]
++        let authorityEnd = afterScheme.firstIndex(where: { $0 == "/" || $0 == "?" || $0 == "#" }) ?? afterScheme.endIndex
++        return afterScheme[..<authorityEnd].contains("@")
++    }
++}
++
++private func containsControlCharacters(_ text: String) -> Bool {
++    text.unicodeScalars.contains { $0.value < 0x20 || $0.value == 0x7F }
++}
++
++struct ManualCloudBoundAPIKey: Equatable, Sendable {
++    let endpoint: ManualCloudEndpoint
++    let value: String
++
++    init(rawValue: String, boundTo endpoint: ManualCloudEndpoint) throws {
++        let trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
++        guard !trimmed.isEmpty else {
++            throw ManualCloudValidationError.emptyAPIKey
++        }
++        guard !containsControlCharacters(trimmed) else {
++            throw ManualCloudValidationError.invalidAPIKey
++        }
++        self.endpoint = endpoint
++        self.value = trimmed
++    }
++}
++
++extension ManualCloudBoundAPIKey: CustomStringConvertible, CustomDebugStringConvertible {
++    var description: String {
++        "ManualCloudBoundAPIKey(host: \(endpoint.host), value: <redacted>)"
++    }
++
++    var debugDescription: String { description }
++}
++
++// MARK: - OpenAI-Compatible Payload & Immutable Request Snapshot
++
++struct ManualCloudChatMessage: Codable, Equatable, Sendable {
++    let role: String
++    let content: String
++}
++
++struct ManualCloudChatRequestPayload: Codable, Equatable, Sendable {
++    let model: String
++    let messages: [ManualCloudChatMessage]
++    let stream: Bool
++}
++
++struct ManualCloudRequestSnapshot: Equatable, Sendable, Identifiable {
++    let id: UUID
++    let createdAt: Date
++    let endpoint: ManualCloudEndpoint
++    let model: String
++    let apiKey: ManualCloudBoundAPIKey
++    let instructions: String
++    let transcript: String
++    let payloadData: Data
++
++    var payloadByteCount: Int { payloadData.count }
++    var instructionsCharacterCount: Int { instructions.count }
++    var transcriptCharacterCount: Int { transcript.count }
++
++    static func make(
++        endpointRaw: String,
++        modelRaw: String,
++        apiKeyRaw: String,
++        apiKeyBoundEndpoint: ManualCloudEndpoint?,
++        instructionsRaw: String,
++        transcriptRaw: String,
++        id: UUID = UUID(),
++        createdAt: Date = Date()
++    ) throws -> ManualCloudRequestSnapshot {
++        let endpoint = try ManualCloudEndpoint(rawValue: endpointRaw)
++
++        let model = modelRaw.trimmingCharacters(in: .whitespacesAndNewlines)
++        guard !model.isEmpty else {
++            throw ManualCloudValidationError.emptyModel
++        }
++        guard !containsControlCharacters(model) else {
++            throw ManualCloudValidationError.invalidModel
++        }
++
++        let trimmedKey = apiKeyRaw.trimmingCharacters(in: .whitespacesAndNewlines)
++        guard !trimmedKey.isEmpty else {
++            throw ManualCloudValidationError.emptyAPIKey
++        }
++        guard let boundEndpoint = apiKeyBoundEndpoint, boundEndpoint == endpoint else {
++            throw ManualCloudValidationError.staleAPIKeyForEndpoint
++        }
++        let boundKey = try ManualCloudBoundAPIKey(rawValue: trimmedKey, boundTo: endpoint)
++
++        let instructions = instructionsRaw.trimmingCharacters(in: .whitespacesAndNewlines)
++        guard !instructions.isEmpty else {
++            throw ManualCloudValidationError.emptyInstructions
++        }
++
++        let transcript = transcriptRaw.trimmingCharacters(in: .whitespacesAndNewlines)
++        guard !transcript.isEmpty else {
++            throw ManualCloudValidationError.emptyTranscript
++        }
++
++        let payload = ManualCloudChatRequestPayload(
++            model: model,
++            messages: [
++                ManualCloudChatMessage(role: "system", content: instructions),
++                ManualCloudChatMessage(role: "user", content: transcript),
++            ],
++            stream: false
++        )
++        let encoder = JSONEncoder()
++        encoder.outputFormatting = [.sortedKeys]
++        let payloadData = try encoder.encode(payload)
++
++        return ManualCloudRequestSnapshot(
++            id: id,
++            createdAt: createdAt,
++            endpoint: endpoint,
++            model: model,
++            apiKey: boundKey,
++            instructions: instructions,
++            transcript: transcript,
++            payloadData: payloadData
++        )
++    }
++
++    func makeURLRequest() -> URLRequest {
++        var request = URLRequest(url: endpoint.url)
++        request.httpMethod = "POST"
++        request.httpShouldHandleCookies = false
++        request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
++        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
++        request.setValue("application/json", forHTTPHeaderField: "Accept")
++        request.setValue("Bearer \(apiKey.value)", forHTTPHeaderField: "Authorization")
++        request.httpBody = payloadData
++        return request
++    }
++}
++
++extension ManualCloudRequestSnapshot: CustomStringConvertible, CustomDebugStringConvertible {
++    var description: String {
++        "ManualCloudRequestSnapshot(host: \(endpoint.host), model: \(model), payloadBytes: \(payloadByteCount))"
++    }
++
++    var debugDescription: String { description }
++}
++
++// MARK: - Settings Persistence & Endpoint-Bound Keychain Store
++
++struct ManualCloudSavedSettings: Equatable, Sendable {
++    var endpoint: String
++    var model: String
++}
++
++final class ManualCloudSettingsStore: @unchecked Sendable {
++    private let defaults: UserDefaults
++    private let prefix: String
++
++    init(defaults: UserDefaults = .standard, prefix: String = "manualCloud.") {
++        self.defaults = defaults
++        self.prefix = prefix
++    }
++
++    private var endpointKey: String { prefix + "endpoint" }
++    private var modelKey: String { prefix + "model" }
++    private var legacyInstructionsKey: String { prefix + "instructions" }
++
++    func load() -> ManualCloudSavedSettings {
++        if defaults.object(forKey: legacyInstructionsKey) != nil {
++            defaults.removeObject(forKey: legacyInstructionsKey)
++        }
++        return ManualCloudSavedSettings(
++            endpoint: defaults.string(forKey: endpointKey) ?? "",
++            model: defaults.string(forKey: modelKey) ?? ""
++        )
++    }
++
++    func save(_ settings: ManualCloudSavedSettings) {
++        defaults.set(settings.endpoint, forKey: endpointKey)
++        defaults.set(settings.model, forKey: modelKey)
++        defaults.removeObject(forKey: legacyInstructionsKey)
++    }
++
++    func clear() {
++        defaults.removeObject(forKey: endpointKey)
++        defaults.removeObject(forKey: modelKey)
++        defaults.removeObject(forKey: legacyInstructionsKey)
++    }
++}
++
++enum ManualCloudKeyStoreError: Error, Equatable, Sendable {
++    case operationFailed(Int32)
++}
++
++protocol ManualCloudKeyStore: Sendable {
++    func loadKey(for endpoint: ManualCloudEndpoint) -> String?
++    func saveKey(_ key: String, for endpoint: ManualCloudEndpoint) throws
++    func deleteKey(for endpoint: ManualCloudEndpoint) throws
++    func deleteAllKeys() throws
++}
++
++#if canImport(Security)
++struct ManualCloudKeychainStore: ManualCloudKeyStore {
++    static let defaultService = "dev.openbean.manual-cloud.api-key"
++
++    let service: String
++
++    init(service: String = defaultService) {
++        self.service = service
++    }
++
++    static func baseQuery(service: String = defaultService, endpoint: ManualCloudEndpoint) -> [String: Any] {
++        [
++            kSecClass as String: kSecClassGenericPassword,
++            kSecAttrService as String: service,
++            kSecAttrAccount as String: endpoint.canonicalString,
++        ]
++    }
++
++    static func addQuery(service: String = defaultService, endpoint: ManualCloudEndpoint, keyData: Data) -> [String: Any] {
++        var query = baseQuery(service: service, endpoint: endpoint)
++        query[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
++        query[kSecValueData as String] = keyData
++        return query
++    }
++
++    static func readQuery(service: String = defaultService, endpoint: ManualCloudEndpoint) -> [String: Any] {
++        var query = baseQuery(service: service, endpoint: endpoint)
++        query[kSecReturnData as String] = true
++        query[kSecMatchLimit as String] = kSecMatchLimitOne
++        return query
++    }
++
++    static func deleteAllQuery(service: String = defaultService) -> [String: Any] {
++        [
++            kSecClass as String: kSecClassGenericPassword,
++            kSecAttrService as String: service,
++        ]
++    }
++
++    func loadKey(for endpoint: ManualCloudEndpoint) -> String? {
++        var result: CFTypeRef?
++        let status = SecItemCopyMatching(Self.readQuery(service: service, endpoint: endpoint) as CFDictionary, &result)
++        guard status == errSecSuccess, let data = result as? Data else {
++            return nil
++        }
++        return String(data: data, encoding: .utf8)
++    }
++
++    private func deleteItems(matching query: [String: Any]) throws {
++        let status = SecItemDelete(query as CFDictionary)
++        guard status == errSecSuccess || status == errSecItemNotFound else {
++            throw ManualCloudKeyStoreError.operationFailed(status)
++        }
++    }
++
++    func saveKey(_ key: String, for endpoint: ManualCloudEndpoint) throws {
++        try deleteItems(matching: Self.baseQuery(service: service, endpoint: endpoint))
++        guard !key.isEmpty else { return }
++        let query = Self.addQuery(service: service, endpoint: endpoint, keyData: Data(key.utf8))
++        let addStatus = SecItemAdd(query as CFDictionary, nil)
++        guard addStatus == errSecSuccess else {
++            throw ManualCloudKeyStoreError.operationFailed(addStatus)
++        }
++    }
++
++    func deleteKey(for endpoint: ManualCloudEndpoint) throws {
++        try deleteItems(matching: Self.baseQuery(service: service, endpoint: endpoint))
++    }
++
++    func deleteAllKeys() throws {
++        try deleteItems(matching: Self.deleteAllQuery(service: service))
++    }
++}
++#endif
++
++// MARK: - Form Draft State Machine (Stale Key Prevention)
++
++struct ManualCloudDraft: Equatable, Sendable {
++    var endpointText: String
++    var modelText: String
++    var apiKeyText: String
++    private(set) var keyBoundEndpoint: ManualCloudEndpoint?
++    private(set) var hasStoredKeyForCurrentEndpoint: Bool
++    private(set) var staleKeyClearedNotice: Bool
++    var instructionsText: String
++    var transcriptText: String
++
++    var parsedEndpoint: ManualCloudEndpoint? {
++        try? ManualCloudEndpoint(rawValue: endpointText)
++    }
++
++    var endpointValidationError: ManualCloudValidationError? {
++        let trimmed = endpointText.trimmingCharacters(in: .whitespacesAndNewlines)
++        guard !trimmed.isEmpty else { return nil }
++        do {
++            _ = try ManualCloudEndpoint(rawValue: trimmed)
++            return nil
++        } catch let error as ManualCloudValidationError {
++            return error
++        } catch {
++            return .invalidEndpoint
++        }
++    }
++
++    static func load(
++        initialTranscript: String,
++        defaultInstructions: String = ManualCloudCopy.defaultInstructions(),
++        settingsStore: ManualCloudSettingsStore,
++        keyStore: ManualCloudKeyStore
++    ) -> ManualCloudDraft {
++        let saved = settingsStore.load()
++        var draft = ManualCloudDraft(
++            endpointText: saved.endpoint,
++            modelText: saved.model,
++            apiKeyText: "",
++            keyBoundEndpoint: nil,
++            hasStoredKeyForCurrentEndpoint: false,
++            staleKeyClearedNotice: false,
++            instructionsText: defaultInstructions,
++            transcriptText: initialTranscript
++        )
++        _ = draft.loadStoredKey(for: try? ManualCloudEndpoint(rawValue: saved.endpoint), keyStore: keyStore)
++        return draft
++    }
++
++    mutating func updateEndpoint(_ newText: String, keyStore: ManualCloudKeyStore) {
++        endpointText = newText
++        let newEndpoint = try? ManualCloudEndpoint(rawValue: newText)
++        guard newEndpoint != keyBoundEndpoint else { return }
++
++        let hadKey = !apiKeyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
++        clearKeyState()
++        if !loadStoredKey(for: newEndpoint, keyStore: keyStore) {
++            staleKeyClearedNotice = hadKey
++        }
++    }
++
++    mutating func updateAPIKey(_ newText: String) {
++        apiKeyText = newText
++        hasStoredKeyForCurrentEndpoint = false
++        staleKeyClearedNotice = false
++        if let validEndpoint = try? ManualCloudEndpoint(rawValue: endpointText),
++           !newText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
++        {
++            keyBoundEndpoint = validEndpoint
++        } else {
++            keyBoundEndpoint = nil
++        }
++    }
++
++    func buildSnapshot(id: UUID = UUID(), createdAt: Date = Date()) throws -> ManualCloudRequestSnapshot {
++        try ManualCloudRequestSnapshot.make(
++            endpointRaw: endpointText,
++            modelRaw: modelText,
++            apiKeyRaw: apiKeyText,
++            apiKeyBoundEndpoint: keyBoundEndpoint,
++            instructionsRaw: instructionsText,
++            transcriptRaw: transcriptText,
++            id: id,
++            createdAt: createdAt
++        )
++    }
++
++    mutating func persistConfiguration(
++        for snapshot: ManualCloudRequestSnapshot,
++        settingsStore: ManualCloudSettingsStore,
++        keyStore: ManualCloudKeyStore
++    ) throws {
++        settingsStore.save(
++            ManualCloudSavedSettings(
++                endpoint: snapshot.endpoint.canonicalString,
++                model: snapshot.model
++            )
++        )
++        try keyStore.saveKey(snapshot.apiKey.value, for: snapshot.endpoint)
++        hasStoredKeyForCurrentEndpoint = (parsedEndpoint == snapshot.endpoint)
++    }
++
++    mutating func forgetCurrentKey(keyStore: ManualCloudKeyStore) throws {
++        if let validEndpoint = parsedEndpoint {
++            try keyStore.deleteKey(for: validEndpoint)
++        }
++        clearKeyState()
++    }
++
++    mutating func forgetAllSaved(
++        defaultInstructions: String = ManualCloudCopy.defaultInstructions(),
++        settingsStore: ManualCloudSettingsStore,
++        keyStore: ManualCloudKeyStore
++    ) throws {
++        settingsStore.clear()
++        try keyStore.deleteAllKeys()
++        endpointText = ""
++        modelText = ""
++        clearKeyState()
++        instructionsText = defaultInstructions
++    }
++
++    private mutating func clearKeyState() {
++        apiKeyText = ""
++        keyBoundEndpoint = nil
++        hasStoredKeyForCurrentEndpoint = false
++        staleKeyClearedNotice = false
++    }
++
++    private mutating func loadStoredKey(for endpoint: ManualCloudEndpoint?, keyStore: ManualCloudKeyStore) -> Bool {
++        guard let endpoint,
++              let storedKey = keyStore.loadKey(for: endpoint),
++              !storedKey.isEmpty
++        else {
++            return false
++        }
++        apiKeyText = storedKey
++        keyBoundEndpoint = endpoint
++        hasStoredKeyForCurrentEndpoint = true
++        staleKeyClearedNotice = false
++        return true
++    }
++}
++
++// MARK: - Ephemeral HTTP Client (No Redirects, No Cookies, No Retries, No Logs)
++
++final class ManualCloudNoRedirectDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
++    func urlSession(
++        _ session: URLSession,
++        task: URLSessionTask,
++        willPerformHTTPRedirection response: HTTPURLResponse,
++        newRequest request: URLRequest,
++        completionHandler: @escaping (URLRequest?) -> Void
++    ) {
++        completionHandler(nil)
++    }
++}
++
++struct ManualCloudResult: Equatable, Sendable {
++    let text: String
++    let model: String
++    let endpointHost: String
++    let receivedAt: Date
++}
++
++enum ManualCloudClient {
++    static let maxResponseBytes = 2 * 1024 * 1024
++    /// Non-streaming replies send no bytes until the model finishes, so the idle timeout must cover the whole generation.
++    static let defaultRequestTimeout: TimeInterval = 300
++    static let defaultResourceTimeout: TimeInterval = 600
++
++    static func makeEphemeralConfiguration(
++        protocolClasses: [URLProtocol.Type]? = nil,
++        requestTimeout: TimeInterval = defaultRequestTimeout,
++        resourceTimeout: TimeInterval = defaultResourceTimeout
++    ) -> URLSessionConfiguration {
++        let config = URLSessionConfiguration.ephemeral
++        config.httpShouldSetCookies = false
++        config.httpCookieAcceptPolicy = .never
++        config.httpCookieStorage = nil
++        config.urlCache = nil
++        config.urlCredentialStorage = nil
++        config.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
++        config.waitsForConnectivity = false
++        config.timeoutIntervalForRequest = requestTimeout
++        config.timeoutIntervalForResource = resourceTimeout
++        if let protocolClasses {
++            config.protocolClasses = protocolClasses.map { $0 as AnyClass }
++        }
++        return config
++    }
++
++    static func send(
++        _ snapshot: ManualCloudRequestSnapshot,
++        protocolClasses: [URLProtocol.Type]? = nil,
++        requestTimeout: TimeInterval = defaultRequestTimeout,
++        resourceTimeout: TimeInterval = defaultResourceTimeout
++    ) async throws -> ManualCloudResult {
++        if Task.isCancelled {
++            throw ManualCloudError.cancelled
++        }
++
++        let config = makeEphemeralConfiguration(
++            protocolClasses: protocolClasses,
++            requestTimeout: requestTimeout,
++            resourceTimeout: resourceTimeout
++        )
++        let delegate = ManualCloudNoRedirectDelegate()
++        let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
++        defer { session.invalidateAndCancel() }
++
++        let request = snapshot.makeURLRequest()
++        let data: Data
++        let statusCode: Int
++        do {
++            let (bytes, response) = try await session.bytes(for: request, delegate: delegate)
++            if Task.isCancelled {
++                throw ManualCloudError.cancelled
++            }
++            guard let http = response as? HTTPURLResponse else {
++                throw ManualCloudError.invalidResponse
++            }
++            try validateStatusCode(http.statusCode)
++            if http.expectedContentLength > Int64(maxResponseBytes) {
++                throw ManualCloudError.responseTooLarge
++            }
++
++            var buffer = Data()
++            if http.expectedContentLength > 0 {
++                buffer.reserveCapacity(Int(min(http.expectedContentLength, 65_536)))
++            }
++            for try await byte in bytes {
++                if Task.isCancelled {
++                    throw ManualCloudError.cancelled
++                }
++                if buffer.count >= maxResponseBytes {
++                    throw ManualCloudError.responseTooLarge
++                }
++                buffer.append(byte)
++            }
++            data = buffer
++            statusCode = http.statusCode
++        } catch let error as ManualCloudError {
++            throw error
++        } catch is CancellationError {
++            throw ManualCloudError.cancelled
++        } catch let urlError as URLError {
++            if urlError.code == .cancelled {
++                throw ManualCloudError.cancelled
++            }
++            throw ManualCloudError.networkFailed(code: urlError.code.rawValue)
++        } catch {
++            throw ManualCloudError.networkFailed(code: -1)
++        }
++
++        let literalText = try parseResponse(data: data, statusCode: statusCode)
++        return ManualCloudResult(
++            text: literalText,
++            model: snapshot.model,
++            endpointHost: snapshot.endpoint.host,
++            receivedAt: Date()
++        )
++    }
++
++    private static func validateStatusCode(_ statusCode: Int) throws {
++        if (300...399).contains(statusCode) {
++            throw ManualCloudError.redirectBlocked(statusCode: statusCode)
++        }
++        guard (200...299).contains(statusCode) else {
++            throw ManualCloudError.httpError(statusCode: statusCode)
++        }
++    }
++
++    static func parseResponse(data: Data, statusCode: Int) throws -> String {
++        try validateStatusCode(statusCode)
++        guard data.count <= maxResponseBytes else {
++            throw ManualCloudError.responseTooLarge
++        }
++
++        let decoded: ManualCloudChatResponsePayload
++        do {
++            decoded = try JSONDecoder().decode(ManualCloudChatResponsePayload.self, from: data)
++        } catch {
++            throw ManualCloudError.invalidResponse
++        }
++
++        guard let firstChoice = decoded.choices.first else {
++            throw ManualCloudError.invalidResponse
++        }
++        guard let literalText = firstChoice.message.content?.literalText else {
++            throw ManualCloudError.emptyResponse
++        }
++        guard !literalText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
++            throw ManualCloudError.emptyResponse
++        }
++        return literalText
++    }
++}
++
++private struct ManualCloudChatResponsePayload: Decodable {
++    let choices: [ManualCloudChatChoice]
++}
++
++private struct ManualCloudChatChoice: Decodable {
++    let message: ManualCloudChatResponseMessage
++}
++
++private struct ManualCloudChatResponseMessage: Decodable {
++    let content: ManualCloudMessageContent?
++}
++
++private struct ManualCloudContentPart: Decodable {
++    let type: String?
++    let text: String?
++}
++
++private enum ManualCloudMessageContent: Decodable {
++    case text(String)
++    case parts([ManualCloudContentPart])
++    case null
++
++    init(from decoder: Decoder) throws {
++        let container = try decoder.singleValueContainer()
++        if container.decodeNil() {
++            self = .null
++        } else if let string = try? container.decode(String.self) {
++            self = .text(string)
++        } else if let parts = try? container.decode([ManualCloudContentPart].self) {
++            self = .parts(parts)
++        } else {
++            throw DecodingError.typeMismatch(
++                ManualCloudMessageContent.self,
++                DecodingError.Context(codingPath: decoder.codingPath, debugDescription: "Unsupported content value")
++            )
++        }
++    }
++
++    var literalText: String? {
++        switch self {
++        case let .text(string):
++            return string
++        case let .parts(parts):
++            return parts.compactMap { part in
++                if let type = part.type, type != "text" { return nil }
++                return part.text
++            }.joined()
++        case .null:
++            return nil
++        }
++    }
++}
++
++// MARK: - Local Result Persistence Inside Recording Folder
++
++struct ManualCloudSavedResult: Codable, Equatable, Sendable {
++    let text: String
++    let model: String
++    let endpointHost: String
++    let savedAt: Date
++}
++
++enum ManualCloudResultStore {
++    static let fileName = "manual-cloud-result.json"
++
++    static func fileURL(in folder: URL) -> URL {
++        folder.appendingPathComponent(fileName)
++    }
++
++    static func load(in folder: URL) -> ManualCloudSavedResult? {
++        let url = fileURL(in: folder)
++        guard let data = try? Data(contentsOf: url) else { return nil }
++        let decoder = JSONDecoder()
++        decoder.dateDecodingStrategy = .iso8601
++        return try? decoder.decode(ManualCloudSavedResult.self, from: data)
++    }
++
++    static func save(_ result: ManualCloudSavedResult, in folder: URL) throws {
++        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
++        let encoder = JSONEncoder()
++        encoder.dateEncodingStrategy = .iso8601
++        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
++        let data = try encoder.encode(result)
++        let url = fileURL(in: folder)
++        #if os(iOS)
++        try data.write(to: url, options: [.atomic, .completeFileProtection])
++        #else
++        try data.write(to: url, options: .atomic)
++        #endif
++    }
++
++    static func delete(in folder: URL) throws {
++        let url = fileURL(in: folder)
++        guard FileManager.default.fileExists(atPath: url.path) else { return }
++        try FileManager.default.removeItem(at: url)
++    }
++}
+diff --git a/App/Mobile/ManualCloudView.swift b/App/Mobile/ManualCloudView.swift
+new file mode 100644
+index 0000000..e2d3728
+--- /dev/null
++++ b/App/Mobile/ManualCloudView.swift
+@@ -0,0 +1,672 @@
++// SPDX-License-Identifier: Apache-2.0
++
++import SwiftUI
++import UIKit
++
++/// Optional, single-recording manual cloud AI sheet.
++/// Never sends automatically, never retries, and never logs secrets or transcript text.
++struct ManualCloudView: View {
++    let recordingFolder: URL
++    let initialTranscript: String
++    let onSavedResultChanged: () -> Void
++
++    @Environment(\.dismiss) private var dismiss
++
++    private let settingsStore: ManualCloudSettingsStore
++    private let keyStore: ManualCloudKeychainStore
++
++    @State private var draft: ManualCloudDraft
++    @State private var pendingSnapshot: ManualCloudRequestSnapshot?
++    @State private var inFlightTask: Task<Void, Never>?
++    @State private var inFlightRequestID: UUID?
++    @State private var inFlightHost: String?
++    @State private var latestResult: ManualCloudResult?
++    @State private var savedResult: ManualCloudSavedResult?
++    @State private var errorMessage: String?
++    @State private var statusBanner: String?
++    @State private var confirmForgetAll = false
++    @State private var confirmDeleteSaved = false
++
++    private var language: ManualCloudLanguage { ManualCloudLanguage.current() }
++    private var isSending: Bool { inFlightTask != nil }
++
++    private func t(_ zh: String, _ en: String) -> String {
++        ManualCloudCopy.pick(zh, en, language: language)
++    }
++
++    init(recordingFolder: URL, initialTranscript: String, onSavedResultChanged: @escaping () -> Void) {
++        self.recordingFolder = recordingFolder
++        self.initialTranscript = initialTranscript
++        self.onSavedResultChanged = onSavedResultChanged
++        let settingsStore = ManualCloudSettingsStore()
++        let keyStore = ManualCloudKeychainStore()
++        self.settingsStore = settingsStore
++        self.keyStore = keyStore
++        _draft = State(initialValue: ManualCloudDraft.load(
++            initialTranscript: initialTranscript,
++            defaultInstructions: ManualCloudCopy.defaultInstructions(),
++            settingsStore: settingsStore,
++            keyStore: keyStore
++        ))
++        _savedResult = State(initialValue: ManualCloudResultStore.load(in: recordingFolder))
++    }
++
++    var body: some View {
++        NavigationStack {
++            Form {
++                privacyNoticeSection
++                configurationSection
++                instructionsSection
++                transcriptPreviewSection
++                sendSection
++                if let latestResult {
++                    latestResultSection(latestResult)
++                }
++                if let savedResult {
++                    savedResultSection(savedResult)
++                }
++            }
++            .scrollContentBackground(.hidden)
++            .background(BeanTheme.canvas.ignoresSafeArea())
++            .tint(BeanTheme.accent)
++            .navigationTitle(ManualCloudCopy.entryButtonTitle(language: language))
++            .navigationBarTitleDisplayMode(.inline)
++            .toolbar {
++                ToolbarItem(placement: .cancellationAction) {
++                    Button(t("关闭", "Close")) {
++                        cancelInFlight(showStatus: false)
++                        dismiss()
++                    }
++                }
++            }
++            .onDisappear {
++                cancelInFlight(showStatus: false)
++            }
++            .sheet(item: $pendingSnapshot) { snapshot in
++                ManualCloudConfirmSheet(
++                    snapshot: snapshot,
++                    language: language,
++                    onCancel: { pendingSnapshot = nil },
++                    onConfirmSend: {
++                        // A second tap while the sheet is closing must not send again.
++                        guard pendingSnapshot?.id == snapshot.id else { return }
++                        pendingSnapshot = nil
++                        sendConfirmed(snapshot)
++                    }
++                )
++            }
++            .confirmationDialog(
++                t("清除所有已保存的云端配置和密钥？", "Forget all saved cloud settings and keys?"),
++                isPresented: $confirmForgetAll,
++                titleVisibility: .visible
++            ) {
++                Button(t("清除全部", "Forget all"), role: .destructive) {
++                    forgetAll()
++                }
++                Button(t("取消", "Cancel"), role: .cancel) {}
++            } message: {
++                Text(t(
++                    "将删除已保存的接口地址、模型以及本机钥匙串中保存的所有手动云端 API 密钥，并将指令重置为默认。当前转写预览不会被修改。",
++                    "This removes your saved API URL, model, and all manual cloud API keys from this device's Keychain, and resets instructions to the default. The transcript preview is kept."
++                ))
++            }
++            .confirmationDialog(
++                t("删除本地保存的 AI 整理结果？", "Delete saved AI result?"),
++                isPresented: $confirmDeleteSaved,
++                titleVisibility: .visible
++            ) {
++                Button(t("删除", "Delete"), role: .destructive) {
++                    deleteSavedResult()
++                }
++                Button(t("取消", "Cancel"), role: .cancel) {}
++            } message: {
++                Text(t(
++                    "仅删除此录音文件夹中保存的 AI 整理结果，不影响原始转写和音频。",
++                    "Removes only the saved AI result from this recording's folder. Your transcript and audio are unchanged."
++                ))
++            }
++        }
++        .presentationDetents([.large])
++        .presentationDragIndicator(.visible)
++    }
++
++    // MARK: - Sections
++
++    private var privacyNoticeSection: some View {
++        Section {
++            Label {
++                Text(t(
++                    "此功能默认关闭且仅在您手动确认后发送一次。仅发送下方编辑后的指令与当前这条录音的转写文本，不包含音频、词表、元数据或其他录音。",
++                    "Optional and manual only. Nothing is sent until you confirm. Only the edited instructions and this single transcript below are sent over HTTPS—never audio, glossary, metadata, or other recordings."
++                ))
++                .font(.footnote)
++                .foregroundStyle(BeanTheme.inkSecondary)
++                .fixedSize(horizontal: false, vertical: true)
++            } icon: {
++                Image(systemName: "lock.shield")
++                    .foregroundStyle(BeanTheme.accent)
++            }
++        }
++    }
++
++    private var configurationSection: some View {
++        Section {
++            TextField(
++                "https://api.example.com/v1/chat/completions",
++                text: Binding(
++                    get: { draft.endpointText },
++                    set: {
++                        errorMessage = nil
++                        statusBanner = nil
++                        draft.updateEndpoint($0, keyStore: keyStore)
++                    }
++                )
++            )
++            .textContentType(.URL)
++            .keyboardType(.URL)
++            .textInputAutocapitalization(.never)
++            .autocorrectionDisabled()
++            .disabled(isSending)
++
++            if let endpointError = draft.endpointValidationError {
++                Label(
++                    ManualCloudCopy.validationMessage(endpointError, language: language),
++                    systemImage: "exclamationmark.triangle"
++                )
++                .font(.caption)
++                .foregroundStyle(BeanTheme.ochre)
++            }
++
++            TextField(
++                t("模型名称（如 gpt-4o-mini）", "Model (e.g. gpt-4o-mini)"),
++                text: $draft.modelText
++            )
++            .textInputAutocapitalization(.never)
++            .autocorrectionDisabled()
++            .disabled(isSending)
++
++            SecureField(
++                t("API 密钥", "API key"),
++                text: Binding(
++                    get: { draft.apiKeyText },
++                    set: {
++                        errorMessage = nil
++                        statusBanner = nil
++                        draft.updateAPIKey($0)
++                    }
++                )
++            )
++            .textInputAutocapitalization(.never)
++            .autocorrectionDisabled()
++            .disabled(isSending || draft.parsedEndpoint == nil)
++
++            if draft.parsedEndpoint == nil {
++                Text(t(
++                    "请先输入有效的 HTTPS 接口地址，再输入该地址对应的 API 密钥。",
++                    "Enter a valid HTTPS API URL first so the API key binds strictly to that exact endpoint."
++                ))
++                .font(.caption)
++                .foregroundStyle(BeanTheme.inkSecondary)
++            } else if draft.staleKeyClearedNotice {
++                Label(
++                    t(
++                        "接口地址已更改，已清空之前的密钥以防发送到新地址。",
++                        "Endpoint changed. Cleared the previous API key so it cannot be forwarded to the new URL."
++                    ),
++                    systemImage: "key.slash"
++                )
++                .font(.caption)
++                .foregroundStyle(BeanTheme.ochre)
++            } else if draft.hasStoredKeyForCurrentEndpoint {
++                Label(
++                    t(
++                        "此精确地址的密钥保存在本机钥匙串（仅限此设备，不同步云端）。",
++                        "Key stored in ThisDeviceOnly Keychain bound to this exact endpoint."
++                    ),
++                    systemImage: "checkmark.shield"
++                )
++                .font(.caption)
++                .foregroundStyle(BeanTheme.sage)
++            }
++
++            if draft.hasStoredKeyForCurrentEndpoint || !draft.apiKeyText.isEmpty {
++                Button(role: .destructive) {
++                    forgetCurrentKey()
++                } label: {
++                    Label(t("忘记此地址的 API 密钥", "Forget key for this endpoint"), systemImage: "key.slash")
++                }
++                .disabled(isSending)
++            }
++
++            Button(role: .destructive) {
++                confirmForgetAll = true
++            } label: {
++                Label(t("清除所有已保存配置和密钥", "Forget saved settings & keys"), systemImage: "trash")
++            }
++            .disabled(isSending)
++        } header: {
++            Text(t("OpenAI 兼容接口（仅 HTTPS）", "OpenAI-compatible endpoint (HTTPS only)"))
++        } footer: {
++            Text(t(
++                "发送确认后仅保存接口地址和模型，不保存自定义指令；API 密钥仅存本机钥匙串并与精确接口地址绑定，不写入 UserDefaults。",
++                "Only the endpoint and model are remembered after you confirm a send; custom instructions are never saved. The API key is stored only in ThisDeviceOnly Keychain bound to the exact endpoint."
++            ))
++        }
++    }
++
++    private var instructionsSection: some View {
++        let charCount = draft.instructionsText.trimmingCharacters(in: .whitespacesAndNewlines).count
++        return Section {
++            TextEditor(text: $draft.instructionsText)
++                .frame(minHeight: 88)
++                .disabled(isSending)
++        } header: {
++            HStack {
++                Text(t("整理指令（可编辑）", "Instructions (editable)"))
++                Spacer()
++                Button(t("恢复默认", "Reset")) {
++                    draft.instructionsText = ManualCloudCopy.defaultInstructions(language: language)
++                }
++                .font(.caption)
++                .buttonStyle(.borderless)
++                .disabled(isSending)
++            }
++        } footer: {
++            Text(t(
++                "作为唯一系统指令原样发送，不附加任何隐藏提示词，且不会保存到本地或跨录音保留。当前 \(charCount) 字。",
++                "Sent verbatim as the only system instruction with no hidden prompt text. Custom instructions are never saved or carried across recordings. \(charCount) chars."
++            ))
++        }
++    }
++
++    private var transcriptPreviewSection: some View {
++        let charCount = draft.transcriptText.trimmingCharacters(in: .whitespacesAndNewlines).count
++        return Section {
++            TextEditor(text: $draft.transcriptText)
++                .frame(minHeight: 160)
++                .disabled(isSending)
++        } header: {
++            HStack {
++                Text(t("当前录音转写预览（可编辑删敏）", "Transcript preview (editable)"))
++                Spacer()
++                Button(t("恢复原文", "Restore")) {
++                    draft.transcriptText = initialTranscript
++                }
++                .font(.caption)
++                .buttonStyle(.borderless)
++                .disabled(isSending || draft.transcriptText == initialTranscript)
++            }
++        } footer: {
++            Text(t(
++                "您可以在发送前删去敏感姓名或内容，此处的编辑不会改动本地保存的原始转写。当前 \(charCount) 字。",
++                "Redact or trim before sending. Edits here only affect what is sent and do not change your local transcript. \(charCount) chars."
++            ))
++        }
++    }
++
++    private var sendSection: some View {
++        Section {
++            if isSending {
++                VStack(alignment: .leading, spacing: 10) {
++                    HStack(spacing: 10) {
++                        ProgressView()
++                        Text(t("正在向 \(inFlightHost ?? "") 发送一次请求…", "Sending once to \(inFlightHost ?? "")…"))
++                            .font(.callout)
++                            .foregroundStyle(BeanTheme.inkSecondary)
++                    }
++                    Button(role: .destructive) {
++                        cancelInFlight(showStatus: true)
++                    } label: {
++                        Label(t("取消请求", "Cancel request"), systemImage: "xmark.circle")
++                    }
++                    .buttonStyle(.bordered)
++                }
++            } else {
++                Button {
++                    prepareConfirmation()
++                } label: {
++                    HStack {
++                        Spacer()
++                        Label(t("预览确认并发送一次…", "Review & send once…"), systemImage: "paperplane.fill")
++                            .fontWeight(.semibold)
++                        Spacer()
++                    }
++                }
++            }
++
++            if let errorMessage {
++                Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
++                    .font(.footnote)
++                    .foregroundStyle(BeanTheme.ochre)
++                    .fixedSize(horizontal: false, vertical: true)
++            }
++
++            if let statusBanner {
++                Label(statusBanner, systemImage: "checkmark.circle")
++                    .font(.footnote)
++                    .foregroundStyle(BeanTheme.sage)
++            }
++        }
++    }
++
++    @ViewBuilder
++    private func literalResultText(_ text: String) -> some View {
++        Text(verbatim: text)
++            .font(BeanTheme.editorialBody)
++            .lineSpacing(6)
++            .textSelection(.enabled)
++            .fixedSize(horizontal: false, vertical: true)
++            .frame(maxWidth: .infinity, alignment: .leading)
++    }
++
++    private func latestResultSection(_ result: ManualCloudResult) -> some View {
++        let alreadySaved = savedResult?.text == result.text
++            && savedResult?.model == result.model
++            && savedResult?.endpointHost == result.endpointHost
++        return Section {
++            VStack(alignment: .leading, spacing: 10) {
++                literalResultText(result.text)
++
++                Text(verbatim: "\(result.model) · \(result.endpointHost)")
++                    .font(.caption)
++                    .foregroundStyle(BeanTheme.inkSecondary)
++
++                HStack(spacing: 12) {
++                    Button {
++                        saveLatestResult(result)
++                    } label: {
++                        Label(
++                            alreadySaved
++                                ? t("已保存到此录音", "Saved to recording")
++                                : (savedResult == nil
++                                    ? t("保存到此录音", "Save to recording")
++                                    : t("覆盖已保存结果", "Replace saved result")),
++                            systemImage: alreadySaved ? "checkmark.circle.fill" : "square.and.arrow.down"
++                        )
++                        .font(.callout.weight(.medium))
++                    }
++                    .buttonStyle(.bordered)
++                    .disabled(alreadySaved)
++
++                    Spacer()
++
++                    Button {
++                        UIPasteboard.general.string = result.text
++                        statusBanner = t("已复制返回结果。", "Copied result.")
++                    } label: {
++                        Label(t("复制", "Copy"), systemImage: "doc.on.doc")
++                            .font(.callout)
++                    }
++                    .buttonStyle(.borderless)
++                }
++            }
++            .padding(.vertical, 4)
++        } header: {
++            Text(t("本次返回结果（原文显示）", "Response (literal text)"))
++        } footer: {
++            Text(t(
++                "仅在您点击“保存到此录音”后才会写入本机录音文件夹。",
++                "Nothing is saved to disk until you tap Save to recording."
++            ))
++        }
++    }
++
++    private func savedResultSection(_ saved: ManualCloudSavedResult) -> some View {
++        Section {
++            VStack(alignment: .leading, spacing: 10) {
++                literalResultText(saved.text)
++
++                Text(verbatim: "\(saved.model) · \(saved.endpointHost) · \(saved.savedAt.formatted(date: .abbreviated, time: .shortened))")
++                    .font(.caption)
++                    .foregroundStyle(BeanTheme.inkSecondary)
++
++                HStack(spacing: 12) {
++                    Button {
++                        UIPasteboard.general.string = saved.text
++                        statusBanner = t("已复制已保存结果。", "Copied saved result.")
++                    } label: {
++                        Label(t("复制", "Copy"), systemImage: "doc.on.doc")
++                            .font(.callout)
++                    }
++                    .buttonStyle(.borderless)
++
++                    Spacer()
++
++                    Button(role: .destructive) {
++                        confirmDeleteSaved = true
++                    } label: {
++                        Label(t("删除本地结果", "Delete saved"), systemImage: "trash")
++                            .font(.callout)
++                    }
++                    .buttonStyle(.borderless)
++                }
++            }
++            .padding(.vertical, 4)
++        } header: {
++            Text(t("此录音已保存的结果", "Saved on this recording"))
++        }
++    }
++
++    // MARK: - Actions
++
++    private func prepareConfirmation() {
++        errorMessage = nil
++        statusBanner = nil
++        do {
++            pendingSnapshot = try draft.buildSnapshot()
++        } catch let error as ManualCloudValidationError {
++            errorMessage = ManualCloudCopy.validationMessage(error, language: language)
++        } catch {
++            errorMessage = ManualCloudCopy.errorMessage(.invalidResponse, language: language)
++        }
++    }
++
++    private func sendConfirmed(_ snapshot: ManualCloudRequestSnapshot) {
++        cancelInFlight(showStatus: false)
++        errorMessage = nil
++        statusBanner = nil
++
++        do {
++            try draft.persistConfiguration(for: snapshot, settingsStore: settingsStore, keyStore: keyStore)
++        } catch {
++            errorMessage = ManualCloudCopy.errorMessage(.storageFailed, language: language)
++            return
++        }
++
++        let requestID = snapshot.id
++        inFlightRequestID = requestID
++        inFlightHost = snapshot.endpoint.host
++
++        inFlightTask = Task {
++            do {
++                let result = try await ManualCloudClient.send(snapshot)
++                await MainActor.run {
++                    finishInFlight(requestID) { latestResult = result }
++                }
++            } catch let error as ManualCloudError {
++                await MainActor.run {
++                    finishInFlight(requestID) {
++                        if error == .cancelled {
++                            statusBanner = ManualCloudCopy.errorMessage(.cancelled, language: language)
++                        } else {
++                            errorMessage = ManualCloudCopy.errorMessage(error, language: language)
++                        }
++                    }
++                }
++            } catch {
++                await MainActor.run {
++                    finishInFlight(requestID) {
++                        errorMessage = ManualCloudCopy.errorMessage(.networkFailed(code: -1), language: language)
++                    }
++                }
++            }
++        }
++    }
++
++    private func finishInFlight(_ requestID: UUID, update: () -> Void) {
++        guard inFlightRequestID == requestID else { return }
++        inFlightTask = nil
++        inFlightRequestID = nil
++        inFlightHost = nil
++        update()
++    }
++
++    private func cancelInFlight(showStatus: Bool) {
++        guard let task = inFlightTask else { return }
++        inFlightRequestID = nil
++        inFlightTask = nil
++        inFlightHost = nil
++        task.cancel()
++        if showStatus {
++            statusBanner = ManualCloudCopy.errorMessage(.cancelled, language: language)
++        }
++    }
++
++    private func saveLatestResult(_ result: ManualCloudResult) {
++        errorMessage = nil
++        let toSave = ManualCloudSavedResult(
++            text: result.text,
++            model: result.model,
++            endpointHost: result.endpointHost,
++            savedAt: Date()
++        )
++        do {
++            try ManualCloudResultStore.save(toSave, in: recordingFolder)
++            savedResult = toSave
++            statusBanner = t("已保存到此录音文件夹。", "Saved inside this recording folder.")
++            onSavedResultChanged()
++        } catch {
++            errorMessage = ManualCloudCopy.errorMessage(.storageFailed, language: language)
++        }
++    }
++
++    private func deleteSavedResult() {
++        errorMessage = nil
++        do {
++            try ManualCloudResultStore.delete(in: recordingFolder)
++            savedResult = nil
++            statusBanner = t("已删除本地保存的整理结果。", "Deleted saved AI result.")
++            onSavedResultChanged()
++        } catch {
++            errorMessage = ManualCloudCopy.errorMessage(.storageFailed, language: language)
++        }
++    }
++
++    private func forgetCurrentKey() {
++        errorMessage = nil
++        do {
++            try draft.forgetCurrentKey(keyStore: keyStore)
++            statusBanner = t("已清除当前地址的 API 密钥。", "Cleared API key for this endpoint.")
++        } catch {
++            errorMessage = ManualCloudCopy.errorMessage(.storageFailed, language: language)
++        }
++    }
++
++    private func forgetAll() {
++        errorMessage = nil
++        do {
++            try draft.forgetAllSaved(
++                defaultInstructions: ManualCloudCopy.defaultInstructions(language: language),
++                settingsStore: settingsStore,
++                keyStore: keyStore
++            )
++            statusBanner = t("已清除所有手动云端配置和密钥。", "Cleared all saved manual cloud settings and keys.")
++        } catch {
++            errorMessage = ManualCloudCopy.errorMessage(.storageFailed, language: language)
++        }
++    }
++}
++
++private struct ManualCloudConfirmSheet: View {
++    let snapshot: ManualCloudRequestSnapshot
++    let language: ManualCloudLanguage
++    let onCancel: () -> Void
++    let onConfirmSend: () -> Void
++
++    private func t(_ zh: String, _ en: String) -> String {
++        ManualCloudCopy.pick(zh, en, language: language)
++    }
++
++    var body: some View {
++        NavigationStack {
++            Form {
++                Section(t("实际发送目标", "Actual destination")) {
++                    LabeledContent(t("主机", "Host")) {
++                        Text(verbatim: snapshot.endpoint.host)
++                            .fontWeight(.semibold)
++                    }
++                    VStack(alignment: .leading, spacing: 4) {
++                        Text(t("完整地址", "Exact URL"))
++                            .font(.caption)
++                            .foregroundStyle(BeanTheme.inkSecondary)
++                        Text(verbatim: snapshot.endpoint.canonicalString)
++                            .font(.footnote.monospaced())
++                            .textSelection(.enabled)
++                            .fixedSize(horizontal: false, vertical: true)
++                    }
++                    LabeledContent(t("模型", "Model")) {
++                        Text(verbatim: snapshot.model)
++                    }
++                }
++
++                Section(t("发送内容说明", "Text disclosure")) {
++                    Text(ManualCloudCopy.confirmationDisclosure(for: snapshot, language: language))
++                        .font(.footnote)
++                        .foregroundStyle(BeanTheme.inkSecondary)
++                        .fixedSize(horizontal: false, vertical: true)
++
++                    LabeledContent(t("整理指令", "Instructions")) {
++                        Text(t("\(snapshot.instructionsCharacterCount) 字", "\(snapshot.instructionsCharacterCount) chars"))
++                            .monospacedDigit()
++                    }
++                    LabeledContent(t("转写预览", "Transcript")) {
++                        Text(t("\(snapshot.transcriptCharacterCount) 字", "\(snapshot.transcriptCharacterCount) chars"))
++                            .monospacedDigit()
++                    }
++                    LabeledContent(t("请求体大小", "Payload size")) {
++                        Text(t("\(snapshot.payloadByteCount) 字节", "\(snapshot.payloadByteCount) bytes"))
++                            .monospacedDigit()
++                    }
++                }
++
++                Section {
++                    Button {
++                        onConfirmSend()
++                    } label: {
++                        HStack {
++                            Spacer()
++                            Label(
++                                t("确认发送到 \(snapshot.endpoint.host)", "Send once to \(snapshot.endpoint.host)"),
++                                systemImage: "paperplane.fill"
++                            )
++                            .fontWeight(.semibold)
++                            Spacer()
++                        }
++                    }
++
++                    Button(role: .cancel) {
++                        onCancel()
++                    } label: {
++                        HStack {
++                            Spacer()
++                            Text(t("取消", "Cancel"))
++                            Spacer()
++                        }
++                    }
++                }
++            }
++            .scrollContentBackground(.hidden)
++            .background(BeanTheme.canvas.ignoresSafeArea())
++            .tint(BeanTheme.accent)
++            .navigationTitle(t("确认发送", "Confirm send"))
++            .navigationBarTitleDisplayMode(.inline)
++            .toolbar {
++                ToolbarItem(placement: .cancellationAction) {
++                    Button(t("取消", "Cancel"), action: onCancel)
++                }
++            }
++        }
++        .presentationDetents([.medium, .large])
++        .presentationDragIndicator(.visible)
++    }
++}
+diff --git a/App/Mobile/RecordingDetail.swift b/App/Mobile/RecordingDetail.swift
+index 9dd28ca..b3040f1 100644
+--- a/App/Mobile/RecordingDetail.swift
++++ b/App/Mobile/RecordingDetail.swift
+@@ -21,6 +21,9 @@ struct RecordingDetail: View {
+     @State private var scrolledToHit = false
+     @State private var showPolished = false
+     @State private var showingAISetup = false
++    @State private var showingManualCloud = false
++    @State private var manualCloudSaved: ManualCloudSavedResult?
++    @State private var confirmDeleteManualCloud = false
+     @State private var pendingAIAction: PendingAIAction?
+     @State private var editingSpeaker: Int?
+     @State private var speakerDraft = ""
+@@ -52,6 +55,7 @@ struct RecordingDetail: View {
+             List {
+                 header(r)
+                 SummaryCard(library: library, recording: r)
++                if let saved = manualCloudSaved { manualCloudSavedSection(r, saved: saved) }
+                 if !fieldNotes.isEmpty { fieldNotesSection(r, notes: fieldNotes) }
+                 if !marks.isEmpty { marksSection(r, marks: marks, segs: segs, shown: shown) }
+                 transcriptSection(r, segs: segs, shown: shown, sections: sections, marks: marks, current: current)
+@@ -66,6 +70,7 @@ struct RecordingDetail: View {
+                 withAnimation(.easeInOut(duration: 0.35)) { proxy.scrollTo(ParagraphID(index: p), anchor: .center) }
+             }
+             .task(id: r.id) {
++                manualCloudSaved = ManualCloudResultStore.load(in: library.folder(r.id))
+                 scrollToHit(segs: segs, sections: sections, proxy: proxy)
+             }
+             .safeAreaInset(edge: .bottom) {
+@@ -124,6 +129,31 @@ struct RecordingDetail: View {
+                 }
+             )
+         }
++        .sheet(isPresented: $showingManualCloud) {
++            ManualCloudView(
++                recordingFolder: library.folder(r.id),
++                initialTranscript: Self.manualCloudTranscript(segs: segs, shown: shown),
++                onSavedResultChanged: {
++                    manualCloudSaved = ManualCloudResultStore.load(in: library.folder(r.id))
++                }
++            )
++        }
++        .confirmationDialog(
++            ManualCloudCopy.pick("删除本地保存的 AI 整理结果？", "Delete saved AI result?"),
++            isPresented: $confirmDeleteManualCloud,
++            titleVisibility: .visible
++        ) {
++            Button(ManualCloudCopy.pick("删除", "Delete"), role: .destructive) {
++                try? ManualCloudResultStore.delete(in: library.folder(r.id))
++                manualCloudSaved = nil
++            }
++            Button(ManualCloudCopy.pick("取消", "Cancel"), role: .cancel) {}
++        } message: {
++            Text(ManualCloudCopy.pick(
++                "仅删除此录音文件夹中保存的 AI 整理结果，不影响原始转写和音频。",
++                "Removes only the saved AI result from this recording's folder. Your transcript and audio are unchanged."
++            ))
++        }
+         .alert("Rename speaker", isPresented: Binding(
+             get: { editingSpeaker != nil },
+             set: { if !$0 { editingSpeaker = nil } }
+@@ -154,18 +184,10 @@ struct RecordingDetail: View {
+                 FlowLayout(spacing: 6) {
+                     SourceBadge(source: r.recordingSource)
+                     StatusBadge(library: library, recording: r, heart: heart)
+-                    UploadBadge(uploads: library.uploads, id: r.id)
+                     if r.audioRemoved { Chip(text: Text("Transcript only"), icon: "waveform.slash") }
+                 }
+             }
+             .padding(.vertical, 4)
+-            if case let .failed(err, _, _) = library.uploads.status(for: r.id) {
+-                VStack(alignment: .leading, spacing: 6) {
+-                    Label("Upload failed: \(err)", systemImage: "exclamationmark.icloud.fill")
+-                        .font(.callout).foregroundStyle(.orange)
+-                    Button("Retry upload") { library.uploads.retry(r.id) }
+-                }
+-            }
+             if r.audioRemoved, let at = r.audioDeletedAt {
+                 Label {
+                     Text("Audio removed on \(at.formatted(date: .abbreviated, time: .omitted)) under Heart mode's audio retention. The transcript and summary are kept.")
+@@ -186,6 +208,54 @@ struct RecordingDetail: View {
+         }
+     }
+ 
++    // MARK: 我的 AI 整理（本机保存）
++
++    private func manualCloudSavedSection(_ r: Recording, saved: ManualCloudSavedResult) -> some View {
++        Section {
++            VStack(alignment: .leading, spacing: 10) {
++                Text(verbatim: saved.text)
++                    .font(BeanTheme.editorialBody)
++                    .lineSpacing(6)
++                    .textSelection(.enabled)
++                    .fixedSize(horizontal: false, vertical: true)
++                    .frame(maxWidth: .infinity, alignment: .leading)
++                Text(verbatim: "\(saved.model) · \(saved.endpointHost) · \(saved.savedAt.formatted(date: .abbreviated, time: .shortened))")
++                    .font(.caption)
++                    .foregroundStyle(.secondary)
++                HStack(spacing: 12) {
++                    Button {
++                        UIPasteboard.general.string = saved.text
++                        copiedBanner = ManualCloudCopy.pick("已复制 AI 整理结果", "Copied AI result")
++                    } label: {
++                        Label(ManualCloudCopy.pick("复制", "Copy"), systemImage: "doc.on.doc")
++                            .font(.caption.weight(.medium))
++                    }
++                    .buttonStyle(.borderless)
++                    if r.transcribed, !library.transcript(r.id).isEmpty {
++                        Button {
++                            showingManualCloud = true
++                        } label: {
++                            Label(ManualCloudCopy.entryButtonTitle(), systemImage: "paperplane")
++                                .font(.caption.weight(.medium))
++                        }
++                        .buttonStyle(.borderless)
++                    }
++                    Spacer()
++                    Button(role: .destructive) {
++                        confirmDeleteManualCloud = true
++                    } label: {
++                        Label(ManualCloudCopy.pick("删除", "Delete"), systemImage: "trash")
++                            .font(.caption.weight(.medium))
++                    }
++                    .buttonStyle(.borderless)
++                }
++            }
++            .padding(.vertical, 4)
++        } header: {
++            Text(ManualCloudCopy.savedSectionTitle())
++        }
++    }
++
+     // MARK: 现场笔记
+ 
+     private func fieldNotesSection(_ r: Recording, notes: [FieldNote]) -> some View {
+@@ -291,6 +361,14 @@ struct RecordingDetail: View {
+                                 }
+                                 .buttonStyle(.bordered)
+                                 .controlSize(.small)
++                                Button {
++                                    showingManualCloud = true
++                                } label: {
++                                    Label(ManualCloudCopy.entryButtonTitle(), systemImage: "paperplane")
++                                        .font(.caption.weight(.medium))
++                                }
++                                .buttonStyle(.bordered)
++                                .controlSize(.small)
+                                 if !hasSpeakers && !r.audioRemoved && r.downloaded {
+                                     if isDiarizing {
+                                         HStack(spacing: 6) {
+@@ -408,6 +486,28 @@ struct RecordingDetail: View {
+         Task { await library.transcribe(r.id) }
+     }
+ 
++    /// 仅提取当前录音的转写正文（不含标题、时间戳、说话人、标记、词表、音频或其他录音）
++    private static func manualCloudTranscript(segs: [TranscriptSegment], shown: [String]) -> String {
++        func build(using lines: [String]) -> String {
++            var paragraphs: [String] = []
++            for range in TranscriptParagraphs.group(segs) {
++                var paragraph = ""
++                for index in range {
++                    let piece = index < lines.count ? lines[index] : segs[index].text
++                    guard !piece.isEmpty else { continue }
++                    if !paragraph.isEmpty {
++                        paragraph += TranscriptParagraphs.joiner(after: paragraph, before: piece)
++                    }
++                    paragraph += piece
++                }
++                if !paragraph.isEmpty { paragraphs.append(paragraph) }
++            }
++            return paragraphs.joined(separator: "\n\n")
++        }
++        let preferred = build(using: shown)
++        return preferred.isEmpty ? build(using: segs.map(\.text)) : preferred
++    }
++
+     /// 点了转写里的链接：openbean-seek://<句子下标>，openbean-mark://<百分之一秒>
+     private func handle(_ url: URL, segs: [TranscriptSegment]) -> OpenURLAction.Result {
+         guard let r = recording, Playback.hasAudio(r) else { return .handled }
+@@ -482,17 +582,16 @@ struct RecordingDetail: View {
+                         .disabled(library.transcribing[r.id] != nil)
+                 }
+                 if r.transcribed {
++                    if !library.transcript(r.id).isEmpty {
++                        Button(ManualCloudCopy.entryButtonTitle(), systemImage: "paperplane") {
++                            showingManualCloud = true
++                        }
++                    }
+                     Button("Copy for AI", systemImage: "doc.on.doc") {
+                         UIPasteboard.general.string = library.markdown(r.id)
+                         copiedBanner = String(localized: "Copied for AI")
+                     }
+                 }
+-                if r.downloaded, !r.audioRemoved, library.settings.webhookURL != nil {
+-                    let uploaded = library.uploads.status(for: r.id)?.isDone == true
+-                    Button(uploaded ? "Upload again" : "Upload to server", systemImage: "arrow.up.circle") {
+-                        library.uploads.retry(r.id)
+-                    }
+-                }
+                 Section("Share") {
+                     let name = library.exportName(r)
+                     ShareLink(item: MarkdownExport(name: name, text: library.markdown(r.id)),

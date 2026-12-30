@@ -1,0 +1,116 @@
+# Manual GitHub Actions build for OpenBean Private (unsigned iPhone IPA).
+# Works in private repositories and public forks with no secrets or signing credentials.
+name: Build OpenBean Private for iPhone
+"on":
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unit-tests:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Checkout pinned upstream OpenBean
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: imraywang/openbean
+          ref: e75ec6ad892033388384e199fefda9be662174bf
+          path: upstream-openbean
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Apply guard and Privacy patches
+        run: bash Privacy/prepare-project.sh --upstream "$GITHUB_WORKSPACE/upstream-openbean"
+
+      - name: Run OpenBeanKit and OpenBeanLibrary tests
+        run: bash Privacy/run-unit-tests.sh "$GITHUB_WORKSPACE/upstream-openbean" "$RUNNER_TEMP/unit-tests"
+
+  iphone:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Checkout pinned upstream OpenBean
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: imraywang/openbean
+          ref: e75ec6ad892033388384e199fefda9be662174bf
+          path: upstream-openbean
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Apply guard and Privacy patches
+        run: |
+          set -euo pipefail
+          bash "$GITHUB_WORKSPACE/Privacy/prepare-project.sh" \
+            --repo-root "$GITHUB_WORKSPACE" \
+            --upstream "$GITHUB_WORKSPACE/upstream-openbean"
+
+      - name: Run manual cloud tests
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE/upstream-openbean"
+          swiftc App/Mobile/ManualCloud.swift "$GITHUB_WORKSPACE/Privacy/CloudTests.swift" -o "$RUNNER_TEMP/cloud-tests"
+          "$RUNNER_TEMP/cloud-tests"
+
+      - name: Fetch and verify pinned dependencies and models
+        run: |
+          set -euo pipefail
+          bash "$GITHUB_WORKSPACE/Privacy/fetch-deps.sh" \
+            --root "$GITHUB_WORKSPACE/upstream-openbean" \
+            --xcodegen-dir "$RUNNER_TEMP/xcodegen"
+
+      - name: Generate Xcode project and verify plists
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          "$RUNNER_TEMP/xcodegen/xcodegen/bin/xcodegen" --version
+          bash "$GITHUB_WORKSPACE/Privacy/prepare-project.sh" \
+            --repo-root "$GITHUB_WORKSPACE" \
+            --upstream "$GITHUB_WORKSPACE/upstream-openbean" \
+            --xcodegen "$RUNNER_TEMP/xcodegen/xcodegen/bin/xcodegen" \
+            --generate-only
+
+      - name: Build unsigned device IPA
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE/upstream-openbean"
+          xcodebuild -project App/OpenBean.xcodeproj -scheme OpenBeanMobile \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/build" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          cd "$RUNNER_TEMP"
+          app=build/Build/Products/Release-iphoneos/OpenBean.app
+          test -x "$app/OpenBean"
+          test -x "$app/PlugIns/OpenBeanLiveActivity.appex/OpenBeanLiveActivity"
+          rm -rf Payload
+          mkdir -p Payload
+          ditto "$app" Payload/OpenBean.app
+          rm -f "$GITHUB_WORKSPACE/OpenBean-Private.ipa"
+          zip -qry "$GITHUB_WORKSPACE/OpenBean-Private.ipa" Payload
+
+      - name: Verify OpenBean-Private.ipa
+        run: |
+          set -euo pipefail
+          bash "$GITHUB_WORKSPACE/Privacy/verify-ipa.sh" "$GITHUB_WORKSPACE/OpenBean-Private.ipa"
+          mkdir "$RUNNER_TEMP/dist"
+          mv "$GITHUB_WORKSPACE/OpenBean-Private.ipa" "$RUNNER_TEMP/dist/"
+          cp upstream-openbean/LICENSE upstream-openbean/NOTICE Privacy/README.md "$RUNNER_TEMP/dist/"
+
+      - name: Upload OpenBean-Private.ipa
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: OpenBean-Private
+          path: ${{ runner.temp }}/dist/
+          if-no-files-found: error
+          retention-days: 7

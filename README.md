@@ -1,5 +1,7 @@
 # OpenBean
 
+> **This fork's `privacy-ios` branch builds OpenBean Private**, a local-first iPhone variant with no cloud transcription, webhooks, or automatic uploads. See [Privacy/README.md](Privacy/README.md). The rest of this page describes the original [imraywang/openbean](https://github.com/imraywang/openbean).
+
 **Use your soundcore Work (D3200) recorder on your own Mac — locally, without the vendor app or any cloud.**
 
 OpenBean is an open-source macOS app and local driver for the soundcore Work clip-on recorder. It talks to the
