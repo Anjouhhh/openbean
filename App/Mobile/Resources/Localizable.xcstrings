@@ -9153,6 +9153,61 @@
           }
         }
       }
+    },
+    "This AI result isn't saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 结果还没保存"
+          }
+        }
+      }
+    },
+    "If you leave now, it's gone. Getting it again means sending the text again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "现在离开就没了。想再拿到，得把文字重新发一次。"
+          }
+        }
+      }
+    },
+    "Save and leave": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存并离开"
+          }
+        }
+      }
+    },
+    "Replace saved result and leave": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "覆盖已保存结果并离开"
+          }
+        }
+      }
+    },
+    "Leave without saving": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不保存，直接离开"
+          }
+        }
+      }
     }
   }
 }

@@ -40,6 +40,7 @@ struct RecordingDetail: View {
     @State private var latest: ManualCloudSavedResult?
     @State private var confirmDeleteSaved = false
     @State private var confirmDiscardLatest = false
+    @State private var confirmLeave = false
     @State private var demoShown = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -72,6 +73,10 @@ struct RecordingDetail: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(removing: .title)
             .toolbar(.hidden, for: .tabBar)
+            // 没保存的结果只在内存里，离开就丢：换成自己的返回键，先问一句
+            .navigationBarBackButtonHidden(latest != nil)
+            // VoiceOver 两指 Z 也是返回
+            .accessibilityAction(.escape) { if latest == nil { dismiss() } else { confirmLeave = true } }
             .toolbar { toolbar(r) }
             .onAppear {
                 if Playback.hasAudio(r) { playback.open(r, library: library) }
@@ -341,8 +346,9 @@ struct RecordingDetail: View {
         service = MyAIDemo.state == .unset ? AIService() : AIService.load()
     }
 
-    private func saveLatest(_ r: Recording) {
-        guard let latest else { return }
+    @discardableResult
+    private func saveLatest(_ r: Recording) -> Bool {
+        guard let latest else { return false }
         let result = ManualCloudSavedResult(text: latest.text, model: latest.model, endpointHost: latest.endpointHost,
                                             savedAt: Date(), sentCharacterCount: latest.sentCharacterCount)
         do {
@@ -350,8 +356,10 @@ struct RecordingDetail: View {
             saved = result
             self.latest = nil
             toast = String(localized: "Saved inside this recording folder.")
+            return true
         } catch {
             toast = ManualCloudCopy.errorMessage(.storageFailed)
+            return false
         }
     }
 
@@ -440,6 +448,9 @@ struct RecordingDetail: View {
 
     @ToolbarContentBuilder
     private func toolbar(_ r: Recording) -> some ToolbarContent {
+        if latest != nil {
+            ToolbarItem(placement: .topBarLeading) { leaveButton(r) }
+        }
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
                 Button("Rename", systemImage: "pencil") {
@@ -466,6 +477,21 @@ struct RecordingDetail: View {
                 Label("More", systemImage: "ellipsis")
             }
         }
+    }
+
+    /// 代替系统返回键；对话框挂在按钮上，从它旁边弹出
+    private func leaveButton(_ r: Recording) -> some View {
+        Button { confirmLeave = true } label: { Image(systemName: "chevron.backward") }
+            .tint(Color.primary) // 和系统返回键同色，不跟全局强调色
+            .accessibilityLabel("Back")
+            .confirmationDialog("This AI result isn't saved", isPresented: $confirmLeave, titleVisibility: .visible) {
+                Button(saved == nil ? "Save and leave" : "Replace saved result and leave") {
+                    if saveLatest(r) { dismiss() }
+                }
+                Button("Leave without saving", role: .destructive) { dismiss() }
+            } message: {
+                Text("If you leave now, it's gone. Getting it again means sending the text again.")
+            }
     }
 
     @ViewBuilder
@@ -552,6 +578,10 @@ struct RecordingDetail: View {
         case .setup, .compose, .confirm, .sending, .error:
             try? await Task.sleep(for: .milliseconds(600)) // 等页面推进来再弹
             sheet = state == .setup ? .service : .compose
+        case .leave:
+            latest = MyAIDemo.savedResult(sentCharacterCount: Self.manualCloudTranscript(segs: segs, shown: shown).count)
+            try? await Task.sleep(for: .milliseconds(600)) // 等页面推进来再弹
+            confirmLeave = true
         }
     }
 }

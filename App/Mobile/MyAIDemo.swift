@@ -6,9 +6,9 @@ import Foundation
 /// 不读写正式偏好或真实钥匙串，也不联网。
 ///
 /// 启动参数（只在 `Flavor.isDemo` 下起作用）：
-/// `-aiDemo unset|ready|setup|compose|confirm|sending|unsaved|result|error`
+/// `-aiDemo unset|ready|setup|compose|confirm|sending|unsaved|result|error|leave`
 enum MyAIDemo {
-    enum State: String { case unset, ready, setup, compose, confirm, sending, unsaved, result, error }
+    enum State: String { case unset, ready, setup, compose, confirm, sending, unsaved, result, error, leave }
 
     static var state: State? {
         guard Flavor.isDemo else { return nil }

@@ -140,6 +140,7 @@ SCENES=(
   "recording-ai              | ${V_CORE_EN}   | -tab recordings -library title:Q4 -aiDemo ready"
   "recording-ai-unset        | ${V_STATE}     | -tab recordings -library title:Q4 -aiDemo unset"
   "recording-ai-unsaved      | ${V_CORE_EN}   | -tab recordings -library title:Q4 -aiDemo unsaved"
+  "recording-ai-leave        | ${V_CORE_EN}   | -tab recordings -library title:Q4 -aiDemo leave"
   "recording-ai-result       | ${V_CORE_EN}   | -tab recordings -library title:Q4 -aiDemo result"
   "recording-ai-compose      | ${V_CORE_EN}   | -tab recordings -library title:Q4 -aiDemo compose"
   "recording-ai-confirm      | ${V_CORE_EN}   | -tab recordings -library title:Q4 -aiDemo confirm"
