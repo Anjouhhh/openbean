@@ -113,7 +113,30 @@ targets:
         CFBundleLocalizations: [en, zh-Hans]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  ProbeUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "26.0"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.openbean.privacy.probe
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        DEVELOPMENT_TEAM: ""
+    sources:
+      - path: ProbeUITests
+    dependencies:
+      - target: OpenBeanMobile
 schemes:
+  ProbeUITests:
+    build:
+      targets:
+        OpenBeanMobile: all
+        ProbeUITests: [test]
+    test:
+      config: Release
+      targets: [ProbeUITests]
   OpenBeanMobile:
     build:
       targets:

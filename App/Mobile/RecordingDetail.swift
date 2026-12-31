@@ -577,6 +577,7 @@ struct RecordingDetail: View {
             saved = MyAIDemo.savedResult(sentCharacterCount: Self.manualCloudTranscript(segs: segs, shown: shown).count)
         case .setup, .compose, .confirm, .sending, .error:
             try? await Task.sleep(for: .milliseconds(600)) // 等页面推进来再弹
+            Probe.requestedAt = Date()
             sheet = state == .setup ? .service : .compose
         case .leave:
             latest = MyAIDemo.savedResult(sentCharacterCount: Self.manualCloudTranscript(segs: segs, shown: shown).count)
