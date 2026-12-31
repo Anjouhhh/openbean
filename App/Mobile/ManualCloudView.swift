@@ -650,6 +650,7 @@ private struct OutboundText: UIViewRepresentable {
         view.isEditable = false
         view.isSelectable = true
         view.isScrollEnabled = false
+        view.scrollsToTop = false // leaves the status-bar tap to the page itself
         view.backgroundColor = .clear
         view.textContainerInset = .zero
         view.textContainer.lineFragmentPadding = 0
