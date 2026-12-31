@@ -1085,211 +1085,39 @@ struct CloudTestsMain {
             try expect(!enDisclosure.contains("sk-hidden-key"), "disclosure must never include API key")
         }
 
-        // 8. Lossless display block splitting for lazy confirmation rendering
-        func verifyLosslessBlocks(
-            _ input: String,
-            maxBlockLength: Int = ManualCloudDisplayBlock.defaultMaxBlockLength,
-            file: StaticString = #file,
-            line: UInt = #line
-        ) throws -> [ManualCloudDisplayBlock] {
-            let blocks = ManualCloudDisplayBlock.split(input, maxBlockLength: maxBlockLength)
-            let rejoined = ManualCloudDisplayBlock.rejoin(blocks)
-            try expectEqual(rejoined, input, "rejoined display blocks must equal original string", file: file, line: line)
-            try expectEqual(
-                Array(rejoined.utf8),
-                Array(input.utf8),
-                "rejoined display blocks must match original UTF-8 bytes exactly",
-                file: file,
-                line: line
-            )
-            try expectEqual(
-                blocks.map(\.id),
-                Array(blocks.indices),
-                "display block IDs must be sequential indices",
-                file: file,
-                line: line
-            )
-            let effectiveLimit = max(1, maxBlockLength)
-            for block in blocks {
-                try expect(
-                    block.text.count <= effectiveLimit,
-                    "block \(block.id) visible text length \(block.text.count) exceeded limit \(effectiveLimit)",
-                    file: file,
-                    line: line
-                )
-            }
-            return blocks
-        }
-
-        runner.run("display blocks handle empty string, single line, consecutive blank lines, and leading/trailing newlines") {
-            let empty = try verifyLosslessBlocks("")
-            try expectEqual(empty, [])
-
-            let single = try verifyLosslessBlocks("Single line without newline")
-            try expectEqual(single, [
-                ManualCloudDisplayBlock(id: 0, text: "Single line without newline", trailingNewline: ""),
-            ])
-            try expectEqual(single[0].isBlankLine, false)
-
-            let consecutiveBlanks = try verifyLosslessBlocks("first\n\n\nsecond")
-            try expectEqual(consecutiveBlanks, [
-                ManualCloudDisplayBlock(id: 0, text: "first", trailingNewline: "\n"),
-                ManualCloudDisplayBlock(id: 1, text: "", trailingNewline: "\n"),
-                ManualCloudDisplayBlock(id: 2, text: "", trailingNewline: "\n"),
-                ManualCloudDisplayBlock(id: 3, text: "second", trailingNewline: ""),
-            ])
-            try expectEqual(consecutiveBlanks.map(\.isBlankLine), [false, true, true, false])
-
-            let leading = try verifyLosslessBlocks("\n\nleading")
-            try expectEqual(leading, [
-                ManualCloudDisplayBlock(id: 0, text: "", trailingNewline: "\n"),
-                ManualCloudDisplayBlock(id: 1, text: "", trailingNewline: "\n"),
-                ManualCloudDisplayBlock(id: 2, text: "leading", trailingNewline: ""),
-            ])
-            try expectEqual(leading.map(\.isBlankLine), [true, true, false])
-
-            let trailing = try verifyLosslessBlocks("trailing\n\n")
-            try expectEqual(trailing, [
-                ManualCloudDisplayBlock(id: 0, text: "trailing", trailingNewline: "\n"),
-                ManualCloudDisplayBlock(id: 1, text: "", trailingNewline: "\n"),
-            ])
-            try expectEqual(trailing.map(\.isBlankLine), [false, true])
-
-            let onlyNewline = try verifyLosslessBlocks("\n")
-            try expectEqual(onlyNewline, [
-                ManualCloudDisplayBlock(id: 0, text: "", trailingNewline: "\n"),
-            ])
-            try expectEqual(onlyNewline[0].isBlankLine, true)
-        }
-
-        runner.run("display blocks split every Swift newline separator including CRLF, CR, U+2028, and U+2029") {
-            let mixed = "crlf-1\r\ncrlf-2\r\n\r\ncr-only\rline-sep\u{2028}para-sep\u{2029}tail"
-            let blocks = try verifyLosslessBlocks(mixed)
-            try expectEqual(blocks, [
-                ManualCloudDisplayBlock(id: 0, text: "crlf-1", trailingNewline: "\r\n"),
-                ManualCloudDisplayBlock(id: 1, text: "crlf-2", trailingNewline: "\r\n"),
-                ManualCloudDisplayBlock(id: 2, text: "", trailingNewline: "\r\n"),
-                ManualCloudDisplayBlock(id: 3, text: "cr-only", trailingNewline: "\r"),
-                ManualCloudDisplayBlock(id: 4, text: "line-sep", trailingNewline: "\u{2028}"),
-                ManualCloudDisplayBlock(id: 5, text: "para-sep", trailingNewline: "\u{2029}"),
-                ManualCloudDisplayBlock(id: 6, text: "tail", trailingNewline: ""),
-            ])
-            try expectEqual(blocks[2].isBlankLine, true)
-        }
-
-        runner.run("display blocks never split inside emoji or combining character clusters around split points") {
-            let zwjFamily = "👨‍👩‍👧‍👦"
-            let combiningAcute = "e\u{0301}"
-            let flagCN = "🇨🇳"
-
-            let emojiAtLimit = String(repeating: "a", count: 999) + zwjFamily + "after"
-            let blocksAtLimit = try verifyLosslessBlocks(emojiAtLimit)
-            try expectEqual(blocksAtLimit.count, 2)
-            try expectEqual(blocksAtLimit[0].text.count, 1_000)
-            try expect(blocksAtLimit[0].text.hasSuffix(zwjFamily), "ZWJ emoji at limit must stay intact at end of first block")
-            try expectEqual(blocksAtLimit[1].text, "after")
-
-            let emojiAfterLimit = String(repeating: "a", count: 1_000) + zwjFamily + "after"
-            let blocksAfterLimit = try verifyLosslessBlocks(emojiAfterLimit)
-            try expectEqual(blocksAfterLimit.count, 2)
-            try expectEqual(blocksAfterLimit[0].text, String(repeating: "a", count: 1_000))
-            try expectEqual(blocksAfterLimit[1].text, zwjFamily + "after")
-
-            let combiningAroundLimit = String(repeating: "x", count: 999) + combiningAcute + flagCN + "end"
-            let combiningBlocks = try verifyLosslessBlocks(combiningAroundLimit)
-            try expectEqual(combiningBlocks.count, 2)
-            try expectEqual(combiningBlocks[0].text.count, 1_000)
-            try expectEqual(combiningBlocks[0].text.last, Character(combiningAcute))
-            try expectEqual(combiningBlocks[1].text, flagCN + "end")
-            try expectEqual(combiningBlocks[1].text.first, Character(flagCN))
-        }
-
-        runner.run("display blocks split a 5,000-character unbreakable line into five 1,000-character blocks") {
-            let solid = String(repeating: "Z", count: 5_000)
-            let blocks = try verifyLosslessBlocks(solid)
-            try expectEqual(blocks.count, 5)
-            for idx in 0..<5 {
-                try expectEqual(blocks[idx].text, String(repeating: "Z", count: 1_000))
-                try expectEqual(blocks[idx].trailingNewline, "")
-            }
-        }
-
-        runner.run("display blocks break long lines preferentially after whitespace or sentence punctuation near limit") {
-            let words = (1...260).map { "word\($0)" }.joined(separator: " ")
-            try expect(words.count > 1_800, "test input must exceed default max block length")
-            let wordBlocks = try verifyLosslessBlocks(words)
-            try expect(wordBlocks.count >= 2, "long line with spaces must split into multiple blocks")
-            for block in wordBlocks.dropLast() {
-                try expect(block.text.hasSuffix(" "), "non-final word block should break after whitespace")
-                try expectEqual(block.trailingNewline, "")
-                try expect(block.text.count > 500 && block.text.count <= 1_000, "block length should stay near limit")
-            }
-
-            let chineseSentence = "今天团队复盘了本地离线转写的性能数据，确认核心瓶颈在超长文本一次性排版。"
-            let longChineseLine = String(repeating: chineseSentence, count: 40)
-            let chineseBlocks = try verifyLosslessBlocks(longChineseLine)
-            try expect(chineseBlocks.count >= 2, "long Chinese line must split into multiple blocks")
-            for block in chineseBlocks.dropLast() {
-                try expect(block.text.hasSuffix("。"), "non-final Chinese block should break after sentence punctuation")
-                try expectEqual(block.trailingNewline, "")
-                try expect(block.text.count > 500 && block.text.count <= 1_000, "block length should stay near limit")
-            }
-        }
-
-        runner.run("display blocks preserve realistic multi-paragraph Chinese/English transcript losslessly") {
-            let longParagraph = String(
-                repeating: "我们讨论了 Q4 release milestone，重点确认了 BLE background sync、SenseVoice-Small int8 离线转写和 ManualCloudConfirmSheet 渲染耗时。",
-                count: 25
-            )
-            let transcript = [
-                "开场同步：今天主要核对 iPhone 隐私版上线前的最后几项体验问题。",
-                "",
-                "Action items:\n1. Keep all audio and transcription strictly on-device.\n2. Verify LazyVStack keeps long transcripts fast.",
-                "",
-                longParagraph,
-                "",
-                "会后结论：所有改动不改变外发载荷，也不引入任何自动发送或重试。",
-            ].joined(separator: "\n")
-
-            let blocks = try verifyLosslessBlocks(transcript)
-            try expect(blocks.filter(\.isBlankLine).count == 3, "three blank separator lines must be kept as blank blocks")
-            try expect(blocks.count > 8, "long paragraph inside transcript must split into multiple blocks")
-            try expectEqual(blocks.first?.text, "开场同步：今天主要核对 iPhone 隐私版上线前的最后几项体验问题。")
-            try expectEqual(blocks.last?.text, "会后结论：所有改动不改变外发载荷，也不引入任何自动发送或重试。")
-        }
-
-        runner.run("display blocks reproduce real snapshot instructions, transcript, and redactedRequestPreview exactly") {
+        // 8. A long request preview, as shown before sending
+        runner.run("long redacted request preview hides the API key and carries the exact instructions and transcript") {
             let endpoint = try ManualCloudEndpoint(rawValue: "https://api.example.com/v1/chat/completions")
-            let secret = "sk-display-block-secret-do-not-leak"
-            let instructions = ManualCloudCopy.defaultInstructions(language: .chinese)
-            let paragraph = "产品与工程评审记录：我们在真机与模拟器上复现了 ManualCloudConfirmSheet 打开卡顿的问题，实测 8,167 字转写单 Text 需要 5.7 到 9.2 秒，拆成 LazyVStack 后降到 0.8 到 1.2 秒。"
-            let transcript = Array(repeating: paragraph, count: 95).joined(separator: "\n\n")
-            try expect(transcript.count > 8_000, "test transcript should be comparable to real long recording")
+            let secret = "sk-long-preview-secret-do-not-leak"
+            let paragraph = "评审记录：\"Q4\" 的 BLE sync / 离线转写 👨‍👩‍👧‍👦 e\u{0301} \\ 路径\t已确认。\r\n下一步见 https://example.com/a/b\u{2028}完。"
+            let transcript = Array(repeating: paragraph, count: 200).joined(separator: "\n\n")
 
             let snapshot = try ManualCloudRequestSnapshot.make(
                 endpointRaw: endpoint.canonicalString,
                 modelRaw: "gpt-4o-mini",
                 apiKeyRaw: secret,
                 apiKeyBoundEndpoint: endpoint,
-                instructionsRaw: instructions,
+                instructionsRaw: ManualCloudCopy.defaultInstructions(language: .chinese),
                 transcriptRaw: transcript
             )
 
             let preview = snapshot.redactedRequestPreview()
             try expect(preview.utf8.count > 17_000, "redactedRequestPreview should exercise >17 KB JSON body line")
+            try expect(!preview.contains(secret), "redacted request preview must never contain the API key")
 
-            let instructionBlocks = try verifyLosslessBlocks(snapshot.instructions)
-            let transcriptBlocks = try verifyLosslessBlocks(snapshot.transcript)
-            let requestBlocks = try verifyLosslessBlocks(preview)
-
-            try expect(!instructionBlocks.isEmpty, "instructions should produce at least one display block")
-            try expect(transcriptBlocks.count > 100, "multi-paragraph long transcript should produce many blocks")
-            try expect(requestBlocks.count > 10, "long single-line JSON body in request preview must be split across blocks")
-            try expectEqual(requestBlocks[0].text, "POST \(endpoint.canonicalString)")
-            try expectEqual(requestBlocks[4].isBlankLine, true, "blank line between headers and JSON body must be preserved")
-            for block in requestBlocks {
-                try expect(!block.text.contains(secret), "redacted request preview blocks must never contain API key")
+            guard let separator = preview.range(of: "\n\n") else {
+                throw AssertionFailure(description: "preview must separate headers from the JSON body")
             }
+            let payload = try JSONDecoder().decode(
+                ManualCloudChatRequestPayload.self,
+                from: Data(preview[separator.upperBound...].utf8)
+            )
+            try expectEqual(payload.messages.map(\.role), ["system", "user"])
+            // Compared as bytes: String equality would accept a differently composed character.
+            try expectEqual(
+                payload.messages.map { Array($0.content.utf8) },
+                [Array(snapshot.instructions.utf8), Array(snapshot.transcript.utf8)]
+            )
         }
 
         runner.finish()

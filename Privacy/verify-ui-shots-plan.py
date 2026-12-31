@@ -737,6 +737,11 @@ def case_workflow_and_source_boundaries():
     assert "Flavor.launchedWithDemoArg" in src
     assert "guard initialDemoConfirmSnapshot?.id == demoSnapshot.id else { return }" in src
     assert "guard !confirmed else { return }" in src
+    # The confirmation page must draw all outbound text up front: lazy containers left it blank while scrolling.
+    sheet_start = src.index("private struct ManualCloudConfirmSheet: View {")
+    sheet = src[sheet_start:src.index("\n}\n", sheet_start)]
+    lazy = re.findall(r"\b(?:LazyVStack|LazyHStack|List)\b", sheet)
+    assert not lazy, f"ManualCloudConfirmSheet must not use lazy containers, found {lazy}"
     return "Workflow batch order, zh-Hans check ordering, pinned action SHAs, and simulator boundaries verified"
 
 

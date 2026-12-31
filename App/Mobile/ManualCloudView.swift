@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import SwiftUI
-#if targetEnvironment(simulator)
 import UIKit
-#endif
 
 /// Optional, single-recording manual cloud AI sheet: choose the service, edit the instructions and the text,
 /// confirm, send once. Never sends automatically, never retries, and never logs secrets or transcript text.
@@ -439,9 +437,7 @@ private struct ManualCloudConfirmSheet: View {
     let onCancel: () -> Void
     let onConfirmSend: () -> Void
 
-    private let instructionsBlocks: [ManualCloudDisplayBlock]
-    private let transcriptBlocks: [ManualCloudDisplayBlock]
-    private let requestBlocks: [ManualCloudDisplayBlock]
+    private let requestPreview: String
 
     @State private var showingRequest = false
     @State private var confirmed = false
@@ -455,9 +451,7 @@ private struct ManualCloudConfirmSheet: View {
         self.snapshot = snapshot
         self.onCancel = onCancel
         self.onConfirmSend = onConfirmSend
-        self.instructionsBlocks = ManualCloudDisplayBlock.split(snapshot.instructions)
-        self.transcriptBlocks = ManualCloudDisplayBlock.split(snapshot.transcript)
-        self.requestBlocks = ManualCloudDisplayBlock.split(snapshot.redactedRequestPreview())
+        self.requestPreview = snapshot.redactedRequestPreview()
     }
 
     var body: some View {
@@ -472,12 +466,12 @@ private struct ManualCloudConfirmSheet: View {
                 outboundTextSection(
                     title: "Your instructions",
                     count: snapshot.instructionsCharacterCount,
-                    blocks: instructionsBlocks
+                    text: snapshot.instructions
                 )
                 outboundTextSection(
                     title: "Recording text",
                     count: snapshot.transcriptCharacterCount,
-                    blocks: transcriptBlocks
+                    text: snapshot.transcript
                 )
                 .padding(.top, 16)
                 dashes
@@ -537,8 +531,7 @@ private struct ManualCloudConfirmSheet: View {
             .accessibilityHidden(true)
     }
 
-    private func outboundTextSection(title: LocalizedStringKey, count: Int,
-                                     blocks: [ManualCloudDisplayBlock]) -> some View {
+    private func outboundTextSection(title: LocalizedStringKey, count: Int, text: String) -> some View {
         let headerLayout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
@@ -557,38 +550,17 @@ private struct ManualCloudConfirmSheet: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            LazyVStack(alignment: .leading, spacing: 4) {
-                ForEach(blocks) { displayBlockView($0) }
-            }
-            .font(BeanTheme.note)
-            .lineSpacing(4)
-            .foregroundStyle(BeanTheme.outboundInk)
-            .multilineTextAlignment(.leading)
-            .textSelection(.enabled)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(14)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(BeanTheme.outboundLine.opacity(0.24))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(BeanTheme.outboundLine.opacity(0.75), lineWidth: 1)
-            )
-        }
-    }
-
-    @ViewBuilder
-    private func displayBlockView(_ block: ManualCloudDisplayBlock) -> some View {
-        if block.isBlankLine {
-            Text(verbatim: " ")
-                .textSelection(.disabled)
+            OutboundText(text: text, style: .prose)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityHidden(true)
-        } else {
-            Text(verbatim: block.text)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(14)
+                .background(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(BeanTheme.outboundLine.opacity(0.24))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(BeanTheme.outboundLine.opacity(0.75), lineWidth: 1)
+                )
         }
     }
 
@@ -611,19 +583,13 @@ private struct ManualCloudConfirmSheet: View {
             }
             .buttonStyle(.plain)
             if showingRequest {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(requestBlocks) { displayBlockView($0) }
-                }
-                .font(.footnote.monospaced())
-                .foregroundStyle(BeanTheme.outboundInkSecondary)
-                .multilineTextAlignment(.leading)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(12)
-                .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(BeanTheme.outboundLine.opacity(0.24))
-                )
+                OutboundText(text: requestPreview, style: .request)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(BeanTheme.outboundLine.opacity(0.24))
+                    )
             }
         }
     }
@@ -662,6 +628,110 @@ private struct ManualCloudConfirmSheet: View {
         .padding(.horizontal, 24)
         .padding(.bottom, 10)
         .background(BeanTheme.outbound)
+    }
+}
+
+// MARK: - Outbound text
+
+/// One whole piece of outbound text in a single TextKit 1 view that does not scroll itself. A lazy stack
+/// left parts of long text blank after a scroll jump, and this page must show every word before it is sent.
+private struct OutboundText: UIViewRepresentable {
+    enum Style { case prose, request }
+
+    let text: String
+    let style: Style
+
+    @Environment(\.dynamicTypeSize) var typeSize
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> CopyOnlyTextView {
+        let view = CopyOnlyTextView(usingTextLayoutManager: false)
+        view.isEditable = false
+        view.isSelectable = true
+        view.isScrollEnabled = false
+        view.backgroundColor = .clear
+        view.textContainerInset = .zero
+        view.textContainer.lineFragmentPadding = 0
+        view.dataDetectorTypes = []
+        view.writingToolsBehavior = UIWritingToolsBehavior.none
+        view.accessibilityTraits = .staticText
+        view.delegate = context.coordinator
+        view.textDragDelegate = context.coordinator
+        return view
+    }
+
+    /// Runs often and the text can be very long, so the text is set again only when it or the text size changed.
+    /// The colours are dynamic and follow light and dark by themselves.
+    func updateUIView(_ uiView: CopyOnlyTextView, context: Context) {
+        let shown = context.coordinator
+        guard shown.typeSize != typeSize || shown.text != text else { return }
+        shown.typeSize = typeSize
+        shown.text = text
+        uiView.attributedText = NSAttributedString(string: text, attributes: attributes)
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: CopyOnlyTextView, context: Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite, width > 0 else { return nil }
+        let fitted = uiView.sizeThatFits(CGSize(width: width, height: CGFloat.greatestFiniteMagnitude))
+        return CGSize(width: width, height: fitted.height.rounded(.up))
+    }
+
+    private var attributes: [NSAttributedString.Key: Any] {
+        let category: UIContentSizeCategory? = UIContentSizeCategory(typeSize)
+        let traits = UITraitCollection(preferredContentSizeCategory: category ?? .large)
+        let paragraph = NSMutableParagraphStyle()
+        let font: UIFont
+        let color: Color
+        switch style {
+        case .prose:
+            font = UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traits)
+            color = BeanTheme.outboundInk
+            paragraph.lineSpacing = 4
+        case .request:
+            let size = UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: traits).pointSize
+            font = UIFont.monospacedSystemFont(ofSize: size, weight: .regular)
+            color = BeanTheme.outboundInkSecondary
+        }
+        return [.font: font, .foregroundColor: UIColor(color), .paragraphStyle: paragraph]
+    }
+
+    final class Coordinator: NSObject, UITextViewDelegate, UITextDragDelegate {
+        var text: String?
+        var typeSize: DynamicTypeSize?
+
+        /// Keeps Copy and Select All out of the suggested menu and drops everything else.
+        func textView(_ textView: UITextView, editMenuForTextIn range: NSRange,
+                      suggestedActions: [UIMenuElement]) -> UIMenu? {
+            UIMenu(children: allowed(suggestedActions))
+        }
+
+        private func allowed(_ elements: [UIMenuElement]) -> [UIMenuElement] {
+            elements.flatMap { element -> [UIMenuElement] in
+                if let menu = element as? UIMenu { return allowed(menu.children) }
+                guard let command = element as? UICommand,
+                      CopyOnlyTextView.allows(command.action) else { return [] }
+                return [command]
+            }
+        }
+
+        /// Unconfirmed text cannot be dragged into another app.
+        func textDraggableView(_ textDraggableView: UIView & UITextDraggable,
+                               itemsForDrag dragRequest: UITextDragRequest) -> [UIDragItem] {
+            []
+        }
+    }
+}
+
+/// No Look Up, Translate, Search Web or Share for text that has not been confirmed for sending.
+private final class CopyOnlyTextView: UITextView {
+    static func allows(_ action: Selector) -> Bool {
+        action == #selector(UIResponderStandardEditActions.copy(_:))
+            || action == #selector(UIResponderStandardEditActions.selectAll(_:))
+    }
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        Self.allows(action) && super.canPerformAction(action, withSender: sender)
     }
 }
 
