@@ -701,17 +701,23 @@ private struct OutboundText: UIViewRepresentable {
         var text: String?
         var typeSize: DynamicTypeSize?
 
-        /// Keeps Copy and Select All out of the suggested menu and drops everything else.
+        /// Copy from the suggested menu, our own Select All, and nothing else.
         func textView(_ textView: UITextView, editMenuForTextIn range: NSRange,
                       suggestedActions: [UIMenuElement]) -> UIMenu? {
-            UIMenu(children: allowed(suggestedActions))
+            var items = copyCommands(in: suggestedActions)
+            if range.length < textView.textStorage.length {
+                items.append(UIAction(title: String(localized: "Select All")) { [weak textView] _ in
+                    textView?.selectAll(nil)
+                })
+            }
+            return UIMenu(children: items)
         }
 
-        private func allowed(_ elements: [UIMenuElement]) -> [UIMenuElement] {
+        private func copyCommands(in elements: [UIMenuElement]) -> [UIMenuElement] {
             elements.flatMap { element -> [UIMenuElement] in
-                if let menu = element as? UIMenu { return allowed(menu.children) }
+                if let menu = element as? UIMenu { return copyCommands(in: menu.children) }
                 guard let command = element as? UICommand,
-                      CopyOnlyTextView.allows(command.action) else { return [] }
+                      command.action == #selector(UIResponderStandardEditActions.copy(_:)) else { return [] }
                 return [command]
             }
         }
@@ -726,13 +732,10 @@ private struct OutboundText: UIViewRepresentable {
 
 /// No Look Up, Translate, Search Web or Share for text that has not been confirmed for sending.
 private final class CopyOnlyTextView: UITextView {
-    static func allows(_ action: Selector) -> Bool {
-        action == #selector(UIResponderStandardEditActions.copy(_:))
-            || action == #selector(UIResponderStandardEditActions.selectAll(_:))
-    }
-
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-        Self.allows(action) && super.canPerformAction(action, withSender: sender)
+        let allowed = action == #selector(UIResponderStandardEditActions.copy(_:))
+            || action == #selector(UIResponderStandardEditActions.selectAll(_:))
+        return allowed && super.canPerformAction(action, withSender: sender)
     }
 }
 

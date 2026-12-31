@@ -139,7 +139,7 @@ struct MyAISegment: View {
                 Button(saved == nil ? "Save to recording" : "Replace saved result", action: onSave)
                     .buttonStyle(.beanPrimary)
                     .padding(.top, 12)
-                Text("Nothing is saved to disk until you tap Save to recording.")
+                Text("This result isn't saved yet.")
                     .font(BeanTheme.footnote)
                     .foregroundStyle(BeanTheme.inkTertiary)
                     .padding(.top, 8)

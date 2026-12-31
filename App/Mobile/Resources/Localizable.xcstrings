@@ -6107,17 +6107,6 @@
         }
       }
     },
-    "Nothing is saved to disk until you tap Save to recording.": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "仅在您点击“保存到此录音”后才会写入本机录音文件夹。"
-          }
-        }
-      }
-    },
     "%@ organized this. %lld characters were sent then.": {
       "extractionState": "manual",
       "localizations": {
@@ -9139,6 +9128,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "，"
+          }
+        }
+      }
+    },
+    "Select All": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全选"
+          }
+        }
+      }
+    },
+    "This result isn't saved yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这份结果还没保存到本机。"
           }
         }
       }

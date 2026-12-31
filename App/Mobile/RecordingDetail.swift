@@ -545,6 +545,8 @@ struct RecordingDetail: View {
         switch state {
         case .unset, .ready:
             break
+        case .unsaved:
+            latest = MyAIDemo.savedResult(sentCharacterCount: Self.manualCloudTranscript(segs: segs, shown: shown).count)
         case .result:
             saved = MyAIDemo.savedResult(sentCharacterCount: Self.manualCloudTranscript(segs: segs, shown: shown).count)
         case .setup, .compose, .confirm, .sending, .error:
