@@ -93,8 +93,12 @@ struct RecordingsTab: View {
     private func destination(_ route: LibraryRoute) -> some View {
         switch route {
         case let .recording(id):
+            if Probe.value("probeGuard") == "plain" {
+                RecordingDetail(library: library, id: id, query: demoQuery)
+            } else {
             RecordingDetail(library: library, id: id, query: demoQuery)
                 .navigationTransition(.zoom(sourceID: id, in: zoomNamespace))
+            }
         case .storage: StorageView(library: library)
         case .words: WordListView()
         }

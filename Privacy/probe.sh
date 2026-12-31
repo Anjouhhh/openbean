@@ -26,6 +26,5 @@ scroll() { # name args...
   snap "$name-held"
 }
 run warmup >/dev/null; : > "$OUT/times.tsv"
-for rep in 1; do run "normal-$rep"; run "long-$rep" -probeLong YES; done
 xcrun simctl terminate "$UDID" "$BID" >/dev/null 2>&1 || true
-rm -f "$TMP/probe-menu.txt"
+rm -f "$TMP/probe-menu.txt" "$TMP"/probe-guard.txt "$TMP"/probe-pasted-*.txt

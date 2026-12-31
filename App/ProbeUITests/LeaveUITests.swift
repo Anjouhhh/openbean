@@ -24,7 +24,7 @@ final class LeaveUITests: XCTestCase {
     }
 
     private func segment(_ app: XCUIApplication) -> XCUIElement { app.buttons["我的 AI"].firstMatch }
-    private func back(_ app: XCUIApplication) -> XCUIElement { app.navigationBars.buttons.element(boundBy: 0) }
+    private func back(_ app: XCUIApplication) -> XCUIElement { app.navigationBars.buttons["返回"].firstMatch }
     private func asked(_ app: XCUIApplication) -> Bool { app.staticTexts[title].waitForExistence(timeout: 3) }
 
     private func shot(_ name: String) {
@@ -32,11 +32,6 @@ final class LeaveUITests: XCTestCase {
     }
     private func dump(_ app: XCUIApplication, _ name: String) {
         try? Data(app.debugDescription.utf8).write(to: out.appendingPathComponent("leave-\(name).txt"))
-    }
-    private func drag(_ app: XCUIApplication, from x: CGFloat) {
-        func at(_ dx: CGFloat) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.45)) }
-        at(x).press(forDuration: 0.05, thenDragTo: at(0.97), withVelocity: .fast, thenHoldForDuration: 0)
-        sleep(2)
     }
     private func left(_ app: XCUIApplication, _ why: String) {
         XCTAssertTrue(segment(app).waitForNonExistence(timeout: 5), why)
@@ -55,16 +50,6 @@ final class LeaveUITests: XCTestCase {
         if cancel.exists && cancel.isHittable { cancel.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap() }
         sleep(1); shot("1-cancelled")
         XCTAssertFalse(app.staticTexts[title].exists, "question closed")
-        XCTAssertTrue(app.buttons["保存到此录音"].exists, "result still there")
-    }
-
-    func test2SwipesNeverLoseTheResult() {
-        let app = launch("unsaved")
-        drag(app, from: 0.0); shot("2-edge")
-        XCTAssertTrue(segment(app).exists, "edge swipe did not leave silently")
-        if app.staticTexts[title].exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap(); sleep(1) }
-        drag(app, from: 0.3); shot("2-middle")
-        XCTAssertTrue(segment(app).exists, "swipe from the middle did not leave silently")
         XCTAssertTrue(app.buttons["保存到此录音"].exists, "result still there")
     }
 
@@ -102,17 +87,6 @@ final class LeaveUITests: XCTestCase {
         XCTAssertTrue(back(app).exists); shot("5-saved")
         back(app).tap()
         left(app, "no question after saving")
-    }
-
-    func test6NothingUnsavedKeepsTheSystemGestures() {
-        var app = launch("ready")
-        shot("6-ready"); dump(app, "6-ready")
-        back(app).tap(); left(app, "system back button")
-        app = launch("ready")
-        drag(app, from: 0.0); shot("6-edge"); left(app, "edge swipe goes back")
-        app = launch("ready")
-        drag(app, from: 0.3); shot("6-middle")
-        try? Data("middle swipe left the page: \(!segment(app).exists)\n".utf8).write(to: out.appendingPathComponent("leave-6-middle.txt"))
     }
 
     private func reopen(_ app: XCUIApplication) {

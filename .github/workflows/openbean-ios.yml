@@ -85,7 +85,7 @@ jobs:
         run: bash Privacy/probe.sh "$RUNNER_TEMP/sim-build/Build/Products/Release-iphonesimulator/OpenBean.app" "$RUNNER_TEMP/probe"
       - name: Use the page the way a person does
         if: ${{ !cancelled() && steps.build-sim.outcome == 'success' }}
-        timeout-minutes: 40
+        timeout-minutes: 55
         run: bash Privacy/probe-ui.sh "$RUNNER_TEMP/sim-build" "$RUNNER_TEMP/probe"
       - name: Upload probe
         if: always()

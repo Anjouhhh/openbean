@@ -13,6 +13,9 @@ grep -E "Test Case|error:|\*\* TEST" "$OUT/xcodebuild-test.log" | tail -40
 xcrun simctl pbpaste "$UDID" > "$OUT/pasted.txt" || true
 TMP="$(xcrun simctl get_app_container "$UDID" dev.openbean.privacy.ios data)/tmp"
 cp "$TMP/probe-menu.txt" "$OUT/menu-tree.txt" || true
+cp "$TMP"/probe-guard.txt "$TMP"/probe-pasted-*.txt "$OUT/" || true
+cat "$OUT/gestures.tsv"
+for f in "$OUT"/probe-pasted-*.txt; do cmp "$f" "$TMP/probe-transcript.txt" && echo "$f equals the transcript"; done
 cp "$TMP/probe-transcript.txt" "$OUT/transcript.txt" || true
 cmp "$OUT/pasted.txt" "$OUT/transcript.txt" && echo "pasteboard equals the transcript"; wc -c "$OUT/pasted.txt" "$OUT/transcript.txt"
 exit $status

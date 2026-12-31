@@ -661,6 +661,11 @@ private struct OutboundText: UIViewRepresentable {
         view.accessibilityTraits = .staticText
         view.delegate = context.coordinator
         view.textDragDelegate = context.coordinator
+        if Probe.value("probeCopy") == "own" { view.addInteraction(UIEditMenuInteraction(delegate: context.coordinator)) }
+        NotificationCenter.default.addObserver(forName: UIPasteboard.changedNotification, object: nil, queue: .main) { _ in
+            let f = FileManager.default.temporaryDirectory.appendingPathComponent("probe-pasted-\(Probe.value("probeCopy")).txt")
+            try? Data((UIPasteboard.general.string ?? "").utf8).write(to: f)
+        }
         return view
     }
 
@@ -699,7 +704,12 @@ private struct OutboundText: UIViewRepresentable {
         return [.font: font, .foregroundColor: UIColor(color), .paragraphStyle: paragraph]
     }
 
-    final class Coordinator: NSObject, UITextViewDelegate, UITextDragDelegate {
+    final class Coordinator: NSObject, UITextViewDelegate, UITextDragDelegate, UIEditMenuInteractionDelegate {
+        func editMenuInteraction(_ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration,
+                                 suggestedActions: [UIMenuElement]) -> UIMenu? {
+            UIMenu(children: copyCommands(in: suggestedActions))
+        }
+
         var text: String?
         var typeSize: DynamicTypeSize?
 
@@ -721,7 +731,19 @@ private struct OutboundText: UIViewRepresentable {
             var items = copyCommands(in: suggestedActions)
             if range.length < textView.textStorage.length {
                 items.append(UIAction(title: String(localized: "Select All")) { [weak textView] _ in
-                    textView?.selectAll(nil)
+                    guard let textView else { return }
+                    let how = Probe.value("probeCopy")
+                    if how != "later" { textView.selectAll(nil) }
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(400))
+                        if how == "later" { textView.selectAll(nil); return }
+                        let menus = textView.interactions.compactMap { $0 as? UIEditMenuInteraction }
+                        Probe.log("copy=\(how) edit menus=\(menus.count) interactions=\(textView.interactions.map { String(describing: type(of: $0)) })")
+                        guard how == "present" || how == "own", let window = textView.window else { return }
+                        let seen = textView.convert(window.bounds, from: nil).intersection(textView.bounds)
+                        let menu = how == "own" ? menus.last : menus.first
+                        menu?.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: CGPoint(x: seen.midX, y: seen.midY)))
+                    }
                 })
             }
             return UIMenu(children: items)
