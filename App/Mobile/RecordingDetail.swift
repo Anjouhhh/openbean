@@ -75,8 +75,8 @@ struct RecordingDetail: View {
             .toolbar(.hidden, for: .tabBar)
             // 没保存的结果只在内存里，离开就丢：换成自己的返回键，先问一句
             .navigationBarBackButtonHidden(latest != nil)
-            .interactiveDismissDisabled(Probe.value("probeGuard") == "dismiss" && latest != nil)
-            .background(ProbeGuard(blocked: latest != nil).frame(width: 0, height: 0))
+            // 缩放转场自带右划、下划和捏合返回，藏掉返回键也拦不住
+            .background(ZoomDismissBlocker(blocked: latest != nil).frame(width: 0, height: 0))
             // VoiceOver 两指 Z 也是返回
             .accessibilityAction(.escape) { if latest == nil { dismiss() } else { confirmLeave = true } }
             .toolbar { toolbar(r) }
@@ -579,7 +579,6 @@ struct RecordingDetail: View {
             saved = MyAIDemo.savedResult(sentCharacterCount: Self.manualCloudTranscript(segs: segs, shown: shown).count)
         case .setup, .compose, .confirm, .sending, .error:
             try? await Task.sleep(for: .milliseconds(600)) // 等页面推进来再弹
-            Probe.requestedAt = Date()
             sheet = state == .setup ? .service : .compose
         case .leave:
             latest = MyAIDemo.savedResult(sentCharacterCount: Self.manualCloudTranscript(segs: segs, shown: shown).count)
@@ -653,6 +652,62 @@ private struct PlaybackFollower: View {
                 }
             }
             .accessibilityHidden(true)
+    }
+}
+
+// MARK: - 结果没保存时关掉缩放返回手势
+
+/// 看不见的子控制器：`blocked` 时摘下所在页面的 `preferredTransition`，解除后装回去。
+/// 页面本来就没有转场时（从搜索进来）什么都不做
+private struct ZoomDismissBlocker: UIViewControllerRepresentable {
+    let blocked: Bool
+
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+
+    func updateUIViewController(_ controller: Controller, context: Context) {
+        controller.blocked = blocked
+        // 当场生效，结果一到手势就关掉；SwiftUI 把转场装回来时，下次更新也会再摘掉
+        controller.apply()
+    }
+
+    final class Controller: UIViewController {
+        var blocked = false
+        private var kept: UIViewController.Transition?
+
+        override func loadView() {
+            view = UIView()
+            view.backgroundColor = .clear
+            view.isUserInteractionEnabled = false
+            view.accessibilityElementsHidden = true
+        }
+
+        // 第一次更新时可能还没挂进页面，挂上和出现时各补一次
+        override func didMove(toParent parent: UIViewController?) {
+            super.didMove(toParent: parent)
+            apply()
+        }
+
+        override func viewIsAppearing(_ animated: Bool) {
+            super.viewIsAppearing(animated)
+            apply()
+        }
+
+        func apply() {
+            // 页面是导航控制器的直接子控制器
+            guard let navigation = navigationController else { return }
+            var page: UIViewController = self
+            while let up = page.parent, up !== navigation { page = up }
+            // 已经在退出的页面不再改，免得转场中途换掉（保存并离开）
+            guard page.parent === navigation, navigation.viewControllers.contains(page) else { return }
+            if blocked {
+                guard let transition = page.preferredTransition else { return }
+                kept = transition
+                page.preferredTransition = nil
+            } else if let transition = kept {
+                if page.preferredTransition == nil { page.preferredTransition = transition }
+                kept = nil
+            }
+        }
     }
 }
 
