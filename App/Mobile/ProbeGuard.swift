@@ -29,13 +29,23 @@ struct ProbeGuard: UIViewControllerRepresentable {
 
     func makeCoordinator() -> Watcher { Watcher() }
     func makeUIViewController(context: Context) -> UIViewController {
-        let controller = UIViewController()
+        let controller = PopLogger()
         controller.view.isUserInteractionEnabled = false
         return controller
     }
 
     func updateUIViewController(_ controller: UIViewController, context: Context) {
         context.coordinator.watch(controller, unsaved: unsaved)
+    }
+
+    /// Logs whether the page has its zoom transition at the moment it starts to leave.
+    final class PopLogger: UIViewController {
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            var page: UIViewController = self
+            while let up = page.parent, !(up is UINavigationController) { page = up }
+            Probe.log("POP transition=\(page.preferredTransition != nil) animated=\(animated)")
+        }
     }
 
     @MainActor

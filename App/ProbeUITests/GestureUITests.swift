@@ -75,18 +75,33 @@ final class GestureUITests: XCTestCase {
     func testHLeaveFromCardBothWays() {
         let run = Run(name: "H")
         let app = start(run)
-        let choices = [("save-and-leave", ["保存并离开", "覆盖已保存结果并离开"]), ("leave-without-saving", ["不保存，直接离开"])]
+        let save = ["保存并离开", "覆盖已保存结果并离开"]
+        let choices = [("save-and-leave", save), ("leave-without-saving", ["不保存，直接离开"]), ("saved-then-back", []),
+                       ("leave-without-saving-2", ["不保存，直接离开"]), ("save-and-leave-2", save)]
         for (name, titles) in choices {
             if !segment(app).exists { open(run, app) }
+            if titles.isEmpty { // the normal way out, to compare the animation with
+                let onPage = app.buttons["保存到此录音"].exists ? app.buttons["保存到此录音"] : app.buttons["覆盖已保存结果"]
+                onPage.firstMatch.tap(); sleep(3)
+            }
             app.navigationBars.buttons["返回"].firstMatch.tap()
-            let button = app.buttons.matching(NSPredicate(format: "label IN %@", titles)).firstMatch
-            if button.waitForExistence(timeout: 5) { sleep(1); button.tap() }
-            sleep(2)
+            if !titles.isEmpty {
+                let button = app.buttons.matching(NSPredicate(format: "label IN %@", titles)).firstMatch
+                if button.waitForExistence(timeout: 5) { sleep(1); button.tap() }
+            }
+            sleep(3)
             let left = !segment(app).exists
-            row(run, app, name, left ? "LEFT" : "stayed", stamp(Date()))
+            let pop = lastPop()
+            row(run, app, name, left ? "LEFT" : "stayed", stamp(Date()) + " " + pop)
             shot("list-after-\(name)")
             XCTAssertTrue(left, "H \(name): did not leave")
+            XCTAssertTrue(pop.contains("transition=true"), "H \(name): left without the zoom transition: \(pop)")
         }
+    }
+
+    private func lastPop() -> String {
+        let log = (try? String(contentsOf: out.appendingPathComponent("probe-guard.txt"), encoding: .utf8)) ?? ""
+        return log.split(separator: "\n").last { $0.contains(" POP ") }.map(String.init) ?? "no pop"
     }
 
     // MARK: - steps
