@@ -97,15 +97,11 @@ final class SpeakerIdentity {
         }
     }
 
-    /// App 启动、开关打开、模型下好之后
+    /// App 启动、开关打开之后
     func start() {
         guard (enabled || diarizeEnabled), !Flavor.isFake else { return }
-        if !modelReady {
-            Task { [weak self] in
-                guard let self, let models = self.models else { return }
-                await models.downloadSpeaker(wifiOnly: self.library?.settings.modelWifiOnly ?? false)
-                if self.modelReady && self.enabled { self.startBackfill() }
-            }
+        guard modelReady else {
+            Log.write("认出我的声音：内置声纹模型缺失")
             return
         }
         if enabled { startBackfill() }
@@ -167,10 +163,10 @@ final class SpeakerIdentity {
         guard !diarizing.contains(id), let library,
               let r = library.recordings.first(where: { $0.id == id }),
               r.transcribed, !r.audioRemoved, !Flavor.isFake else { return }
-        if !modelReady {
-            await models?.downloadSpeaker(wifiOnly: library.settings.modelWifiOnly)
+        guard modelReady else {
+            Log.write("多说话人分离：内置声纹模型缺失")
+            return
         }
-        guard modelReady else { return }
         let audio = library.audioURL(id)
         guard FileManager.default.fileExists(atPath: audio.path) else { return }
         let segs = library.transcript(id)
@@ -348,13 +344,7 @@ final class SpeakerIdentity {
 
     var status: Status {
         guard enabled || diarizeEnabled else { return .off }
-        if !modelReady {
-            switch models?.speaker {
-            case let .downloading(p)?: return .downloadingModel(p)
-            case let .failed(e)?: return .modelFailed(e)
-            default: return .needsModel
-            }
-        }
+        if !modelReady { return .needsModel }
         guard enabled else { return .off }
         guard let v = voiceprint, v.isReady, let since = v.confirmedAt else {
             let p = voiceprint?.pending ?? []

@@ -57,14 +57,15 @@ enum DemoData {
         let notes = AppPaths.support.appendingPathComponent("Notes")
         if !empty { try? FileManager.default.createDirectory(at: notes, withIntermediateDirectories: true) }
         let values: [String: Any] = [
-            "onboardingDone": !empty, "typeIntoApp": true, "polishEnabled": !empty,
-            "polishEndpoint": "http://127.0.0.1:8092", "polishModel": "qwen3-8b",
+            "onboardingDone": !empty, "typeIntoApp": true, "polishEnabled": false,
+            "polishEndpoint": "", "polishModel": "local",
+            "localASRModel": LocalASRModel.senseVoice.rawValue,
             "summarizeRecordings": !empty, "notesEnabled": !empty, "notesFolder": empty ? "" : notes.path,
             "autoSync": true, "autoTranscribe": true, "buttonDictates": true, "readySound": true, "keepHistory": true,
             "paragraphGap": 2.5, "sentencePause": 0.8,
-            "deleteDictationAudio": true, "diaryFolder": "",
+            "deleteDictationAudio": Settings.deleteDictationAudioDefault, "diaryFolder": "",
             ModeKeys.heartMode: !empty, ModeKeys.heartIntroSeen: !empty,
-            ModeKeys.heartRecordingNotes: false, ModeKeys.heartDeleteFromRecorder: true,
+            ModeKeys.heartRecordingNotes: false, ModeKeys.heartDeleteFromRecorder: ModeDefaults.heartDeleteFromRecorderDefault,
             ModeKeys.heartAudioRetention: AudioRetention.default.rawValue, ModeKeys.heartAgentTranscripts: false,
         ]
         for (k, v) in values { d.set(v, forKey: k) }

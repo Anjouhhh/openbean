@@ -10,6 +10,7 @@ struct WordListView: View {
     @State private var editing: GlossaryFile.EditTarget?
     @State private var query = ""
     @State private var saved = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var entries: [(index: Int, entry: GlossaryCorrector.Entry)] {
         file.entries.filter { e in
@@ -19,57 +20,83 @@ struct WordListView: View {
     }
 
     var body: some View {
-        List {
-            Section {
-                ForEach(entries, id: \.index) { item in
-                    Button { editing = .line(item.index) } label: { WordRow(entry: item.entry) }
-                        .buttonStyle(.plain)
-                        .swipeActions {
-                            Button("Delete", systemImage: "trash", role: .destructive) { remove(item.index) }
-                        }
-                }
-            } header: {
-                if !file.entries.isEmpty { Text("\(file.entries.count) terms") }
-            } footer: {
-                Text("Names, product names and jargon. OpenBean changes same-sounding words in transcripts to these, without an LLM; in long transcripts only terms of three or more characters are fixed by sound. For a word it keeps mishearing, add what it hears, for example Claude Code heard as “cloud code”. Summaries also get the list.")
-            }
-            if saved {
-                Section {
-                    Label("Saved. Existing transcripts are being updated in the background.", systemImage: "checkmark.circle")
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-        .overlay {
-            if file.entries.isEmpty {
-                ContentUnavailableView {
-                    Label("No terms yet", systemImage: "character.book.closed")
-                } description: {
-                    Text("Add names and words that transcripts get wrong.")
-                } actions: {
-                    Button("Add a term") { editing = .new }
-                }
-            } else if entries.isEmpty {
-                ContentUnavailableView.search(text: query)
-            }
-        }
-        .searchable(text: $query)
+        // 用 List：保留左滑删除和下拉搜索
+        List { words }
+        .scrollContentBackground(.hidden)
+        .background(BeanTheme.canvas.ignoresSafeArea())
+        .tint(BeanTheme.accent)
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .automatic))
         .navigationTitle("Personal word list")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Add", systemImage: "plus") { editing = .new }
-            }
-        }
-        .sheet(item: $editing) { target in
-            WordEditor(entry: target.index.map { file.entry(at: $0) } ?? GlossaryCorrector.Entry(term: ""),
-                       isNew: target.index == nil,
-                       taken: Set(file.entries.filter { $0.index != target.index }.map { $0.entry.term.lowercased() })) { entry in
-                if let i = target.index { file.replace(i, with: entry) } else { file.append(entry) }
-                save()
-            }
-        }
+        .toolbar(removing: .title)
+        .safeAreaInset(edge: .bottom) { addBar }
+        .sheet(item: $editing) { target in editor(target) }
         .onAppear { file = GlossaryFile.load() }
+    }
+
+    /// 放在分组页眉里：做成 List 的一行会被行的圆角裁掉左上角和左下角的字
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Personal word list")
+                .font(BeanTheme.title)
+                .foregroundStyle(BeanTheme.ink)
+                .accessibilityAddTraits(.isHeader)
+            Text("Add names and words that transcripts keep getting wrong. Earlier recordings are corrected too.")
+                .font(BeanTheme.note)
+                .foregroundStyle(BeanTheme.inkSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .textCase(nil)
+        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 20, trailing: 0))
+    }
+
+    private var words: some View {
+        Section {
+            ForEach(entries, id: \.index) { item in
+                Button { editing = .line(item.index) } label: { WordRow(entry: item.entry) }
+                    .buttonStyle(.plain)
+                    .swipeActions {
+                        Button("Delete", systemImage: "trash", role: .destructive) { remove(item.index) }
+                    }
+            }
+            if file.entries.isEmpty {
+                placeholderRow("No terms yet")
+            } else if entries.isEmpty {
+                placeholderRow("No matching terms")
+            }
+        } header: {
+            heading
+        } footer: {
+            if saved {
+                Text("Saved. Existing transcripts are being updated in the background.")
+            }
+        }
+        .listRowBackground(BeanTheme.surface)
+    }
+
+    private func placeholderRow(_ text: LocalizedStringKey) -> some View {
+        Text(text)
+            .font(BeanTheme.body)
+            .foregroundStyle(BeanTheme.inkTertiary)
+            .frame(minHeight: 44)
+    }
+
+    private var addBar: some View {
+        Button("Add a word") { editing = .new }
+            .buttonStyle(.beanPrimary)
+            .padding(.horizontal, BeanTheme.pageMargin)
+            .padding(.vertical, 8)
+            .background(BeanTheme.canvas)
+    }
+
+    private func editor(_ target: GlossaryFile.EditTarget) -> some View {
+        WordEditor(entry: target.index.map { file.entry(at: $0) } ?? GlossaryCorrector.Entry(term: ""),
+                   isNew: target.index == nil,
+                   taken: Set(file.entries.filter { $0.index != target.index }.map { $0.entry.term.lowercased() }),
+                   delete: { if let i = target.index { remove(i) } }) { entry in
+            if let i = target.index { file.replace(i, with: entry) } else { file.append(entry) }
+            save()
+        }
     }
 
     private func remove(_ i: Int) {
@@ -81,22 +108,41 @@ struct WordListView: View {
         file.save()
         // 共用的回填：词表变了就重新应用到已有的转写（列表、搜索、导出跟着更新）
         MobileModel.shared.glossaryBackfill.check(force: false)
-        withAnimation { saved = true }
+        if reduceMotion {
+            saved = true
+        } else {
+            withAnimation { saved = true }
+        }
     }
 }
 
 struct WordRow: View {
     let entry: GlossaryCorrector.Entry
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(entry.term).font(.body.weight(.medium))
-            if !entry.aliases.isEmpty {
-                Text("Heard as: \(entry.aliases.joined(separator: ", "))")
-                    .font(.subheadline).foregroundStyle(.secondary)
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: entry.term)
+                    .font(BeanTheme.body.weight(.medium))
+                    .foregroundStyle(BeanTheme.ink)
+                Text(verbatim: heard)
+                    .font(BeanTheme.footnote)
+                    .foregroundStyle(BeanTheme.inkTertiary)
             }
+            Spacer(minLength: 8)
+            Image(systemName: "chevron.right")
+                .font(BeanTheme.footnote.weight(.semibold))
+                .foregroundStyle(BeanTheme.inkTertiary)
+                .accessibilityHidden(true)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(minHeight: 50)
         .contentShape(.rect)
+    }
+
+    private var heard: String {
+        guard !entry.aliases.isEmpty else { return String(localized: "No usual mishearings") }
+        let separator = Locale.current.language.languageCode?.identifier == "zh" ? "、" : ", "
+        return String(localized: "Heard as: \(entry.aliases.joined(separator: separator))")
     }
 }
 
@@ -106,17 +152,21 @@ struct WordEditor: View {
     @State var aliases: [String]
     let isNew: Bool
     let taken: Set<String>
+    let delete: () -> Void
     let done: (GlossaryCorrector.Entry) -> Void
     @State private var newAlias = ""
+    @State private var confirmDelete = false
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focus: Field?
     enum Field { case term, alias }
 
-    init(entry: GlossaryCorrector.Entry, isNew: Bool, taken: Set<String>, done: @escaping (GlossaryCorrector.Entry) -> Void) {
+    init(entry: GlossaryCorrector.Entry, isNew: Bool, taken: Set<String>, delete: @escaping () -> Void,
+         done: @escaping (GlossaryCorrector.Entry) -> Void) {
         _term = State(initialValue: entry.term)
         _aliases = State(initialValue: entry.aliases)
         self.isNew = isNew
         self.taken = taken
+        self.delete = delete
         self.done = done
     }
 
@@ -131,39 +181,13 @@ struct WordEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    TextField("Term", text: $term, prompt: Text("For example: OpenBean"))
-                        .focused($focus, equals: .term)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
-                } header: {
-                    Text("Term")
-                } footer: {
-                    if let problem { Text(problem).foregroundStyle(.red) }
-                }
-                Section {
-                    ForEach(aliases.indices, id: \.self) { i in
-                        TextField("Heard as", text: $aliases[i])
-                            .autocorrectionDisabled()
-                            .textInputAutocapitalization(.never)
-                    }
-                    .onDelete { aliases.remove(atOffsets: $0) }
-                    HStack {
-                        TextField("Add what it hears", text: $newAlias)
-                            .focused($focus, equals: .alias)
-                            .autocorrectionDisabled()
-                            .textInputAutocapitalization(.never)
-                            .onSubmit(addAlias)
-                        Button("Add", systemImage: "plus.circle.fill", action: addAlias)
-                            .labelStyle(.iconOnly)
-                            .disabled(GlossaryFile.clean(newAlias).count < 2)
-                    }
-                } header: {
-                    Text("Misheard as")
-                } footer: {
-                    Text("Optional. Whenever a transcript has one of these, it becomes the term. Chinese must match exactly; English ignores case, spaces and hyphens.")
-                }
+                termSection
+                aliasSection
+                if !isNew { deleteSection }
             }
+            .scrollContentBackground(.hidden)
+            .background(BeanTheme.canvas.ignoresSafeArea())
+            .tint(BeanTheme.accent)
             .navigationTitle(isNew ? "New term" : "Edit term")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -171,17 +195,70 @@ struct WordEditor: View {
                     Button("Cancel", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", role: .confirm) {
-                        addAlias()
-                        let a = aliases.map(GlossaryFile.clean).filter { $0.count >= 2 }
-                        done(GlossaryCorrector.Entry(term: cleanTerm, aliases: a))
-                        dismiss()
-                    }
-                    .disabled(cleanTerm.isEmpty || problem != nil)
+                    Button("Save", role: .confirm) { commit() }
+                        .disabled(cleanTerm.isEmpty || problem != nil)
                 }
             }
             .onAppear { if isNew { focus = .term } }
         }
+    }
+
+    private var termSection: some View {
+        Section {
+            TextField("Term", text: $term, prompt: Text("For example: OpenBean"))
+                .focused($focus, equals: .term)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+        } header: {
+            Text("Term")
+        } footer: {
+            if let problem { Text(problem).foregroundStyle(BeanTheme.signalText) }
+        }
+    }
+
+    private var aliasSection: some View {
+        Section {
+            ForEach(aliases.indices, id: \.self) { i in
+                TextField("Heard as", text: $aliases[i])
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+            }
+            .onDelete { aliases.remove(atOffsets: $0) }
+            HStack {
+                TextField("Add what it hears", text: $newAlias)
+                    .focused($focus, equals: .alias)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .onSubmit(addAlias)
+                Button("Add", systemImage: "plus.circle.fill", action: addAlias)
+                    .labelStyle(.iconOnly)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .disabled(GlossaryFile.clean(newAlias).count < 2)
+            }
+        } header: {
+            Text("Misheard as")
+        } footer: {
+            Text("Optional. Whenever a transcript has one of these, it becomes the term. Chinese must match exactly; English ignores case, spaces and hyphens.")
+        }
+    }
+
+    private var deleteSection: some View {
+        Section {
+            Button("Delete this term", role: .destructive) { confirmDelete = true }
+                .confirmationDialog("Delete this term?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                    Button("Delete", role: .destructive) {
+                        delete()
+                        dismiss()
+                    }
+                }
+        }
+    }
+
+    private func commit() {
+        addAlias()
+        let a = aliases.map(GlossaryFile.clean).filter { $0.count >= 2 }
+        done(GlossaryCorrector.Entry(term: cleanTerm, aliases: a))
+        dismiss()
     }
 
     private func addAlias() {

@@ -6,7 +6,7 @@ import XCTest
 final class SyncRunTests: XCTestCase {
     private typealias P = SyncRun.StepProgress
 
-    private func makeRun(_ ids: [UInt32] = [1, 2, 3], options: SyncRun.Options = .init()) -> SyncRun {
+    private func makeRun(_ ids: [UInt32] = [1, 2, 3], options: SyncRun.Options = .init(deletesFromRecorder: true)) -> SyncRun {
         SyncRun(ids: ids, options: options, now: Date(timeIntervalSince1970: 0))
     }
 
@@ -152,7 +152,7 @@ final class SyncRunTests: XCTestCase {
     }
 
     func testTranscriptionOffSkipsDiary() {
-        var r = makeRun([1], options: .init(autoTranscribe: false))
+        var r = makeRun([1], options: .init(autoTranscribe: false, deletesFromRecorder: true))
         r.recordDownloaded(1)
         r.downloadEnded()
         XCTAssertEqual(r.progress(.transcribe).note, .settingOff)

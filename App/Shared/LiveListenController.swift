@@ -169,7 +169,11 @@ final class LiveListenController {
         }
 
         guard let session = device.session, device.isReady else {
+            #if os(iOS)
+            status = .unavailable(String(localized: "Connect to your recorder to preview live captions."))
+            #else
             status = .unavailable(String(localized: "Connect to your bean to preview live captions."))
+            #endif
             return
         }
 
@@ -214,7 +218,7 @@ final class LiveListenController {
                 Task { @MainActor in await builtTranscriber.finish() }
             }
             if case VoiceError.missingModel = error {
-                status = .unavailable(String(localized: "Download the on-device speech model in Settings → Intelligence to use live captions."))
+                status = .unavailable(String(localized: "Bundled speech model is missing from this build."))
             } else {
                 status = .unavailable(String(localized: "Couldn't start live stream: \(error.localizedDescription)"))
             }
@@ -401,9 +405,14 @@ final class LiveListenController {
     }
 
     private func startDemoStream() {
+        #if os(iOS)
+        let secondLine = "Right, and if someone takes the recorder out before lunch, it just records silently."
+        #else
+        let secondLine = "Right, and if someone takes the bean out before lunch, it just records silently."
+        #endif
         let lines = [
             "We should move the onboarding checklist right into the first sync.",
-            "Right, and if someone takes the bean out before lunch, it just records silently.",
+            secondLine,
             "Let's double-check whether the Pearl White ceramic finish shows up clearly in the card.",
             "Action item: ship the Live Activity glance by Friday afternoon."
         ]

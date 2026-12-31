@@ -70,6 +70,10 @@ public final class LiveTranscriber {
             guard let loc = await SpeechTranscriber.supportedLocale(equivalentTo: locale) else {
                 throw LinkError.missing("SpeechTranscriber 不支持 \(locale.identifier)")
             }
+            let installed = await SpeechTranscriber.installedLocales.contains { $0.identifier == loc.identifier }
+            guard installed else {
+                throw LinkError.missing("SpeechTranscriber 未安装本地语言包 \(loc.identifier)")
+            }
             // fastResults：牺牲一点准确率换响应速度；不开时识别器每约 11.5 秒音频才处理一批
             module = SpeechTranscriber(locale: loc, transcriptionOptions: [],
                                        reportingOptions: engine == .speech ? [.volatileResults, .fastResults] : [.volatileResults],
@@ -78,15 +82,13 @@ public final class LiveTranscriber {
             guard let loc = await DictationTranscriber.supportedLocale(equivalentTo: locale) else {
                 throw LinkError.missing("DictationTranscriber 不支持 \(locale.identifier)")
             }
+            let installed = await DictationTranscriber.installedLocales.contains { $0.identifier == loc.identifier }
+            guard installed else {
+                throw LinkError.missing("DictationTranscriber 未安装本地语言包 \(loc.identifier)")
+            }
             module = DictationTranscriber(locale: loc, contentHints: [], transcriptionOptions: [.punctuation],
                                           reportingOptions: [.volatileResults, .frequentFinalization],
                                           attributeOptions: [.audioTimeRange])
-        }
-        if let req = try await AssetInventory.assetInstallationRequest(supporting: [module]) {
-            log("下载 \(locale.identifier) 识别模型（只需一次）…")
-            let t0 = Date()
-            try await req.downloadAndInstall()
-            log(String(format: "  模型已装好，用时 %.0f 秒", Date().timeIntervalSince(t0)))
         }
         guard let fmt = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [module]) else {
             throw LinkError.missing("识别器音频格式")

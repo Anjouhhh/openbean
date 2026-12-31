@@ -1,8 +1,17 @@
-# Manual GitHub Actions build for OpenBean Private (unsigned iPhone IPA).
+# Manual GitHub Actions build for OpenBean Private (unsigned iPhone IPA & simulator UI screenshots).
 # Works in private repositories and public forks with no secrets or signing credentials.
 name: Build OpenBean Private for iPhone
 "on":
   workflow_dispatch:
+    inputs:
+      ipa:
+        description: Build and verify unsigned OpenBean-Private.ipa
+        type: boolean
+        default: true
+      screens:
+        description: Build for iOS Simulator and capture UI screenshots
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -15,22 +24,17 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Checkout pinned upstream OpenBean
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: imraywang/openbean
-          ref: e75ec6ad892033388384e199fefda9be662174bf
-          path: upstream-openbean
-          fetch-depth: 1
-          persist-credentials: false
-
-      - name: Apply guard and Privacy patches
-        run: bash Privacy/prepare-project.sh --upstream "$GITHUB_WORKSPACE/upstream-openbean"
+      - name: Run manual cloud tests
+        run: |
+          set -euo pipefail
+          swiftc App/Mobile/ManualCloud.swift Privacy/CloudTests.swift -o "$RUNNER_TEMP/cloud-tests"
+          "$RUNNER_TEMP/cloud-tests"
 
       - name: Run OpenBeanKit and OpenBeanLibrary tests
-        run: bash Privacy/run-unit-tests.sh "$GITHUB_WORKSPACE/upstream-openbean" "$RUNNER_TEMP/unit-tests"
+        run: bash Privacy/run-unit-tests.sh "$RUNNER_TEMP/unit-tests"
 
   iphone:
+    if: ${{ inputs.ipa }}
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -39,34 +43,19 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Checkout pinned upstream OpenBean
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Cache pinned dependencies and models
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          repository: imraywang/openbean
-          ref: e75ec6ad892033388384e199fefda9be662174bf
-          path: upstream-openbean
-          fetch-depth: 1
-          persist-credentials: false
-
-      - name: Apply guard and Privacy patches
-        run: |
-          set -euo pipefail
-          bash "$GITHUB_WORKSPACE/Privacy/prepare-project.sh" \
-            --repo-root "$GITHUB_WORKSPACE" \
-            --upstream "$GITHUB_WORKSPACE/upstream-openbean"
-
-      - name: Run manual cloud tests
-        run: |
-          set -euo pipefail
-          cd "$GITHUB_WORKSPACE/upstream-openbean"
-          swiftc App/Mobile/ManualCloud.swift "$GITHUB_WORKSPACE/Privacy/CloudTests.swift" -o "$RUNNER_TEMP/cloud-tests"
-          "$RUNNER_TEMP/cloud-tests"
+          path: |
+            ${{ runner.temp }}/deps-cache
+            App/Models
+          key: openbean-deps-${{ hashFiles('Privacy/pins.env') }}
 
       - name: Fetch and verify pinned dependencies and models
         run: |
           set -euo pipefail
-          bash "$GITHUB_WORKSPACE/Privacy/fetch-deps.sh" \
-            --root "$GITHUB_WORKSPACE/upstream-openbean" \
+          bash Privacy/fetch-deps.sh \
+            --cache-dir "$RUNNER_TEMP/deps-cache" \
             --xcodegen-dir "$RUNNER_TEMP/xcodegen"
 
       - name: Generate Xcode project and verify plists
@@ -75,16 +64,11 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
           "$RUNNER_TEMP/xcodegen/xcodegen/bin/xcodegen" --version
-          bash "$GITHUB_WORKSPACE/Privacy/prepare-project.sh" \
-            --repo-root "$GITHUB_WORKSPACE" \
-            --upstream "$GITHUB_WORKSPACE/upstream-openbean" \
-            --xcodegen "$RUNNER_TEMP/xcodegen/xcodegen/bin/xcodegen" \
-            --generate-only
+          bash Privacy/generate-project.sh "$RUNNER_TEMP/xcodegen/xcodegen/bin/xcodegen"
 
       - name: Build unsigned device IPA
         run: |
           set -euo pipefail
-          cd "$GITHUB_WORKSPACE/upstream-openbean"
           xcodebuild -project App/OpenBean.xcodeproj -scheme OpenBeanMobile \
             -configuration Release -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/build" \
@@ -102,10 +86,10 @@ jobs:
       - name: Verify OpenBean-Private.ipa
         run: |
           set -euo pipefail
-          bash "$GITHUB_WORKSPACE/Privacy/verify-ipa.sh" "$GITHUB_WORKSPACE/OpenBean-Private.ipa"
-          mkdir "$RUNNER_TEMP/dist"
+          bash Privacy/verify-ipa.sh "$GITHUB_WORKSPACE/OpenBean-Private.ipa"
+          mkdir -p "$RUNNER_TEMP/dist"
           mv "$GITHUB_WORKSPACE/OpenBean-Private.ipa" "$RUNNER_TEMP/dist/"
-          cp upstream-openbean/LICENSE upstream-openbean/NOTICE Privacy/README.md "$RUNNER_TEMP/dist/"
+          cp LICENSE NOTICE Privacy/README.md "$RUNNER_TEMP/dist/"
 
       - name: Upload OpenBean-Private.ipa
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -114,3 +98,281 @@ jobs:
           path: ${{ runner.temp }}/dist/
           if-no-files-found: error
           retention-days: 7
+
+  screens:
+    if: ${{ inputs.screens }}
+    runs-on: macos-26
+    timeout-minutes: 280
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Cache pinned dependencies and models
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ runner.temp }}/deps-cache
+            App/Models
+          key: openbean-deps-${{ hashFiles('Privacy/pins.env') }}
+
+      - name: Fetch and verify pinned dependencies and models
+        run: |
+          set -euo pipefail
+          bash Privacy/fetch-deps.sh \
+            --cache-dir "$RUNNER_TEMP/deps-cache" \
+            --xcodegen-dir "$RUNNER_TEMP/xcodegen"
+
+      - name: Generate Xcode project and verify plists
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-version
+          "$RUNNER_TEMP/xcodegen/xcodegen/bin/xcodegen" --version
+          bash Privacy/generate-project.sh "$RUNNER_TEMP/xcodegen/xcodegen/bin/xcodegen"
+
+      - name: Build for iOS Simulator
+        id: build-sim
+        timeout-minutes: 30
+        run: |
+          set -euo pipefail
+          # Both sherpa-onnx.xcframework and onnxruntime.xcframework include
+          # ios-arm64_x86_64-simulator (arm64, x86_64). Build only the host simulator arch
+          # after verifying both xcframeworks provide it.
+          SIM_ARCH="$(uname -m)"
+          python3 - "$SIM_ARCH" <<'PY'
+          import plistlib, sys
+          arch = sys.argv[1]
+          for fw in (
+              "Vendor/sherpa-onnx-ios/sherpa-onnx.xcframework/Info.plist",
+              "Vendor/sherpa-onnx-ios/onnxruntime.xcframework/Info.plist",
+          ):
+              with open(fw, "rb") as f:
+                  pl = plistlib.load(f)
+              sim_archs = set()
+              for lib in pl.get("AvailableLibraries", []):
+                  if lib.get("SupportedPlatform") == "ios" and lib.get("SupportedPlatformVariant") == "simulator":
+                      sim_archs.update(lib.get("SupportedArchitectures", []))
+              assert arch in sim_archs, f"{fw} simulator slice lacks {arch} (has {sorted(sim_archs)})"
+              print(f"[ok] {fw}: simulator archs={sorted(sim_archs)}, building {arch}")
+          PY
+          xcodebuild -project App/OpenBean.xcodeproj -scheme OpenBeanMobile \
+            -configuration Release -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/sim-build" \
+            ARCHS="$SIM_ARCH" \
+            CODE_SIGN_STYLE=Manual CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM="" build
+          app="$RUNNER_TEMP/sim-build/Build/Products/Release-iphonesimulator/OpenBean.app"
+          test -x "$app/OpenBean"
+
+      - name: Check that every shown string has a Chinese translation
+        id: check-strings
+        if: ${{ !cancelled() && steps.build-sim.outcome == 'success' }}
+        timeout-minutes: 5
+        run: python3 Privacy/check-strings.py "$RUNNER_TEMP/sim-build"
+
+      - name: Capture UI screenshots (preview, 402x874)
+        id: shots-preview
+        if: ${{ !cancelled() && steps.build-sim.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 30
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ui-shots-preview"
+          bash Privacy/ui-shots.sh --batch preview \
+            "$RUNNER_TEMP/sim-build/Build/Products/Release-iphonesimulator/OpenBean.app" \
+            "$RUNNER_TEMP/ui-shots-preview"
+
+      - name: Upload UI screenshots (preview, 402x874)
+        id: upload-preview
+        if: ${{ always() && steps.build-sim.outcome == 'success' && steps.shots-preview.outcome != 'skipped' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: OpenBean-Private-UI-Shots-preview
+          path: ${{ runner.temp }}/ui-shots-preview/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Capture UI screenshots (402x874 rest)
+        id: shots-402x874-rest
+        if: ${{ !cancelled() && steps.build-sim.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 55
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ui-shots-402x874-rest"
+          bash Privacy/ui-shots.sh --batch 402x874-rest \
+            "$RUNNER_TEMP/sim-build/Build/Products/Release-iphonesimulator/OpenBean.app" \
+            "$RUNNER_TEMP/ui-shots-402x874-rest"
+
+      - name: Upload UI screenshots (402x874 rest)
+        id: upload-402x874-rest
+        if: ${{ always() && steps.build-sim.outcome == 'success' && steps.shots-402x874-rest.outcome != 'skipped' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: OpenBean-Private-UI-Shots-402x874-rest
+          path: ${{ runner.temp }}/ui-shots-402x874-rest/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Capture UI screenshots (375x667)
+        id: shots-375x667
+        if: ${{ !cancelled() && steps.build-sim.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 60
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ui-shots-375x667"
+          bash Privacy/ui-shots.sh --batch 375x667 \
+            "$RUNNER_TEMP/sim-build/Build/Products/Release-iphonesimulator/OpenBean.app" \
+            "$RUNNER_TEMP/ui-shots-375x667"
+
+      - name: Upload UI screenshots (375x667)
+        id: upload-375x667
+        if: ${{ always() && steps.build-sim.outcome == 'success' && steps.shots-375x667.outcome != 'skipped' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: OpenBean-Private-UI-Shots-375x667
+          path: ${{ runner.temp }}/ui-shots-375x667/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Capture UI screenshots (440x956)
+        id: shots-440x956
+        if: ${{ !cancelled() && steps.build-sim.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 60
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ui-shots-440x956"
+          bash Privacy/ui-shots.sh --batch 440x956 \
+            "$RUNNER_TEMP/sim-build/Build/Products/Release-iphonesimulator/OpenBean.app" \
+            "$RUNNER_TEMP/ui-shots-440x956"
+
+      - name: Upload UI screenshots (440x956)
+        id: upload-440x956
+        if: ${{ always() && steps.build-sim.outcome == 'success' && steps.shots-440x956.outcome != 'skipped' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: OpenBean-Private-UI-Shots-440x956
+          path: ${{ runner.temp }}/ui-shots-440x956/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Verify screenshot batches and zh-Hans check
+        if: ${{ !cancelled() && steps.build-sim.outcome == 'success' }}
+        timeout-minutes: 5
+        env:
+          OUTCOME_CHECK_STRINGS: ${{ steps.check-strings.outcome }}
+          OUTCOME_PREVIEW: ${{ steps.shots-preview.outcome }}
+          OUTCOME_UPLOAD_PREVIEW: ${{ steps.upload-preview.outcome }}
+          OUTCOME_402_REST: ${{ steps.shots-402x874-rest.outcome }}
+          OUTCOME_UPLOAD_402_REST: ${{ steps.upload-402x874-rest.outcome }}
+          OUTCOME_375: ${{ steps.shots-375x667.outcome }}
+          OUTCOME_UPLOAD_375: ${{ steps.upload-375x667.outcome }}
+          OUTCOME_440: ${{ steps.shots-440x956.outcome }}
+          OUTCOME_UPLOAD_440: ${{ steps.upload-440x956.outcome }}
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP" <<'PY'
+          import os, subprocess, sys
+
+          runner_temp = sys.argv[1]
+
+          def list_plan(batch=None):
+              cmd = ["bash", "Privacy/ui-shots.sh", "--list"]
+              if batch is not None:
+                  cmd.extend(["--batch", batch])
+              res = subprocess.run(cmd, check=True, capture_output=True, text=True)
+              rows = []
+              for line in res.stdout.splitlines():
+                  if not line.strip() or line.startswith("FILE\t") or line.startswith("Total planned screenshots"):
+                      continue
+                  rows.append(line.split("\t")[0])
+              return rows
+
+          def is_valid_png(path):
+              if not os.path.isfile(path) or os.path.getsize(path) < 64:
+                  return False
+              with open(path, "rb") as f:
+                  return f.read(8) == b"\x89PNG\r\n\x1a\n"
+
+          batches = [
+              ("preview", "OpenBean-Private-UI-Shots-preview", "ui-shots-preview", "OUTCOME_PREVIEW", "OUTCOME_UPLOAD_PREVIEW"),
+              ("402x874-rest", "OpenBean-Private-UI-Shots-402x874-rest", "ui-shots-402x874-rest", "OUTCOME_402_REST", "OUTCOME_UPLOAD_402_REST"),
+              ("375x667", "OpenBean-Private-UI-Shots-375x667", "ui-shots-375x667", "OUTCOME_375", "OUTCOME_UPLOAD_375"),
+              ("440x956", "OpenBean-Private-UI-Shots-440x956", "ui-shots-440x956", "OUTCOME_440", "OUTCOME_UPLOAD_440"),
+          ]
+
+          full_expected = list_plan()
+          seen_planned = set()
+          failures = []
+          summary_lines = [
+              "### UI Screenshots & zh-Hans Check Summary",
+              "",
+              f"- Simplified Chinese string check: `{os.environ.get('OUTCOME_CHECK_STRINGS', 'unknown')}`",
+              "",
+              "| Batch | Artifact | Capture | Upload | Valid PNGs |",
+              "| --- | --- | --- | --- | --- |",
+          ]
+
+          if os.environ.get("OUTCOME_CHECK_STRINGS") != "success":
+              failures.append(f"zh-Hans string check outcome={os.environ.get('OUTCOME_CHECK_STRINGS', 'unknown')}")
+
+          total_valid = 0
+          for batch, artifact, subdir, cap_env, up_env in batches:
+              expected = list_plan(batch)
+              overlap = seen_planned.intersection(expected)
+              if overlap:
+                  failures.append(f"batch {batch} overlaps earlier batches: {sorted(overlap)[:5]}")
+              seen_planned.update(expected)
+
+              cap_outcome = os.environ.get(cap_env, "unknown")
+              up_outcome = os.environ.get(up_env, "unknown")
+              out_dir = os.path.join(runner_temp, subdir)
+              missing = [f for f in expected if not is_valid_png(os.path.join(out_dir, f))]
+              valid_count = len(expected) - len(missing)
+              total_valid += valid_count
+
+              summary_lines.append(
+                  f"| `{batch}` | `{artifact}` | `{cap_outcome}` | `{up_outcome}` | {valid_count}/{len(expected)} |"
+              )
+              print(f"[{batch}] capture={cap_outcome} upload={up_outcome} valid={valid_count}/{len(expected)}")
+              if not expected:
+                  failures.append(f"batch {batch} planned 0 screenshots")
+              if cap_outcome != "success":
+                  failures.append(f"batch {batch} capture outcome={cap_outcome}")
+              if up_outcome != "success":
+                  failures.append(f"batch {batch} upload outcome={up_outcome}")
+              if missing:
+                  sample = ", ".join(missing[:10])
+                  suffix = f" (+{len(missing) - 10} more)" if len(missing) > 10 else ""
+                  failures.append(f"batch {batch} missing/invalid {len(missing)}/{len(expected)} PNGs: {sample}{suffix}")
+
+          if seen_planned != set(full_expected) or len(seen_planned) != len(full_expected):
+              failures.append(f"batch plan union ({len(seen_planned)}) != full plan ({len(full_expected)})")
+
+          summary_lines.extend(["", f"Total valid PNGs: **{total_valid}/{len(full_expected)}**"])
+          summary_text = "\n".join(summary_lines) + "\n"
+          print("")
+          print(summary_text)
+          step_summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if step_summary:
+              with open(step_summary, "a", encoding="utf-8") as f:
+                  f.write(summary_text)
+
+          if failures:
+              print("Verification failed:", file=sys.stderr)
+              for msg in failures:
+                  print(f"  - {msg}", file=sys.stderr)
+              sys.exit(1)
+          PY

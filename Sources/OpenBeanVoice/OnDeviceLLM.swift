@@ -153,6 +153,7 @@ enum FM {
 
     /// 把框架的错误归到 LLMBackendError（认不出的返回 nil，照原样抛）
     static func classify(_ e: Error) -> LLMBackendError? {
+        #if compiler(>=6.4)
         if #available(iOS 27.0, macOS 27.0, visionOS 27.0, *) {
             if let e = e as? LanguageModelError {
                 switch e {
@@ -166,6 +167,7 @@ enum FM {
             if e is SystemLanguageModel.Error { return .unavailable(OnDeviceAvailability.modelNotReady.rawValue) }
             if let e = e as? LanguageModelSession.Error, e == .concurrentRequests { return .rateLimited }
         }
+        #endif
         return legacy(e)
     }
 

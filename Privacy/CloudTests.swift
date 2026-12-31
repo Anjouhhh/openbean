@@ -903,6 +903,162 @@ struct CloudTestsMain {
             try ManualCloudResultStore.delete(in: tempFolder)
         }
 
+        runner.run("local result store preserves optional sentCharacterCount and decodes legacy files without it") {
+            let tempFolder = FileManager.default.temporaryDirectory
+                .appendingPathComponent("openbean-manual-cloud-legacy-test-\(UUID().uuidString)", isDirectory: true)
+            defer { try? FileManager.default.removeItem(at: tempFolder) }
+
+            try FileManager.default.createDirectory(at: tempFolder, withIntermediateDirectories: true)
+            let legacyJSON = """
+            {
+              "endpointHost": "api.example.com",
+              "model": "example-model",
+              "savedAt": "2025-01-15T10:30:00Z",
+              "text": "Legacy result without sentCharacterCount"
+            }
+            """
+            let fileURL = ManualCloudResultStore.fileURL(in: tempFolder)
+            try Data(legacyJSON.utf8).write(to: fileURL)
+
+            let decodedLegacy = ManualCloudResultStore.load(in: tempFolder)
+            try expect(decodedLegacy != nil, "legacy result file without sentCharacterCount must decode")
+            try expectEqual(decodedLegacy?.text, "Legacy result without sentCharacterCount")
+            try expectEqual(decodedLegacy?.model, "example-model")
+            try expectEqual(decodedLegacy?.endpointHost, "api.example.com")
+            try expectEqual(decodedLegacy?.sentCharacterCount, nil)
+
+            let withCount = ManualCloudSavedResult(
+                text: "New result with sentCharacterCount",
+                model: "example-model",
+                endpointHost: "api.example.com",
+                savedAt: Date(timeIntervalSince1970: 1_700_000_000),
+                sentCharacterCount: 3214
+            )
+            try ManualCloudResultStore.save(withCount, in: tempFolder)
+            let reloaded = ManualCloudResultStore.load(in: tempFolder)
+            try expectEqual(reloaded, withCount)
+            try expectEqual(reloaded?.sentCharacterCount, 3214)
+        }
+
+        runner.run("redacted request preview matches real URLRequest via single allowlisted redaction pipeline") {
+            let endpoint = try ManualCloudEndpoint(rawValue: "https://api.example.com/v1/chat/completions")
+            let secret = "sk-top-secret-key-98765"
+            let otherSecret = "sk-different-much-longer-key-0123456789abcdef"
+            let snapshot = try ManualCloudRequestSnapshot.make(
+                endpointRaw: endpoint.canonicalString,
+                modelRaw: "example-model",
+                apiKeyRaw: secret,
+                apiKeyBoundEndpoint: endpoint,
+                instructionsRaw: "List key decisions only.",
+                transcriptRaw: "We agreed to ship the offline build on Friday."
+            )
+            let otherKeySnapshot = try ManualCloudRequestSnapshot.make(
+                endpointRaw: endpoint.canonicalString,
+                modelRaw: "example-model",
+                apiKeyRaw: otherSecret,
+                apiKeyBoundEndpoint: endpoint,
+                instructionsRaw: "List key decisions only.",
+                transcriptRaw: "We agreed to ship the offline build on Friday."
+            )
+
+            let request = snapshot.makeURLRequest()
+            let preview = snapshot.redactedRequestPreview()
+            let otherPreview = otherKeySnapshot.redactedRequestPreview()
+
+            // Production preview uses a static mask independent of apiKey.value (no key value or length leak).
+            try expect(!preview.contains(secret), "redacted request preview must never contain the real API key")
+            try expect(!otherPreview.contains(otherSecret), "redacted request preview must never contain another real API key")
+            try expectEqual(preview, otherPreview, "preview must be identical across different API keys")
+            try expectEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer \(secret)")
+            try expectEqual(
+                otherKeySnapshot.makeURLRequest().value(forHTTPHeaderField: "Authorization"),
+                "Bearer \(otherSecret)"
+            )
+
+            let parts = preview.components(separatedBy: "\n\n")
+            try expectEqual(parts.count, 2, "preview must have header block and JSON body")
+            let headerLines = parts[0].components(separatedBy: "\n")
+            try expectEqual(headerLines[0], "\(request.httpMethod ?? "") \(request.url?.absoluteString ?? "")")
+            try expectEqual(headerLines[0], "POST \(endpoint.canonicalString)")
+
+            let previewHeaderLines = Array(headerLines.dropFirst())
+            try expectEqual(
+                previewHeaderLines,
+                [
+                    "Accept: application/json",
+                    "Authorization: Bearer ••••",
+                    "Content-Type: application/json",
+                ]
+            )
+
+            // Every header on the real URLRequest must be allowlisted or Authorization, and redacting the real
+            // URLRequest headers through the same production pipeline must match redactedRequestPreview() exactly.
+            let wireHeaders = request.allHTTPHeaderFields ?? [:]
+            let allowedWireHeaderNames = ManualCloudRequestSnapshot.previewAllowedHeaderNames
+                .union([ManualCloudRequestSnapshot.authorizationHeaderName.lowercased()])
+            try expectEqual(
+                Set(wireHeaders.keys.map { $0.lowercased() }),
+                allowedWireHeaderNames,
+                "real URLRequest must only carry allowlisted non-secret headers and Authorization"
+            )
+            try expectEqual(
+                Set(ManualCloudRequestSnapshot.nonSecretHeaders.map { $0.name.lowercased() }),
+                ManualCloudRequestSnapshot.previewAllowedHeaderNames,
+                "nonSecretHeaders must stay within previewAllowedHeaderNames"
+            )
+            let redactedWireHeaderLines = ManualCloudRequestSnapshot
+                .redactHeadersForPreview(wireHeaders.map { (name: $0.key, value: $0.value) })
+                .map { "\($0.name): \($0.value)" }
+            try expectEqual(
+                redactedWireHeaderLines,
+                previewHeaderLines,
+                "production preview headers must match redacted real URLRequest headers"
+            )
+
+            // Exact outbound body must match snapshot.payloadData and request.httpBody byte-for-byte.
+            try expectEqual(parts[1], String(decoding: snapshot.payloadData, as: UTF8.self))
+            try expectEqual(Data(parts[1].utf8), request.httpBody)
+            try expect(parts[1].contains("List key decisions only."), "preview body must contain exact instructions")
+            try expect(parts[1].contains("We agreed to ship the offline build on Friday."), "preview body must contain exact transcript")
+
+            // Verify the production redaction helper rejects non-allowlisted headers and masks any Authorization casing.
+            let mixedHeaders: [(name: String, value: String)] = [
+                ("authorization", "Bearer sk-lower-secret"),
+                ("AUTHORIZATION", "Bearer sk-upper-secret"),
+                ("AuThOrIzAtIoN", "Bearer sk-mixed-secret"),
+                ("X-API-Key", "sk-extra-secret"),
+                ("Proxy-Authorization", "Basic dXNlcjpwYXNz"),
+                ("Cookie", "session=secret-cookie"),
+                ("X-Custom-Header", "should-not-appear"),
+                ("content-type", "application/json"),
+                ("ACCEPT", "application/json"),
+            ]
+            let safeHeaders = ManualCloudRequestSnapshot.redactHeadersForPreview(mixedHeaders)
+            try expectEqual(safeHeaders.map { $0.name }, ["Accept", "Authorization", "Content-Type"])
+            try expectEqual(safeHeaders.map { $0.value }, ["application/json", "Bearer ••••", "application/json"])
+            let renderedSafe = safeHeaders.map { "\($0.name): \($0.value)" }.joined(separator: "\n")
+            for forbidden in [
+                "sk-lower-secret",
+                "sk-upper-secret",
+                "sk-mixed-secret",
+                "sk-extra-secret",
+                "dXNlcjpwYXNz",
+                "secret-cookie",
+                "should-not-appear",
+                "X-Custom-Header",
+            ] {
+                try expect(!renderedSafe.contains(forbidden), "redacted headers must never leak \(forbidden)")
+            }
+
+            // Without Authorization present, redaction must not fabricate one and must still drop non-allowlisted headers.
+            let headersWithoutAuth = ManualCloudRequestSnapshot.redactHeadersForPreview([
+                ("Accept", "application/json"),
+                ("X-Secret", "do-not-show"),
+            ])
+            try expectEqual(headersWithoutAuth.map { $0.name }, ["Accept"])
+            try expectEqual(headersWithoutAuth.map { $0.value }, ["application/json"])
+        }
+
         // 7. Localization & disclosure text
         runner.run("localization supports Chinese and English entry label and destination disclosure") {
             try expectEqual(ManualCloudLanguage.current(preferredLanguages: ["zh-Hans-CN"]), .chinese)
@@ -927,6 +1083,41 @@ struct CloudTestsMain {
             try expect(enDisclosure.contains("gpt-4o-mini"), "English disclosure must include model")
             try expect(!zhDisclosure.contains("sk-hidden-key"), "disclosure must never include API key")
             try expect(!enDisclosure.contains("sk-hidden-key"), "disclosure must never include API key")
+        }
+
+        // 8. A long request preview, as shown before sending
+        runner.run("long redacted request preview hides the API key and carries the exact instructions and transcript") {
+            let endpoint = try ManualCloudEndpoint(rawValue: "https://api.example.com/v1/chat/completions")
+            let secret = "sk-long-preview-secret-do-not-leak"
+            let paragraph = "评审记录：\"Q4\" 的 BLE sync / 离线转写 👨‍👩‍👧‍👦 e\u{0301} \\ 路径\t已确认。\r\n下一步见 https://example.com/a/b\u{2028}完。"
+            let transcript = Array(repeating: paragraph, count: 200).joined(separator: "\n\n")
+
+            let snapshot = try ManualCloudRequestSnapshot.make(
+                endpointRaw: endpoint.canonicalString,
+                modelRaw: "gpt-4o-mini",
+                apiKeyRaw: secret,
+                apiKeyBoundEndpoint: endpoint,
+                instructionsRaw: ManualCloudCopy.defaultInstructions(language: .chinese),
+                transcriptRaw: transcript
+            )
+
+            let preview = snapshot.redactedRequestPreview()
+            try expect(preview.utf8.count > 17_000, "redactedRequestPreview should exercise >17 KB JSON body line")
+            try expect(!preview.contains(secret), "redacted request preview must never contain the API key")
+
+            guard let separator = preview.range(of: "\n\n") else {
+                throw AssertionFailure(description: "preview must separate headers from the JSON body")
+            }
+            let payload = try JSONDecoder().decode(
+                ManualCloudChatRequestPayload.self,
+                from: Data(preview[separator.upperBound...].utf8)
+            )
+            try expectEqual(payload.messages.map(\.role), ["system", "user"])
+            // Compared as bytes: String equality would accept a differently composed character.
+            try expectEqual(
+                payload.messages.map { Array($0.content.utf8) },
+                [Array(snapshot.instructions.utf8), Array(snapshot.transcript.utf8)]
+            )
         }
 
         runner.finish()

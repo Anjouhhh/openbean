@@ -232,7 +232,7 @@ final class NoteService {
     /// 按后端的上下文长度定好分块预算的 Summarizer（读到的长度记 10 分钟，换了服务地址、模型或后端就重读）
     func summarizer(_ backend: any LLMBackend) async -> Summarizer {
         let overrideBudget = settings.llmChunkBudget > 0 ? settings.llmChunkBudget : nil
-        let key = "\((backend as? LLMService)?.endpoint.absoluteString ?? "on-device")|\(backend.modelName)|\(overrideBudget ?? 0)"
+        let key = "on-device|\(backend.modelName)|\(overrideBudget ?? 0)"
         let out = backend.preferredMaxOutput ?? 1000
         if let c = contextCache, c.key == key, Date().timeIntervalSince(c.at) < 600 {
             return Summarizer(backend: backend,
@@ -360,9 +360,7 @@ final class NoteService {
         guard let backend else { polishErrors[id] = Self.noBackendMessage; return }
         let status = await backend.check()
         guard status == .ok else {
-            polishErrors[id] = status == .unauthorized
-                ? String(localized: "The LLM service rejected the API key.")
-                : Self.unreachableMessage(backend, status)
+            polishErrors[id] = Self.unreachableMessage(backend, status)
             return
         }
         polishing[id] = 0.05
@@ -390,8 +388,8 @@ final class NoteService {
         } catch {
             Log.write("AI 成稿失败 \(id)：\(error)")
             polishErrors[id] = error is Summarizer.Failure
-                ? String(localized: "The model's reply could not be used. Try again or use a larger model.")
-                : String(localized: "The LLM service did not answer: \(error.localizedDescription)")
+                ? String(localized: "The model's reply could not be used. Try again later.")
+                : String(localized: "On-device model error: \(error.localizedDescription)")
         }
     }
 
@@ -405,10 +403,9 @@ final class NoteService {
         let status = await backend.check()
         guard status == .ok else {
             if manual {
-                fail(id, manual, status == .unauthorized ? String(localized: "The LLM service rejected the API key.")
-                                                         : Self.unreachableMessage(backend, status))
+                fail(id, manual, Self.unreachableMessage(backend, status))
             } else {
-                Log.write("跳过摘要 \(id)：服务不可用（\(status)）")
+                Log.write("跳过摘要 \(id)：端侧模型不可用（\(status)）")
             }
             return
         }
@@ -446,30 +443,26 @@ final class NoteService {
             Log.write("摘要失败 \(id)：\(error)")
             if manual {
                 fail(id, manual, error is Summarizer.Failure
-                     ? String(localized: "The model's reply could not be used. Try again or use a larger model.")
-                     : String(localized: "The LLM service did not answer: \(error.localizedDescription)"))
+                     ? String(localized: "The model's reply could not be used. Try again later.")
+                     : String(localized: "On-device model error: \(error.localizedDescription)"))
             }
         }
     }
 
-    /// 没有可用的后端时（地址填得不对；iOS 上还没选模型）
+    /// 没有可用的后端时
     static var noBackendMessage: String {
-        #if os(macOS)
-        String(localized: "The server address in Clean-up is not valid.")
-        #else
-        String(localized: "Choose a model for summaries in Settings.")
-        #endif
+        String(localized: "On-device summaries are unavailable or turned off. Check Settings → Model for summaries.")
     }
 
     /// 后端不可用时
     static func unreachableMessage(_ backend: any LLMBackend, _ status: LLMService.Status) -> String {
         #if os(macOS)
-        return String(localized: "The LLM service is not reachable. Check Settings → Clean-up.")
+        return String(localized: "Apple Intelligence is not available on this Mac.")
         #else
         if backend is OnDeviceLLM, case let .unreachable(why) = status, let a = OnDeviceAvailability(rawValue: why) {
             return OnDeviceText.unavailable(a)
         }
-        return String(localized: "The LLM service is not reachable. Check the model in Settings.")
+        return String(localized: "Apple Intelligence is not available on this iPhone.")
         #endif
     }
 

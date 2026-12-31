@@ -5,522 +5,627 @@ import OpenBeanLibrary
 import OpenBeanVoice
 import SwiftUI
 
-/// Zero-context, hardware-first onboarding crafted around the 24/7 physical loop:
-/// 1) Calm promise with sculpted Bean & Case illustration
-/// 2) Interactive 3-gesture physical walkthrough (Take out & wear → Press once to record → Drop in case)
-/// 3) Direct Bluetooth pairing (with zero-friction skip)
-/// 4) Plain-language privacy & processing choice (On-device vs Cloud / Personal server)
+/// 第一次打开的引导：承诺 → 录音豆的三个动作 → 连接（可以跳过）→ 录音整理到哪一步。
+/// 页面上说的话只讲应用真的做的事，改文案前对一下代码和 Privacy/README.md
 struct OnboardingView: View {
     let model: MobileModel
     @Environment(\.dismiss) private var dismiss
-    @State private var step = 0
-    @State private var activeGesture = 0
+    @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var step: Int
     @State private var deleteFromRecorder: Bool
     @State private var retention: AudioRetention
-    @State private var engine: TranscriptionEngine
-    @State private var enableWebhook: Bool
-    @State private var webhookEndpoint: String
+    @State private var useAppleOnDevice: Bool
+    @State private var availability: OnDeviceAvailability
+    @State private var showBinding = false
+    @State private var confirmRecorderDelete = false
     @State private var hapticStep = 0
 
     private static let totalSteps = 4
 
     init(model: MobileModel, initialStep: Int = 0) {
         self.model = model
-        _step = State(initialValue: min(max(initialStep, 0), Self.totalSteps - 1))
-        _deleteFromRecorder = State(initialValue: model.settings.heartDeleteFromRecorder)
-        _retention = State(initialValue: model.settings.heartAudioRetention)
-        _engine = State(initialValue: model.settings.transcriptionEngine)
-        _enableWebhook = State(initialValue: model.settings.webhookUploadEnabled)
-        _webhookEndpoint = State(initialValue: model.settings.webhookEndpoint)
+        // 演示启动参数：-onboardingStep 0…3；-onboardingState noModel 看端侧模型不可用的样子
+        var first = initialStep
+        var avail = OnDeviceLLM.availability
+        var useModel = avail.isAvailable && model.settings.llmChoice != .none
+        if Flavor.isDemo {
+            let defaults = UserDefaults.standard
+            if defaults.object(forKey: "onboardingStep") != nil { first = defaults.integer(forKey: "onboardingStep") }
+            avail = defaults.string(forKey: "onboardingState") == "noModel" ? .deviceNotEligible : .available
+            useModel = avail.isAvailable
+        }
+        _step = State(initialValue: min(max(first, 0), Self.totalSteps - 1))
+        _deleteFromRecorder = State(initialValue: model.settings.mode.deletesFromRecorderAfterSync)
+        _retention = State(initialValue: model.settings.mode.audioRetention)
+        _availability = State(initialValue: avail)
+        _useAppleOnDevice = State(initialValue: useModel)
     }
 
-    private var stageForCurrentStep: BeanPhysicalStage.Stage {
-        switch step {
-        case 0: return .hero
-        case 1:
-            switch activeGesture {
-            case 0: return .wear
-            case 1: return .record
-            default: return .dock
-            }
-        case 2:
-            return model.device.isReady ? .wear : .hero
-        default:
-            return .dock
-        }
-    }
+    private var finish: BeanFinish { BeanFinish(color: model.device.info?.deviceColor) }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
                 TabView(selection: $step) {
-                    page { welcomePage }.tag(0)
-                    page { gesturesPage }.tag(1)
-                    page { connectPage }.tag(2)
-                    page { processingPage }.tag(3)
+                    page { welcomePage(height: $0) }.tag(0)
+                    page { _ in momentsPage }.tag(1)
+                    page { connectPage(height: $0) }.tag(2)
+                    page { _ in processingPage }.tag(3)
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
+                footer
             }
             .background(BeanTheme.canvas.ignoresSafeArea())
-            .safeAreaInset(edge: .bottom) { footerBar }
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    if step > 0 {
-                        Button {
-                            hapticStep += 1
-                            withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { step -= 1 }
-                        } label: {
-                            Image(systemName: "chevron.left")
-                        }
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Skip") { finish(connectNow: false) }
-                        .font(.subheadline)
-                        .foregroundStyle(BeanTheme.inkSecondary)
-                }
-            }
+            .toolbar { toolbarItems }
             .navigationBarTitleDisplayMode(.inline)
             .sensoryFeedback(.selection, trigger: hapticStep)
+            .sheet(isPresented: $showBinding) { bindingSheet }
+            .confirmationDialog(
+                "Delete from the recorder after syncing?",
+                isPresented: $confirmRecorderDelete,
+                titleVisibility: .visible
+            ) {
+                Button("Turn on automatic deletion", role: .destructive) {
+                    complete(connectNow: true)
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Recordings synced in all-day journal will be permanently deleted from the recorder once the copy on this iPhone is checked complete and transcribed. This can't be undone.")
+            }
+            .task { applyDemoState() }
         }
         .interactiveDismissDisabled()
     }
 
-    private func page<C: View>(@ViewBuilder _ content: () -> C) -> some View {
-        ScrollView {
-            content()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 24)
-                .padding(.top, 8)
-                .padding(.bottom, 120)
+    @ToolbarContentBuilder private var toolbarItems: some ToolbarContent {
+        if step > 0 {
+            ToolbarItem(placement: .topBarLeading) {
+                Button { move(to: step - 1) } label: {
+                    Image(systemName: "chevron.left")
+                        .foregroundStyle(BeanTheme.ink)
+                }
+                .accessibilityLabel("Back")
+            }
         }
-        .scrollIndicators(.hidden)
+        ToolbarItem(placement: .topBarTrailing) {
+            Button { complete(connectNow: false, applyDeleteChoice: false) } label: {
+                Text("Skip")
+                    .font(BeanTheme.body.weight(.medium))
+                    .foregroundStyle(BeanTheme.inkSecondary)
+            }
+        }
+        .sharedBackgroundVisibility(.hidden)
     }
 
-    private var footerBar: some View {
-        VStack(spacing: 14) {
-            // Minimalist step progress dots
-            HStack(spacing: 8) {
-                ForEach(0..<Self.totalSteps, id: \.self) { i in
-                    Capsule()
-                        .fill(i == step ? BeanTheme.accent : BeanTheme.hairline)
-                        .frame(width: i == step ? 22 : 7, height: 7)
-                        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: step)
-                }
-            }
-
-            if step < Self.totalSteps - 1 {
-                Button {
-                    hapticStep += 1
-                    withAnimation(.spring(response: 0.45, dampingFraction: 0.86)) { step += 1 }
-                } label: {
-                    Text(step == 0 ? "Get started" : "Continue")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                }
-                .buttonStyle(.glassProminent)
-                .tint(BeanTheme.accent)
-
-                if step == 0, !Flavor.isDemo {
-                    Button {
-                        DemoSessionHost.shared.setDemoMode(true)
-                        dismiss()
-                    } label: {
-                        Text("Explore with sample data")
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(BeanTheme.accent)
+    private var bindingSheet: some View {
+        NavigationStack {
+            RecorderBindingView(model: model)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { showBinding = false }
                     }
-                    .buttonStyle(.plain)
-                    .padding(.top, 2)
                 }
-            } else {
-                Button {
-                    hapticStep += 1
-                    finish(connectNow: true)
-                } label: {
-                    Text("Begin capturing your day")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                }
-                .buttonStyle(.glassProminent)
-                .tint(BeanTheme.accent)
-            }
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 12)
-        .padding(.bottom, 14)
-        .background(
-            LinearGradient(
-                colors: [BeanTheme.canvas.opacity(0), BeanTheme.canvas.opacity(0.92), BeanTheme.canvas],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
-        )
     }
 
-    // MARK: - Step 0: Pure Promise
+    private func page<C: View>(@ViewBuilder _ content: @escaping (CGFloat) -> C) -> some View {
+        GeometryReader { geo in
+            ScrollView {
+                content(geo.size.height)
+                    .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .top)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.hidden)
+        }
+    }
 
-    private var welcomePage: some View {
-        VStack(spacing: 26) {
-            BeanPhysicalStage(stage: .hero)
-                .padding(.top, 20)
+    private func move(to next: Int) {
+        hapticStep += 1
+        if reduceMotion {
+            step = next
+        } else {
+            withAnimation(.snappy) { step = next }
+        }
+    }
 
-            VStack(spacing: 12) {
-                Text("OPENBEAN")
-                    .font(BeanTheme.sectionKicker)
-                    .tracking(2.4)
-                    .foregroundStyle(BeanTheme.accent)
+    // MARK: - 底部
 
-                Text("Your quiet second memory.")
-                    .font(.system(size: 32, weight: .bold))
-                    .tracking(-0.4)
+    private var footer: some View {
+        VStack(spacing: 0) {
+            OnboardingDots(step: step, total: Self.totalSteps)
+                .padding(.bottom, 16)
+            footerButtons
+        }
+        .padding(.horizontal, BeanTheme.pageMargin)
+        .padding(.top, 8)
+        .padding(.bottom, 8)
+    }
+
+    @ViewBuilder private var footerButtons: some View {
+        switch step {
+        case 0:
+            Button("Get started") { move(to: 1) }
+                .buttonStyle(.beanPrimary)
+            // 用启动参数跑演示时也显示（截图要和设计一致），点了只是关掉引导
+            if !Flavor.isDemo || Flavor.launchedWithDemoArg {
+                OnboardingTextButton("Explore with sample data") {
+                    DemoSessionHost.shared.setDemoMode(true)
+                    dismiss()
+                }
+            }
+        case 1:
+            Button("Continue") { move(to: 2) }
+                .buttonStyle(.beanPrimary)
+        case 2:
+            connectButtons
+        default:
+            Button("Start using OpenBean") {
+                hapticStep += 1
+                if needsDeleteConfirmation {
+                    confirmRecorderDelete = true
+                } else {
+                    complete(connectNow: true)
+                }
+            }
+            .buttonStyle(.beanPrimary)
+        }
+    }
+
+    // MARK: - 1. 承诺
+
+    private static let heroBars: [SpeechWave.Bar] = {
+        let levels: [Double] = [0, 0, 0.2, 0, 0.5, 0.8, 0.6, 0.3, 0, 0, 0.4, 0.9, 0.7, 0.5, 0.2, 0, 0, 0.3, 0.6, 1,
+                                0.8, 0.5, 0.7, 0.3, 0, 0, 0.4, 0.7, 0.5, 0, 0.2, 0.6, 0.9, 0.6, 0.3, 0, 0, 0.4, 0.2, 0]
+        // 左半是已经说过的（墨色），右半是这一天还没到的
+        return levels.enumerated().map { i, level in
+            SpeechWave.Bar(level: level, tone: level > 0 && i < 20 ? .ink : .quiet)
+        }
+    }()
+
+    private func welcomePage(height: CGFloat) -> some View {
+        let art = min(340, max(180, height - 270))
+        return VStack(alignment: .leading, spacing: 0) {
+            Spacer(minLength: 8)
+            ZStack {
+                SpeechWave(bars: Self.heroBars, barHeight: art * 0.44, barWidth: 5,
+                           reserveMarkTrack: false, accessibilitySummary: "")
+                BeanDeviceThumb(finish: finish, size: art, darkBacking: .glow)
+            }
+            .frame(maxWidth: .infinity)
+            .accessibilityHidden(true)
+            Spacer(minLength: 24)
+            VStack(alignment: .leading, spacing: 14) {
+                Text("What you said today,\nall here by tonight")
+                    .font(BeanTheme.title)
                     .foregroundStyle(BeanTheme.ink)
-                    .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
+                lead(availability.isAvailable
+                     ? "Clip on the recorder and go about your day. Daily notes and to-dos write themselves, all on this iPhone."
+                     : "Clip on the recorder and go about your day. Recordings are turned into text on this iPhone.")
+            }
+            .padding(.horizontal, BeanTheme.pageMargin)
+            .padding(.bottom, 16)
+        }
+    }
 
-                Text("Clip on your recorder and live your day. Press once when something matters — drop it back in the case and your diary, moments, and to-dos write themselves.")
-                    .font(.body)
+    private func lead(_ text: LocalizedStringKey) -> some View {
+        Text(text)
+            .font(BeanTheme.body)
+            .foregroundStyle(BeanTheme.inkSecondary)
+            .lineSpacing(5)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func pageHeading(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .font(BeanTheme.pageTitle)
+            .foregroundStyle(BeanTheme.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    // MARK: - 2. 三个动作
+
+    private var momentsPage: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            pageHeading("Three moves, and your phone stays in your pocket")
+                .padding(.bottom, 14)
+            moment(docked: false, title: "1. Take it out and clip it to your collar",
+                   detail: "It stays connected to this iPhone in the background.")
+            moment(docked: false, title: "2. Press once to start recording",
+                   detail: "Press again to stop. When you hear something important, double-tap the top to mark it.")
+            moment(docked: true, title: "3. Put it back in the case",
+                   detail: availability.isAvailable
+                       ? "Recordings come over by Bluetooth, then the transcript, daily notes and to-dos write themselves."
+                       : "Recordings come over by Bluetooth, then they're turned into text by themselves.")
+        }
+        .padding(.horizontal, BeanTheme.pageMargin)
+        .padding(.top, 8)
+    }
+
+    private func moment(docked: Bool, title: LocalizedStringKey, detail: LocalizedStringKey) -> some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(spacing: 16))
+        return layout {
+            BeanDeviceThumb(finish: finish, docked: docked, size: 76)
+                .frame(width: 92, height: 92)
+                .background(BeanTheme.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(BeanTheme.rowTitle)
+                    .foregroundStyle(BeanTheme.ink)
+                Text(detail)
+                    .font(BeanTheme.note)
                     .foregroundStyle(BeanTheme.inkSecondary)
-                    .multilineTextAlignment(.center)
-                    .lineSpacing(4)
-                    .padding(.horizontal, 6)
+                    .lineSpacing(3)
             }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, 14)
+        .accessibilityElement(children: .combine)
+    }
 
-            // Quiet trust strip
-            HStack(spacing: 18) {
-                trustPill(icon: "lock.shield", text: "Private by default")
-                trustPill(icon: "moon.stars", text: "Works in pocket")
-            }
-            .padding(.top, 6)
+    // MARK: - 3. 连接
+
+    private enum Pairing {
+        case idle
+        case searching
+        case connected
+        case needsKey
+        case problem(ConnectionProblem)
+        case failed(String)
+    }
+
+    private var pairing: Pairing {
+        let device = model.device
+        if device.isReady { return device.bindingRequired ? .needsKey : .connected }
+        if let problem = device.problem { return .problem(problem) }
+        switch device.state {
+        case .idle: return .idle
+        case .searching, .connecting: return .searching
+        case .ready: return .connected
+        case let .failed(why): return .failed(why)
         }
     }
 
-    private func trustPill(icon: String, text: LocalizedStringKey) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: icon).font(.caption).foregroundStyle(BeanTheme.inkSecondary)
-            Text(text).font(.caption.weight(.medium)).foregroundStyle(BeanTheme.inkSecondary)
+    private func connectPage(height: CGFloat) -> some View {
+        let ring = min(300, max(180, height - 230))
+        let connected: Bool
+        let searching: Bool
+        switch pairing {
+        case .connected, .needsKey: connected = true; searching = false
+        case .searching: connected = false; searching = true
+        default: connected = false; searching = false
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 7)
-        .background(BeanTheme.well, in: Capsule())
-    }
-
-    // MARK: - Step 1: Interactive 3-Gesture Physical Story
-
-    private var gesturesPage: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            BeanPhysicalStage(stage: stageForCurrentStep)
+        return VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 12) {
+                pageHeading("Put the recorder next to your iPhone")
+                lead("Take it out of the charging case. It's found within seconds.")
+            }
+            .padding(.top, 8)
+            ZStack {
+                PairingRing(connected: connected, searching: searching)
+                BeanDeviceThumb(finish: finish, size: ring * 0.7)
+            }
+            .frame(width: ring, height: ring)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 18)
+            pairingStatus
                 .frame(maxWidth: .infinity)
+                .multilineTextAlignment(.center)
+                .padding(.top, 24)
+                .padding(.bottom, 8)
+        }
+        .padding(.horizontal, BeanTheme.pageMargin)
+    }
 
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Three effortless gestures")
-                    .font(.system(.title, weight: .bold))
-                    .foregroundStyle(BeanTheme.ink)
-                Text("Tap each step to see how your recorder works with OpenBean — no phone needed.")
-                    .font(.subheadline)
-                    .foregroundStyle(BeanTheme.inkSecondary)
-            }
-
+    @ViewBuilder private var pairingStatus: some View {
+        switch pairing {
+        case .idle:
+            EmptyView()
+        case .searching:
+            statusText(model.device.state == .connecting ? String(localized: "Connecting…")
+                                                         : String(localized: "Looking for your recorder…"),
+                       detail: nil)
+        case .connected:
+            connectedStatus
+        case .needsKey:
+            statusText(String(localized: "Binding key needed"),
+                       detail: String(localized: "This recorder firmware requires a binding key before recordings can sync."))
+        case let .problem(problem):
             VStack(spacing: 10) {
-                gestureCard(
-                    index: 0,
-                    kicker: "STEP 1",
-                    title: "Take it out & clip it on",
-                    detail: "Lift the bean from its case. OpenBean stays quietly connected in the background all day.",
-                    tint: BeanTheme.sage
-                )
-                gestureCard(
-                    index: 1,
-                    kicker: "STEP 2",
-                    title: "Press once to record",
-                    detail: "Capture a meeting, idea, or conversation with one press. Double-tap the top to mark a key moment.",
-                    tint: BeanTheme.signal
-                )
-                gestureCard(
-                    index: 2,
-                    kicker: "STEP 3",
-                    title: "Drop it back in the case",
-                    detail: "As soon as it rests in the case, recordings sync to iPhone, upload or transcribe, and turn into today's diary.",
-                    tint: BeanTheme.slate
-                )
+                statusText(problem.title, detail: problem.advice)
+                if let settings = problem.settings {
+                    Button {
+                        openURL(settings.url)
+                    } label: {
+                        Text(verbatim: settings.label)
+                    }
+                    .buttonStyle(.beanQuiet(compact: true))
+                }
             }
+        case let .failed(why):
+            statusText(why, detail: nil)
         }
     }
 
-    private func gestureCard(index: Int, kicker: String, title: LocalizedStringKey, detail: LocalizedStringKey, tint: Color) -> some View {
-        let selected = activeGesture == index
-        return Button {
-            hapticStep += 1
-            withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) {
-                activeGesture = index
+    private var connectedStatus: some View {
+        let device = model.device
+        let shown = device.deviceName == DeviceController.cleanDisplayName(nil) ? "soundcore Work" : device.deviceName
+        let battery = device.battery ?? device.info?.micBattery
+        let caseBattery = device.caseBattery ?? device.info?.caseBattery
+        return VStack(spacing: 4) {
+            HStack(spacing: 8) {
+                Image(systemName: "checkmark")
+                    .font(BeanTheme.rowTitle)
+                    .foregroundStyle(BeanTheme.accent)
+                    .accessibilityHidden(true)
+                Text("Connected to \(shown)")
+                    .font(BeanTheme.rowTitle)
+                    .foregroundStyle(BeanTheme.ink)
             }
+            if let battery {
+                Text(verbatim: caseBattery.map { String(localized: "Battery \(battery)%, case \($0)%") }
+                     ?? String(localized: "Battery \(battery)%"))
+                    .font(BeanTheme.note.monospacedDigit())
+                    .foregroundStyle(BeanTheme.inkSecondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func statusText(_ title: String, detail: String?) -> some View {
+        VStack(spacing: 4) {
+            Text(verbatim: title)
+                .font(BeanTheme.rowTitle)
+                .foregroundStyle(BeanTheme.ink)
+            if let detail {
+                Text(verbatim: detail)
+                    .font(BeanTheme.note)
+                    .foregroundStyle(BeanTheme.inkSecondary)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var connectButtons: some View {
+        switch pairing {
+        case .connected, .searching:
+            Button("Continue") { move(to: 3) }
+                .buttonStyle(.beanPrimary)
+                .disabled(!model.device.isReady)
+        case .idle:
+            Button("Find my recorder") { findRecorder() }
+                .buttonStyle(.beanPrimary)
+        case .problem, .failed:
+            Button("Try again") { findRecorder() }
+                .buttonStyle(.beanPrimary)
+        case .needsKey:
+            Button("Set up") { showBinding = true }
+                .buttonStyle(.beanPrimary)
+        }
+        if case .needsKey = pairing {
+            OnboardingTextButton("Later") { move(to: 3) }
+        } else {
+            OnboardingTextButton("I don't have it with me") { move(to: 3) }
+        }
+    }
+
+    private func findRecorder() {
+        hapticStep += 1
+        model.connect()
+    }
+
+    // MARK: - 4. 整理到哪一步
+
+    private var processingPage: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 12) {
+                pageHeading("How far should recordings be taken?")
+                lead("Both happen on this iPhone, without the network.")
+            }
+            .padding(.top, 8)
+            VStack(spacing: 10) {
+                choice(title: "Write daily notes and to-dos",
+                       detail: availability.isAvailable
+                           ? String(localized: "Apple's on-device model writes summaries, daily notes and to-dos.")
+                           : OnDeviceText.unavailable(availability),
+                       selected: availability.isAvailable && useAppleOnDevice) { useAppleOnDevice = true }
+                    .disabled(!availability.isAvailable)
+                choice(title: "Text only",
+                       detail: String(localized: "Transcribed offline after sync, with no summaries."),
+                       selected: !(availability.isAvailable && useAppleOnDevice)) { useAppleOnDevice = false }
+            }
+            .padding(.top, 20)
+            BeanSettingsToggleRow(title: "Clear the recorder after syncing",
+                                  subtitle: "Only after the copy on this iPhone is checked complete",
+                                  isOn: $deleteFromRecorder)
+                .padding(.top, 16)
+            if deleteFromRecorder {
+                Text("Synced recordings are permanently deleted from the recorder once checked and transcribed on this iPhone. This can't be undone.")
+                    .font(BeanTheme.footnote)
+                    .foregroundStyle(BeanTheme.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 12)
+            }
+            BeanHairline()
+            ownAINote
+                .padding(.top, 16)
+            Text("Keep Bluetooth on and don't swipe OpenBean away in the app switcher, so it can sync in the background.")
+                .font(BeanTheme.footnote)
+                .foregroundStyle(BeanTheme.inkTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 14)
+                .padding(.bottom, 8)
+        }
+        .padding(.horizontal, BeanTheme.pageMargin)
+        .onAppear { if !Flavor.isDemo { availability = OnDeviceLLM.availability } }
+    }
+
+    private func choice(title: LocalizedStringKey, detail: String, selected: Bool,
+                        action: @escaping () -> Void) -> some View {
+        Button {
+            hapticStep += 1
+            action()
         } label: {
             HStack(alignment: .top, spacing: 14) {
                 Circle()
-                    .fill(selected ? tint : BeanTheme.well)
-                    .frame(width: 10, height: 10)
-                    .padding(.top, 6)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(kicker)
-                        .font(.caption2.weight(.semibold))
-                        .tracking(0.8)
-                        .foregroundStyle(selected ? tint : BeanTheme.inkTertiary)
+                    .strokeBorder(selected ? BeanTheme.accent : BeanTheme.inkTertiary, lineWidth: selected ? 7 : 1.6)
+                    .frame(width: 22, height: 22)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
                     Text(title)
-                        .font(.headline)
+                        .font(BeanTheme.rowTitle)
                         .foregroundStyle(BeanTheme.ink)
-                    Text(detail)
-                        .font(.subheadline)
+                    Text(verbatim: detail)
+                        .font(BeanTheme.note)
                         .foregroundStyle(BeanTheme.inkSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineSpacing(3)
                 }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
             .padding(16)
-            .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(selected ? BeanTheme.surface : BeanTheme.well.opacity(0.55))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .strokeBorder(selected ? tint.opacity(0.45) : Color.clear, lineWidth: 1.2)
-            )
+            .background(BeanTheme.surface, in: RoundedRectangle(cornerRadius: BeanTheme.cardRadius, style: .continuous))
+            .overlay {
+                if selected {
+                    RoundedRectangle(cornerRadius: BeanTheme.cardRadius, style: .continuous)
+                        .strokeBorder(BeanTheme.accent, lineWidth: 2)
+                }
+            }
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    // MARK: - Step 2: Connect Bean
-
-    private var connectPage: some View {
-        let device = model.device
-        return VStack(spacing: 22) {
-            BeanPhysicalStage(stage: device.isReady ? .wear : .hero)
-
-            VStack(spacing: 8) {
-                Text(device.isReady ? "Your bean is connected" : "Pair your recorder")
-                    .font(.system(.title, weight: .bold))
-                    .foregroundStyle(BeanTheme.ink)
-                Text("Take your bean out of its charging case and hold it near this iPhone. OpenBean connects directly over Bluetooth.")
-                    .font(.subheadline)
-                    .foregroundStyle(BeanTheme.inkSecondary)
-                    .multilineTextAlignment(.center)
-                    .lineSpacing(3)
-            }
-
-            EditorialCard(tint: device.isReady ? BeanTheme.sage : nil, padding: 18) {
-                VStack(spacing: 14) {
-                    HStack(spacing: 12) {
-                        BeanHardwareGlyph(mode: device.isReady ? .wearing : (device.state == .searching ? .searching : .disconnected), size: 36)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(device.deviceName).font(.headline).foregroundStyle(BeanTheme.ink)
-                            Text(connectStatusText).font(.subheadline).foregroundStyle(BeanTheme.inkSecondary)
-                        }
-                        Spacer()
-                        if device.isReady {
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(.title2)
-                                .foregroundStyle(BeanTheme.sage)
-                        } else if device.state == .searching || device.state == .connecting {
-                            ProgressView()
-                        }
-                    }
-
-                    if let info = device.info {
-                        Divider()
-                        HStack(spacing: 16) {
-                            Label("\(device.battery ?? info.micBattery ?? 0)%", systemImage: "battery.75percent")
-                            if let cb = device.caseBattery ?? info.caseBattery {
-                                Label("Case \(cb)%", systemImage: "case")
-                            }
-                            if !info.firmware.isEmpty {
-                                Label("FW \(info.firmware)", systemImage: "cpu")
-                            }
-                        }
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(BeanTheme.inkSecondary)
-                    }
-
-                    if !device.isReady {
-                        Button {
-                            hapticStep += 1
-                            model.connect()
-                        } label: {
-                            Label("Find my recorder", systemImage: "dot.radiowaves.left.and.right")
-                                .font(.subheadline.weight(.semibold))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 6)
-                        }
-                        .buttonStyle(.glass)
-                    }
-                }
-            }
-
-            Text("Don't have it on you right now? Tap Continue — you can connect anytime from the top of Today.")
-                .font(.caption)
-                .foregroundStyle(BeanTheme.inkTertiary)
-                .multilineTextAlignment(.center)
-        }
-    }
-
-    private var connectStatusText: String {
-        switch model.device.state {
-        case .idle: return String(localized: "Tap below to find it over Bluetooth")
-        case .searching: return String(localized: "Searching nearby…")
-        case .connecting: return String(localized: "Connecting…")
-        case .ready: return String(localized: "Connected and ready")
-        case let .failed(why): return why
-        }
-    }
-
-    // MARK: - Step 3: Processing & Upload (Plain Language)
-
-    private var processingPage: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Where should your audio go?")
-                    .font(.system(.title, weight: .bold))
-                    .foregroundStyle(BeanTheme.ink)
-                Text("Once your bean syncs in its case, OpenBean turns voice into readable notes and a daily diary. You can change this anytime.")
-                    .font(.subheadline)
-                    .foregroundStyle(BeanTheme.inkSecondary)
-                    .lineSpacing(3)
-            }
-            .padding(.top, 12)
-
-            VStack(spacing: 12) {
-                choiceCard(
-                    selected: engine == .onDevice,
-                    icon: "iphone",
-                    badge: String(localized: "Recommended"),
-                    title: "Keep everything on this iPhone",
-                    detail: "Transcribes privately offline with SenseVoice. Audio never leaves your phone."
-                ) {
-                    hapticStep += 1
-                    engine = .onDevice
-                }
-
-                choiceCard(
-                    selected: engine == .cloudAPI,
-                    icon: "cloud",
-                    badge: nil,
-                    title: "Transcribe via Cloud API",
-                    detail: "Automatically uploads audio to OpenAI Whisper, Groq, SiliconFlow, or your own endpoint."
-                ) {
-                    hapticStep += 1
-                    engine = .cloudAPI
-                }
-            }
-
-            EditorialCard(padding: 16) {
-                VStack(alignment: .leading, spacing: 12) {
-                    Toggle(isOn: $enableWebhook) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Also upload audio to my server").font(.subheadline.weight(.semibold)).foregroundStyle(BeanTheme.ink)
-                            Text("Automatically send each synced recording + metadata to your own webhook.")
-                                .font(.caption).foregroundStyle(BeanTheme.inkSecondary)
-                        }
-                    }
-                    .tint(BeanTheme.accent)
-
-                    if enableWebhook {
-                        TextField("https://my-server.example.com/openbean/upload", text: $webhookEndpoint)
-                            .textContentType(.URL)
-                            .keyboardType(.URL)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .padding(11)
-                            .background(BeanTheme.well, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    }
-
-                    Divider()
-
-                    Toggle(isOn: $deleteFromRecorder) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Auto-clear bean after sync").font(.subheadline.weight(.semibold)).foregroundStyle(BeanTheme.ink)
-                            Text("Frees storage on the recorder once safely synced and processed.")
-                                .font(.caption).foregroundStyle(BeanTheme.inkSecondary)
-                        }
-                    }
-                    .tint(BeanTheme.accent)
-                }
-            }
-
-            Label("Keep Bluetooth on and leave OpenBean open in the app switcher so iOS can wake it whenever the bean returns to its case.",
-                  systemImage: "bell.badge")
-                .font(.caption)
+    private var ownAINote: some View {
+        HStack(alignment: .top, spacing: 14) {
+            Image(systemName: "paperplane")
+                .font(BeanTheme.note)
+                .foregroundStyle(BeanTheme.outboundInk)
+                .frame(width: 34, height: 34)
+                .background(BeanTheme.outbound, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .accessibilityHidden(true)
+            Text("To use your own AI, send from inside a recording later. You see everything before it's sent.")
+                .font(BeanTheme.note)
                 .foregroundStyle(BeanTheme.inkSecondary)
-                .padding(.horizontal, 4)
+                .lineSpacing(3)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    private func choiceCard(selected: Bool, icon: String, badge: String?, title: LocalizedStringKey,
-                            detail: LocalizedStringKey, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(alignment: .top, spacing: 14) {
-                Image(systemName: icon)
-                    .font(.title3)
-                    .foregroundStyle(selected ? BeanTheme.accent : BeanTheme.inkSecondary)
-                    .frame(width: 28)
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 8) {
-                        Text(title).font(.headline).foregroundStyle(BeanTheme.ink)
-                        if let badge {
-                            Text(badge)
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(BeanTheme.accent)
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 2)
-                                .background(BeanTheme.accent.opacity(0.12), in: Capsule())
-                        }
-                    }
-                    Text(detail)
-                        .font(.subheadline)
-                        .foregroundStyle(BeanTheme.inkSecondary)
-                        .multilineTextAlignment(.leading)
-                }
-                Spacer(minLength: 4)
-                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .font(.title3)
-                    .foregroundStyle(selected ? BeanTheme.accent : BeanTheme.hairline)
-            }
-            .padding(16)
-            .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(selected ? BeanTheme.surface : BeanTheme.well.opacity(0.55))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .strokeBorder(selected ? BeanTheme.accent : BeanTheme.hairline, lineWidth: selected ? 1.5 : 0.75)
-            )
-        }
-        .buttonStyle(.plain)
+    // MARK: - 完成
+
+    private var needsDeleteConfirmation: Bool {
+        deleteFromRecorder && !model.settings.mode.deletesFromRecorderAfterSync
     }
 
-    // MARK: - Finish
-
-    private func finish(connectNow: Bool) {
+    private func complete(connectNow: Bool, applyDeleteChoice: Bool = true) {
         let s = model.settings
+        let committedDelete = applyDeleteChoice ? deleteFromRecorder : s.mode.deletesFromRecorderAfterSync
         s.heartMode = true
         s.heartIntroSeen = true
         s.autoSync = true
         s.autoTranscribe = true
-        s.heartDeleteFromRecorder = deleteFromRecorder
+        s.heartDeleteFromRecorder = committedDelete
         s.heartAudioRetention = retention
-        s.transcriptionEngine = engine
-        s.webhookUploadEnabled = enableWebhook && !webhookEndpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        if enableWebhook {
-            s.webhookEndpoint = webhookEndpoint.trimmingCharacters(in: .whitespacesAndNewlines)
-        }
+        s.localASRModel = .senseVoice
+        s.llmChoiceStored = (availability.isAvailable && useAppleOnDevice) ? LLMChoice.onDevice.rawValue : LLMChoice.none.rawValue
         s.onboardingDone = true
         Flavor.defaults.set(true, forKey: MobileModel.firstSyncAskedKey)
-        Log.write("24/7 引导完成（转写=\(engine.rawValue)，自定义上传=\(s.webhookUploadEnabled)，删设备=\(deleteFromRecorder)，保留=\(retention.rawValue)）")
+        Log.write("24/7 引导完成（本机转写，端侧AI=\(s.llmChoiceStored)，删设备=\(committedDelete)，保留=\(retention.rawValue)）")
         Notifier.requestPermission()
         if connectNow {
             model.connect()
-        } else if engine == .onDevice {
-            model.downloadSpeechModelIfNeeded()
         }
         dismiss()
+    }
+
+    // MARK: - 演示启动参数
+
+    /// -onboardingState ready|binding|searching|notFound|bluetoothOff|noPermission
+    private func applyDemoState() {
+        guard Flavor.isDemo, let raw = UserDefaults.standard.string(forKey: "onboardingState") else { return }
+        let device = model.device
+        let info = DemoData.info(battery: 78, charging: false, caseBattery: 92, recording: false)
+        switch raw {
+        case "ready": device.demoApply(state: .ready, info: info, activity: .idle)
+        case "binding": device.demoApply(state: .ready, info: info, activity: .idle, bindingRequired: true)
+        case "searching": device.demoApply(state: .searching, info: nil, activity: .idle)
+        case "notFound": device.demoApply(state: .searching, info: nil, activity: .idle, problem: .notFound)
+        case "bluetoothOff": device.demoApply(state: .searching, info: nil, activity: .idle, problem: .bluetoothOff)
+        case "noPermission": device.demoApply(state: .searching, info: nil, activity: .idle, problem: .noPermission)
+        default: break
+        }
+    }
+}
+
+/// 引导底部的进度点
+struct OnboardingDots: View {
+    let step: Int
+    let total: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(0..<total, id: \.self) { i in
+                Capsule()
+                    .fill(i == step ? BeanTheme.ink : BeanTheme.quiet)
+                    .frame(width: i == step ? 22 : 6, height: 6)
+            }
+        }
+        .animation(reduceMotion ? nil : .snappy, value: step)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Step \(step + 1) of \(total)")
+    }
+}
+
+/// 主按钮下面的次要动作，只有文字
+struct OnboardingTextButton: View {
+    let title: LocalizedStringKey
+    let action: () -> Void
+
+    init(_ title: LocalizedStringKey, action: @escaping () -> Void) {
+        self.title = title
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(BeanTheme.body.weight(.medium))
+                .foregroundStyle(BeanTheme.ink)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 4)
+    }
+}
+
+/// 连接页的圆环：连上是强调色；在找的时候慢慢明暗（开了减弱动态效果就不动）
+private struct PairingRing: View {
+    let connected: Bool
+    let searching: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let ring = Circle()
+            .strokeBorder(connected ? BeanTheme.accent : BeanTheme.quiet, lineWidth: 3)
+        if searching && !reduceMotion {
+            PhaseAnimator([1.0, 0.35]) { strength in
+                ring.opacity(strength)
+            } animation: { _ in
+                .easeInOut(duration: 0.9)
+            }
+        } else {
+            ring
+        }
     }
 }

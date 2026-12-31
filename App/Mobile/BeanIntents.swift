@@ -4,20 +4,20 @@ import AppIntents
 import Foundation
 
 struct StartBeanRecordingIntent: AppIntent {
-    static let title: LocalizedStringResource = "Start Bean Recording"
+    static let title: LocalizedStringResource = "Start Recording"
     static let description = IntentDescription("Starts recording on your connected OpenBean recorder.")
     static let openAppWhenRun = false
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let model = await MainActor.run { MobileModel.shared }
         await model.device.startRecording()
-        return .result(dialog: "Recording started on your bean.")
+        return .result(dialog: "Recording started on your recorder.")
     }
 }
 
 struct StopBeanRecordingIntent: AppIntent {
-    static let title: LocalizedStringResource = "Stop Bean Recording"
-    static let description = IntentDescription("Stops and saves the current recording on your bean.")
+    static let title: LocalizedStringResource = "Stop Recording"
+    static let description = IntentDescription("Stops and saves the current recording on your recorder.")
     static let openAppWhenRun = false
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
@@ -28,7 +28,7 @@ struct StopBeanRecordingIntent: AppIntent {
 }
 
 struct ToggleBeanRecordingIntent: AppIntent {
-    static let title: LocalizedStringResource = "Toggle Bean Recording"
+    static let title: LocalizedStringResource = "Toggle Recording"
     static let description = IntentDescription("Starts recording if idle, or stops and saves if currently recording.")
     static let openAppWhenRun = false
 
@@ -46,14 +46,14 @@ struct ToggleBeanRecordingIntent: AppIntent {
 }
 
 struct SyncBeanNowIntent: AppIntent {
-    static let title: LocalizedStringResource = "Sync Bean Recordings"
-    static let description = IntentDescription("Syncs pending recordings from your bean to your device.")
+    static let title: LocalizedStringResource = "Sync Recordings"
+    static let description = IntentDescription("Syncs pending recordings from your recorder to your device.")
     static let openAppWhenRun = true
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let model = await MainActor.run { MobileModel.shared }
         await model.library.syncAll()
-        return .result(dialog: "Syncing recordings from your bean.")
+        return .result(dialog: "Syncing recordings from your recorder.")
     }
 }
 
@@ -79,9 +79,9 @@ struct OpenBeanShortcuts: AppShortcutsProvider {
         AppShortcut(
             intent: SyncBeanNowIntent(),
             phrases: [
-                "Sync my bean with \(.applicationName)"
+                "Sync my recorder with \(.applicationName)"
             ],
-            shortTitle: "Sync Bean",
+            shortTitle: "Sync Recorder",
             systemImageName: "arrow.triangle.2.circlepath"
         )
     }

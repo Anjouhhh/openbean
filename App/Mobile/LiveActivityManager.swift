@@ -3,8 +3,9 @@
 import ActivityKit
 import Foundation
 import Observation
+import OpenBeanLibrary
 
-/// Manages the ActivityKit Live Activity / Dynamic Island for recording, syncing, and uploading.
+/// Manages the ActivityKit Live Activity / Dynamic Island for recording and syncing.
 @MainActor
 final class LiveActivityManager {
     static let shared = LiveActivityManager()
@@ -27,10 +28,7 @@ final class LiveActivityManager {
             _ = m.device.isRecording
             _ = m.device.recordingStartedAt
             _ = m.library.syncRunning
-            _ = m.library.wifiRunning
             _ = m.library.sync
-            _ = m.library.uploads.isRunning
-            _ = m.library.uploads.progress
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self else { return }
@@ -40,8 +38,11 @@ final class LiveActivityManager {
         }
     }
 
+    /// 演示数据默认不开实时活动；启动参数 -liveActivity YES 打开（配合 -demoState recording 或 syncing）
+    static var demoRequested: Bool { Flavor.isDemo && UserDefaults.standard.bool(forKey: "liveActivity") }
+
     private func update() {
-        guard !Flavor.isDemo else { return }
+        guard !Flavor.isDemo || Self.demoRequested else { return }
         guard ActivityAuthorizationInfo().areActivitiesEnabled, let m = model else { return }
 
         guard let next = desiredState(for: m) else {
@@ -49,7 +50,9 @@ final class LiveActivityManager {
             return
         }
 
-        let content = ActivityContent(state: next, staleDate: nil)
+        // 同步十分钟没有新进度，锁屏上说明一下；录音本来就可能很久不变
+        let stale: Date? = next.phase == .recording ? nil : Date().addingTimeInterval(600)
+        let content = ActivityContent(state: next, staleDate: stale)
         if let active = current {
             Task { await active.update(content) }
         } else {
@@ -76,37 +79,37 @@ final class LiveActivityManager {
             return .init(
                 phase: .recording,
                 startedAt: m.device.recordingStartedAt ?? Date(),
-                progress: 0,
-                detail: String(localized: "Double-tap the bean to mark a key moment.")
+                detail: String(localized: "Recording in progress"),
+                wave: todayWave(m)
             )
         }
-        if case let .downloading(_, done, total, fraction, kbps) = m.library.sync {
+        if case let .downloading(_, done, total, fraction, _) = m.library.sync {
             return .init(
                 phase: .syncing,
                 startedAt: Date(),
                 progress: fraction,
-                detail: String(format: "%d / %d · %.0f KB/s", done + 1, total, kbps),
-                pendingCount: max(0, total - done)
-            )
-        }
-        if m.library.wifiRunning {
-            return .init(
-                phase: .syncing,
-                startedAt: Date(),
-                progress: 0.4,
-                detail: String(localized: "Fast syncing over Wi‑Fi…")
-            )
-        }
-        if m.library.uploads.isRunning {
-            let prog = m.library.uploads.progress.values.first ?? 0
-            return .init(
-                phase: .uploading,
-                startedAt: Date(),
-                progress: prog,
-                detail: String(localized: "Uploading audio to your server…"),
-                pendingCount: m.library.uploads.pendingCount
+                detail: String(localized: "Syncing \(done + 1) of \(total)"),
+                pendingCount: max(0, total - done),
+                remaining: m.library.syncSecondsLeft.map { String(localized: "about \(BeanFormat.duration($0))") }
             )
         }
         return nil
+    }
+
+    /// 今天的说话波形（和今天页同一套 15 分钟一格的算法）
+    private func todayWave(_ m: MobileModel) -> [BeanActivityAttributes.WaveBar] {
+        let boundary = m.library.dayBoundary
+        let day = boundary.day(of: Date())
+        let inputs = DayContent.speechInputs(library: m.library, device: m.device, day: day)
+        return DaySpeech.wave(for: inputs, on: day, boundary: boundary).slots.map { slot in
+            let tone: BeanActivityAttributes.WaveBar.Tone
+            switch slot.state {
+            case .recording: tone = .recording
+            case .speech: tone = .speech
+            case .onRecorder, .quiet: tone = .quiet
+            case .future: tone = .ahead
+            }
+            return BeanActivityAttributes.WaveBar(level: Int((slot.level * 100).rounded()), tone: tone, marked: slot.hasMark)
+        }
     }
 }
