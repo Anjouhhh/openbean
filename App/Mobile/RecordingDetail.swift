@@ -76,7 +76,9 @@ struct RecordingDetail: View {
             // 没保存的结果只在内存里，离开就丢：换成自己的返回键，先问一句
             .navigationBarBackButtonHidden(latest != nil)
             // 缩放转场自带右划、下划和捏合返回，藏掉返回键也拦不住
-            .background(ZoomDismissBlocker(blocked: latest != nil).frame(width: 0, height: 0))
+            // Throwaway: `-probeGuard off` leaves the zoom transition alone, for the before/after control
+            .background(ZoomDismissBlocker(blocked: latest != nil && Probe.value("probeGuard") != "off").frame(width: 0, height: 0))
+            .background(ProbeGuard(unsaved: latest != nil).frame(width: 0, height: 0))
             // VoiceOver 两指 Z 也是返回
             .accessibilityAction(.escape) { if latest == nil { dismiss() } else { confirmLeave = true } }
             .toolbar { toolbar(r) }

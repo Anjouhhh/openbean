@@ -439,7 +439,7 @@ private struct ManualCloudConfirmSheet: View {
 
     private let requestPreview: String
 
-    @State private var showingRequest = Probe.on("probeRequest")
+    @State private var showingRequest = false
     @State private var confirmed = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -452,7 +452,6 @@ private struct ManualCloudConfirmSheet: View {
         self.onCancel = onCancel
         self.onConfirmSend = onConfirmSend
         self.requestPreview = snapshot.redactedRequestPreview()
-        try? Data(snapshot.transcript.utf8).write(to: FileManager.default.temporaryDirectory.appendingPathComponent("probe-transcript.txt"))
     }
 
     var body: some View {
@@ -492,7 +491,6 @@ private struct ManualCloudConfirmSheet: View {
         }
         .background(BeanTheme.outbound.ignoresSafeArea())
         .scrollBounceBehavior(.basedOnSize)
-        .defaultScrollAnchor(Probe.on("probeBottom") ? .bottom : .top)
         .safeAreaInset(edge: .bottom) { buttons }
         .presentationDetents([.large])
         .presentationBackground(BeanTheme.outbound)
@@ -661,11 +659,6 @@ private struct OutboundText: UIViewRepresentable {
         view.accessibilityTraits = .staticText
         view.delegate = context.coordinator
         view.textDragDelegate = context.coordinator
-        if Probe.value("probeCopy") == "own" { view.addInteraction(UIEditMenuInteraction(delegate: context.coordinator)) }
-        NotificationCenter.default.addObserver(forName: UIPasteboard.changedNotification, object: nil, queue: .main) { _ in
-            let f = FileManager.default.temporaryDirectory.appendingPathComponent("probe-pasted-\(Probe.value("probeCopy")).txt")
-            try? Data((UIPasteboard.general.string ?? "").utf8).write(to: f)
-        }
         return view
     }
 
@@ -704,46 +697,17 @@ private struct OutboundText: UIViewRepresentable {
         return [.font: font, .foregroundColor: UIColor(color), .paragraphStyle: paragraph]
     }
 
-    final class Coordinator: NSObject, UITextViewDelegate, UITextDragDelegate, UIEditMenuInteractionDelegate {
-        func editMenuInteraction(_ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration,
-                                 suggestedActions: [UIMenuElement]) -> UIMenu? {
-            UIMenu(children: copyCommands(in: suggestedActions))
-        }
-
+    final class Coordinator: NSObject, UITextViewDelegate, UITextDragDelegate {
         var text: String?
         var typeSize: DynamicTypeSize?
 
         /// Copy from the suggested menu, our own Select All, and nothing else.
         func textView(_ textView: UITextView, editMenuForTextIn range: NSRange,
                       suggestedActions: [UIMenuElement]) -> UIMenu? {
-            func tree(_ e: [UIMenuElement], _ d: Int) -> String {
-                e.map { x in
-                    let pad = String(repeating: "  ", count: d)
-                    if let m = x as? UIMenu { return pad + "menu \(m.identifier.rawValue) [\(m.title)]\n" + tree(m.children, d + 1) }
-                    if let c = x as? UICommand { return pad + "command \(c.action) [\(c.title)]\n" }
-                    return pad + "\(type(of: x)) [\(x.title)]\n"
-                }.joined()
-            }
-            let f = FileManager.default.temporaryDirectory.appendingPathComponent("probe-menu.txt")
-            let before = (try? String(contentsOf: f, encoding: .utf8)) ?? ""
-            let can = textView.canPerformAction(#selector(UIResponderStandardEditActions.selectAll(_:)), withSender: nil)
-            try? (before + "range \(range) of \(textView.textStorage.length), can select all: \(can)\n" + tree(suggestedActions, 1)).write(to: f, atomically: true, encoding: .utf8)
             var items = copyCommands(in: suggestedActions)
             if range.length < textView.textStorage.length {
                 items.append(UIAction(title: String(localized: "Select All")) { [weak textView] _ in
-                    guard let textView else { return }
-                    let how = Probe.value("probeCopy")
-                    if how != "later" { textView.selectAll(nil) }
-                    Task { @MainActor in
-                        try? await Task.sleep(for: .milliseconds(400))
-                        if how == "later" { textView.selectAll(nil); return }
-                        let menus = textView.interactions.compactMap { $0 as? UIEditMenuInteraction }
-                        Probe.log("copy=\(how) edit menus=\(menus.count) interactions=\(textView.interactions.map { String(describing: type(of: $0)) })")
-                        guard how == "present" || how == "own", let window = textView.window else { return }
-                        let seen = textView.convert(window.bounds, from: nil).intersection(textView.bounds)
-                        let menu = how == "own" ? menus.last : menus.first
-                        menu?.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: CGPoint(x: seen.midX, y: seen.midY)))
-                    }
+                    textView?.selectAll(nil)
                 })
             }
             return UIMenu(children: items)
@@ -848,7 +812,7 @@ private enum DemoConfirmReadinessSignal {
         let directory = FileManager.default.temporaryDirectory
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let url = directory.appendingPathComponent(fileName)
-        let payload = "confirm:\(token) \(String(format: "%.2f", Date().timeIntervalSince(Probe.requestedAt ?? .distantPast)))\n"
+        let payload = "confirm:\(token)\n"
         try? Data(payload.utf8).write(to: url, options: .atomic)
     }
 }
@@ -935,7 +899,6 @@ private struct DemoConfirmReadinessObserver: UIViewControllerRepresentable {
                         }
                         self.didEmit = true
                         DemoConfirmReadinessSignal.emit(token: self.token)
-                        if let name = Probe.scrollName { await ProbeScroller.run(name: name, from: self) }
                         return
                     }
                     try? await Task.sleep(for: .milliseconds(100))
@@ -986,88 +949,6 @@ private struct DemoConfirmReadinessObserver: UIViewControllerRepresentable {
             if let presentingCoordinator = presentingViewController?.transitionCoordinator { return presentingCoordinator }
             return nil
         }
-    }
-}
-#endif
-
-enum Probe {
-    static func on(_ k: String) -> Bool { UserDefaults.standard.string(forKey: k) == "YES" }
-    nonisolated(unsafe) static var requestedAt: Date?
-    static var scrollName: String? { UserDefaults.standard.string(forKey: "probeScroll") }
-}
-
-#if targetEnvironment(simulator)
-/// Scrolls the real confirmation page like a drag, a flick and a scroll-bar jump, saving what is on screen each time.
-@MainActor
-private enum ProbeScroller {
-    static func largestScrollView(in view: UIView) -> UIScrollView? {
-        var found: UIScrollView?
-        if let scroll = view as? UIScrollView, !(view is UITextView) { found = scroll }
-        for child in view.subviews {
-            if let inner = largestScrollView(in: child),
-               inner.contentSize.height > (found?.contentSize.height ?? 0) { found = inner }
-        }
-        return found
-    }
-
-    static func run(name: String, from controller: UIViewController) async {
-        var top: UIViewController = controller
-        while let parent = top.parent { top = parent }
-        guard let sheet = top.viewIfLoaded else { return }
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("probe-scroll", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let done = dir.appendingPathComponent("\(name)-done.txt")
-        guard let scroll = largestScrollView(in: sheet) else {
-            try? Data("no scroll view".utf8).write(to: done)
-            return
-        }
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        var index = 0
-        var log = ""
-        func shot(_ tag: String) {
-            index += 1
-            let renderer = UIGraphicsImageRenderer(bounds: sheet.bounds, format: format)
-            let image = renderer.image { _ in
-                _ = sheet.drawHierarchy(in: sheet.bounds, afterScreenUpdates: false)
-            }
-            let file = String(format: "%@-%02d-%@.png", name, index, tag)
-            try? image.pngData()?.write(to: dir.appendingPathComponent(file))
-            log += "\(file)\t\(Int(scroll.contentOffset.y))\t\(Int(scroll.contentSize.height))\n"
-        }
-        func minY() -> CGFloat { -scroll.adjustedContentInset.top }
-        func maxY() -> CGFloat {
-            max(minY(), scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.height)
-        }
-        func go(_ y: CGFloat) {
-            scroll.setContentOffset(CGPoint(x: 0, y: min(max(y, minY()), maxY())), animated: false)
-        }
-        func pause(_ ms: Int) async { try? await Task.sleep(for: .milliseconds(ms)) }
-
-        shot("open")
-        var y = minY()
-        for step in 1...100 {
-            y += 24
-            go(y)
-            await pause(16)
-            if step % 25 == 0 { shot("drag") }
-        }
-        var step = 0
-        while y < maxY(), step < 500 {
-            step += 1
-            y += 240
-            go(y)
-            await pause(16)
-            if step % 20 == 0 { shot("flick") }
-        }
-        await pause(700)
-        shot("end")
-        for f in [50, 10, 90, 30, 70, 0, 100, 45, 55, 20, 80, 50] {
-            go(minY() + (maxY() - minY()) * CGFloat(f) / 100)
-            await pause(700)
-            shot("jump\(f)")
-        }
-        try? Data(log.utf8).write(to: done)
     }
 }
 #endif

@@ -57,7 +57,7 @@ enum MyAIDemo {
 
     static func draft(initialTranscript: String) -> ManualCloudDraft {
         ManualCloudDraft.load(
-            initialTranscript: Probe.on("probeLong") ? Array(repeating: initialTranscript, count: 8).joined(separator: "\n\n") : initialTranscript,
+            initialTranscript: initialTranscript,
             defaultInstructions: ManualCloudCopy.pick(
                 "把这段对话整理成清楚的笔记：先写结论，再列谁要做什么，最后列还没说清楚的地方。不要补充原文没有的内容。",
                 "Turn this conversation into clear notes: the conclusions first, then who does what, then what is still open. Don't add anything that isn't in the text."

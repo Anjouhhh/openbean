@@ -81,7 +81,8 @@ jobs:
           app="$RUNNER_TEMP/sim-build/Build/Products/Release-iphonesimulator/OpenBean.app"
           test -x "$app/OpenBean"
 
-      - name: Measure the confirmation page
+      - name: Prepare the simulator
+        timeout-minutes: 10
         run: bash Privacy/probe.sh "$RUNNER_TEMP/sim-build/Build/Products/Release-iphonesimulator/OpenBean.app" "$RUNNER_TEMP/probe"
       - name: Use the page the way a person does
         if: ${{ !cancelled() && steps.build-sim.outcome == 'success' }}
