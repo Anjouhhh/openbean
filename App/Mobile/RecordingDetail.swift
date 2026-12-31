@@ -41,6 +41,7 @@ struct RecordingDetail: View {
     @State private var confirmDeleteSaved = false
     @State private var confirmDiscardLatest = false
     @State private var confirmLeave = false
+    @State private var zoomHold = ZoomHold()
     @State private var demoShown = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -76,7 +77,7 @@ struct RecordingDetail: View {
             // 没保存的结果只在内存里，离开就丢：换成自己的返回键，先问一句
             .navigationBarBackButtonHidden(latest != nil)
             // 缩放转场自带右划、下划和捏合返回，藏掉返回键也拦不住
-            .background(ZoomDismissBlocker(blocked: latest != nil).frame(width: 0, height: 0))
+            .background(ZoomDismissBlocker(blocked: latest != nil, hold: zoomHold).frame(width: 0, height: 0))
             // VoiceOver 两指 Z 也是返回
             .accessibilityAction(.escape) { if latest == nil { dismiss() } else { confirmLeave = true } }
             .toolbar { toolbar(r) }
@@ -481,6 +482,12 @@ struct RecordingDetail: View {
         }
     }
 
+    /// 先装回缩放转场再退出。不装的话页面会平移出去，列表里那张卡片要等动画结束才出现
+    private func leave() {
+        zoomHold.release()
+        dismiss()
+    }
+
     /// 代替系统返回键；对话框挂在按钮上，从它旁边弹出
     private func leaveButton(_ r: Recording) -> some View {
         Button { confirmLeave = true } label: { Image(systemName: "chevron.backward") }
@@ -488,9 +495,9 @@ struct RecordingDetail: View {
             .accessibilityLabel("Back")
             .confirmationDialog("This AI result isn't saved", isPresented: $confirmLeave, titleVisibility: .visible) {
                 Button(saved == nil ? "Save and leave" : "Replace saved result and leave") {
-                    if saveLatest(r) { dismiss() }
+                    if saveLatest(r) { leave() }
                 }
-                Button("Leave without saving", role: .destructive) { dismiss() }
+                Button("Leave without saving", role: .destructive) { leave() }
             } message: {
                 Text("If you leave now, it's gone. Getting it again means sending the text again.")
             }
@@ -661,8 +668,13 @@ private struct PlaybackFollower: View {
 /// 页面本来就没有转场时（从搜索进来）什么都不做
 private struct ZoomDismissBlocker: UIViewControllerRepresentable {
     let blocked: Bool
+    let hold: ZoomHold
 
-    func makeUIViewController(context: Context) -> Controller { Controller() }
+    func makeUIViewController(context: Context) -> Controller {
+        let controller = Controller()
+        hold.controller = controller
+        return controller
+    }
 
     func updateUIViewController(_ controller: Controller, context: Context) {
         controller.blocked = blocked
@@ -672,6 +684,7 @@ private struct ZoomDismissBlocker: UIViewControllerRepresentable {
 
     final class Controller: UIViewController {
         var blocked = false
+        private var leaving = false
         private var kept: UIViewController.Transition?
 
         override func loadView() {
@@ -692,14 +705,20 @@ private struct ZoomDismissBlocker: UIViewControllerRepresentable {
             apply()
         }
 
+        /// 当场装回转场，之后的更新也不再摘掉
+        func release() {
+            leaving = true
+            apply()
+        }
+
         func apply() {
             // 页面是导航控制器的直接子控制器
             guard let navigation = navigationController else { return }
             var page: UIViewController = self
             while let up = page.parent, up !== navigation { page = up }
-            // 已经在退出的页面不再改，免得转场中途换掉（保存并离开）
+            // 已经在退出的页面不再改，免得转场中途换掉
             guard page.parent === navigation, navigation.viewControllers.contains(page) else { return }
-            if blocked {
+            if blocked, !leaving {
                 guard let transition = page.preferredTransition else { return }
                 kept = transition
                 page.preferredTransition = nil
@@ -709,6 +728,13 @@ private struct ZoomDismissBlocker: UIViewControllerRepresentable {
             }
         }
     }
+}
+
+/// 离开按钮用它在退出前装回转场；等 SwiftUI 更新视图就晚了，那时页面已经开始退出
+@MainActor
+private final class ZoomHold {
+    weak var controller: ZoomDismissBlocker.Controller?
+    func release() { controller?.release() }
 }
 
 // MARK: - 重命名、删除、说话人改名
